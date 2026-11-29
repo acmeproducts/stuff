@@ -262,13 +262,26 @@
   "use strict";
   const $=id=>document.getElementById(id);
   const audio=new Audio(); audio.preload="metadata";
+  // ---- on-screen log: press and hold the tape label to read or copy it ----
+  const LOGKEY="cassette_log", LOG=(()=>{ try{ return JSON.parse(localStorage.getItem(LOGKEY)||"[]"); }catch(e){ return []; } })();
+  function lg(ev,data){
+    const d=new Date(), ts=d.toTimeString().slice(0,8)+"."+String(d.getMilliseconds()).padStart(3,"0");
+    LOG.push(ts+" "+ev+(data===undefined?"":" "+(typeof data==="string"?data:JSON.stringify(data))).slice(0,300));
+    while(LOG.length>250) LOG.shift();
+    try{ localStorage.setItem(LOGKEY,JSON.stringify(LOG)); }catch(e){}
+  }
+  window.addEventListener("error",e=>lg("JS-ERROR",(e.message||"")+" @"+(e.lineno||"")));
+  window.addEventListener("unhandledrejection",e=>lg("PROMISE-ERROR",String(e.reason&&e.reason.message||e.reason)));
+  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v1"});
+  ["loadstart","loadedmetadata","canplay","playing","pause","waiting","stalled","suspend","emptied","abort"].forEach(n=>audio.addEventListener(n,()=>lg("audio:"+n,{src:(audio.currentSrc||audio.src||"").slice(0,90)})));
+  audio.addEventListener("error",()=>lg("audio:ERROR",{code:audio.error&&audio.error.code,msg:audio.error&&audio.error.message,src:(audio.src||"").slice(0,120)}));
 
   let tracks=[],current=-1,isLive=false,liveName="",state="IDLE",actx=null;
-  let toastTimer=null,hissNode=null,hissGain=null;
+  let embedOn="",toastTimer=null,hissNode=null,hissGain=null;
   let lookMode="auto",effectiveLook="walkman";
   const mqTablet=window.matchMedia("(min-width: 768px)");
 
-  function toast(msg){
+  function toast(msg){ lg("toast",msg);
     const t=$("toast"); t.textContent=msg; t.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>t.classList.remove("show"),3200);
@@ -366,7 +379,7 @@
     }
   }
   function setState(s){
-    state=s;
+    lg("state",state+" -> "+s); state=s;
     $("cassette").classList.toggle("spinning",s==="PLAYING");
     document.body.classList.toggle("playing",s==="PLAYING");
     $("btnPlay").classList.toggle("active",s==="PLAYING");
@@ -382,7 +395,7 @@
     setState("ERROR");
   });
 
-  function clearSpotify(){ try{ $("spotFrame").src=""; $("embedLink").style.display="none"; }catch(e){} $("spotifyBox").style.display="none"; }
+  function clearSpotify(){ embedOn=""; try{ $("spotFrame").src=""; $("embedLink").style.display="none"; }catch(e){} $("spotifyBox").style.display="none"; }
 
   function loadTrack(i){
     if(i<0||i>=tracks.length) return;
@@ -412,11 +425,12 @@
     for(const host of ["de1","nl1","at1"]){
       try{
         const resp=await fetch("https://"+host+".api.radio-browser.info/json/stations/search?"+q);
-        if(!resp.ok) continue;
+        if(!resp.ok){ lg("lookup",name+" "+host+" HTTP "+resp.status); continue; }
         const data=await resp.json();
+        lg("lookup",name+" "+host+" "+data.length+" results: "+data.slice(0,4).map(s=>s.name+" "+(s.url_resolved||s.url||"")).join(" | "));
         const hit=data.find(s=>/^https:/i.test(s.url_resolved||s.url||"")&&rx.test(s.name||""));
         if(hit) return hit.url_resolved||hit.url;
-      }catch(e){ console.warn("Radio Browser failed",host,e); }
+      }catch(e){ lg("lookup-fail",name+" "+host+" "+(e&&e.message)); }
     }
     return null;
   }
@@ -438,13 +452,16 @@
   }
 
   function loadRadio(p){
+    lg("radio-tap",{name:p.name,url:(p.url||"").slice(0,100),embed:!!p.embed,tried:!!p.tried});
     if(p.embed){ // station only offers a web player: show it in the library panel
       try{ audio.pause(); }catch(e){}
       isLive=false; setHiss&&setHiss(false);
       (async()=>{ // a live stream from the open directory beats a web player when one exists
         if(p.tryStream&&!p.tried){ p.tried=true; const u=await fetchStationUrl(p.search,p.match).catch(()=>null);
           if(u){ const q=Object.assign({},p,{url:u,embed:""}); loadRadio(q); return; } }
-        $("spotFrame").src=p.embed; $("spotifyBox").style.display="block";
+        $("spotFrame").src=p.embed; $("spotifyBox").style.display="block"; embedOn=p.name;
+        $("spotFrame").onload=()=>lg("embed-loaded",p.name);
+        $("titleLine").textContent=p.name+" (web player)"; lg("embed-open",p.embed);
         $("embedLink").href=p.page||p.embed; $("embedLink").textContent="Not playing? Open "+p.name+" in its own tab"; $("embedLink").style.display="block";
         openDrawer(true); toast("Tap play in the "+p.name+" player");
       })();
@@ -495,12 +512,15 @@
   }
 
   function doPlay(){
+    lg("play-key",{embed:embedOn,current,isLive});
+    if(embedOn){ toast("Use the "+embedOn+" web player — STOP closes it"); return; }
     if(needTape()) return;
     thunk(); audio.play().then(()=>setState("PLAYING"))
       .catch(e=>{ toast("play blocked: "+(e?.message||e)); setState("ERROR"); });
   }
   function doPause(){ if(state==="PLAYING"){ audio.pause(); setState("PAUSED"); } }
   function doStop(){
+    if(embedOn){ lg("stop-embed",embedOn); thunk(); clearSpotify(); $("titleLine").textContent="— no tape loaded —"; setState("STOPPED"); return; }
     if(current<0 && !isLive) return;
     thunk(); audio.pause(); if(!isLive){ try{ audio.currentTime=0; }catch(e){} }
     setState("STOPPED");
@@ -585,6 +605,22 @@
   // Initialise
   populatePresets();
   renderList(); resolveLook(); checkRot(); setState("IDLE");
+  // log viewer: hold the tape label ~0.7s
+  (function(){
+    const box=document.createElement("div");
+    box.id="logBox"; box.style.cssText="display:none;position:fixed;inset:0;z-index:99;background:#0d0b0aee;color:#e8ddc9;padding:12px;font:11px/1.35 monospace;flex-direction:column";
+    box.innerHTML='<div style="display:flex;gap:8px;margin-bottom:8px"><button id="logCopy" style="flex:1;padding:12px">COPY LOG</button><button id="logClear" style="padding:12px">CLEAR</button><button id="logClose" style="padding:12px">✕</button></div><pre id="logText" style="flex:1;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0"></pre>';
+    document.body.appendChild(box);
+    const show=()=>{ $("logText").textContent=LOG.join("\n"); box.style.display="flex"; const p=$("logText"); p.scrollTop=p.scrollHeight; };
+    $("logClose").onclick=()=>{ box.style.display="none"; };
+    $("logClear").onclick=()=>{ LOG.length=0; try{localStorage.removeItem(LOGKEY)}catch(e){} lg("log cleared"); show(); };
+    $("logCopy").onclick=async()=>{ const txt=LOG.join("\n"); try{ await navigator.clipboard.writeText(txt); toast("Log copied"); }catch(e){ const r=document.createRange(); r.selectNodeContents($("logText")); const s=getSelection(); s.removeAllRanges(); s.addRange(r); toast("Select-all done — tap Copy in the menu"); } };
+    let timer=null; const lab=$("label");
+    const start=()=>{ clearTimeout(timer); timer=setTimeout(show,700); }, stop=()=>clearTimeout(timer);
+    lab.addEventListener("touchstart",start,{passive:true}); lab.addEventListener("touchend",stop); lab.addEventListener("touchmove",stop);
+    lab.addEventListener("mousedown",start); lab.addEventListener("mouseup",stop); lab.addEventListener("mouseleave",stop);
+  })();
+
 })();
 </script>
 </body>
