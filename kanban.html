@@ -1956,6 +1956,29 @@ async function pullBoardFromGitHub(options={}){
     throw err;
   }
 }
+/* Card-level merge, so two programs can edit the same board (this one and the Memory Palace) without the later save wiping the earlier one.
+   A card on both sides: the newer updatedAt wins. A card only on the remote: it is ours if it changed after our last sync (otherwise we deleted it).
+   A card only here: it stays if it changed after our last sync (otherwise the other side deleted it). Board-level fields come from the newer side. */
+function lastSyncKey(){ return `kanban_lastsync__${currentBoardKey}`; }
+function getLastSyncAt(){ return Number(localStorage.getItem(lastSyncKey())||0)||0; }
+function setLastSyncAt(ts){ try{ localStorage.setItem(lastSyncKey(), String(ts||Date.now())); }catch{} }
+function mergeBoardsCardLevel(local, remote, lastSync){
+  const clone=(o)=>JSON.parse(JSON.stringify(o));
+  const newerSide = Number(remote?.lastModified||0) > Number(local?.lastModified||0) ? remote : local;
+  const out=clone(newerSide);
+  const index=(b)=>{ const m=new Map(); [...(b?.cards||[]).map(c=>[c,false]), ...(b?.archive||[]).map(c=>[c,true])].forEach(([c,arch])=>m.set(c.id,{c,arch})); return m; };
+  const L=index(local), R=index(remote), cards=[], archive=[];
+  const ids=new Set([...L.keys(), ...R.keys()]);
+  ids.forEach(id=>{
+    const l=L.get(id), r=R.get(id); let pick=null;
+    if(l && r) pick=(Number(r.c.updatedAt||0) > Number(l.c.updatedAt||0)) ? r : l;
+    else if(r) pick=(Number(r.c.updatedAt||0) > lastSync) ? r : null;
+    else pick=(Number(l.c.updatedAt||0) > lastSync) ? l : null;
+    if(pick) (pick.arch ? archive : cards).push(clone(pick.c));
+  });
+  out.cards=cards; out.archive=archive;
+  return out;
+}
 async function syncBoardWithGitHub(reason="sync", options={}){
   clearAutoSync();
   if(autoSyncInFlight) return autoSyncInFlight;
@@ -1968,19 +1991,28 @@ async function syncBoardWithGitHub(reason="sync", options={}){
     const localTs=boardTimestamp(state);
     const remoteTs=boardTimestamp(remote.board);
     if(boardsEqual(remote.board, state)){
+      setLastSyncAt(Math.max(remoteTs, Date.now()));
       if(!silent) setStatus(`GitHub already up to date (${cfg.owner}/${cfg.repo}:${cfg.path})`);
       return { action:"noop", remote };
     }
-    if(remoteTs > localTs){
+    // merge card by card: an edit made elsewhere (another device, the Memory Palace) is never replaced by an older local copy, and the other way round
+    const merged=mergeBoardsCardLevel(state, remote.board, getLastSyncAt());
+    if(boardsEqual(merged, remote.board)){
       applyImportedBoard(remote.board, `GitHub (${cfg.owner}/${cfg.repo}:${cfg.path})`, { skipAutoSync:true });
+      setLastSyncAt(Date.now());
       if(!silent){
         toast("GitHub updated","Loaded newer board from repository");
         setStatus(`Pulled newer board from ${cfg.owner}/${cfg.repo}:${cfg.path}`);
       }
       return { action:"pull", remote };
     }
+    if(!boardsEqual(merged, state)){
+      merged.lastModified=Date.now();
+      applyImportedBoard(merged, `merge of this device and GitHub (${cfg.owner}/${cfg.repo}:${cfg.path})`, { skipAutoSync:true });
+    }
     await pushBoardToGitHub({ silent:true, reason, expectedSha:remote.sha || null });
-    if(!silent) toast("GitHub updated","Pushed latest local board to repository");
+    setLastSyncAt(Date.now());
+    if(!silent) toast("GitHub updated","Merged and pushed the board to repository");
     return { action:"push", remote };
   })();
   try{
