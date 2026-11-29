@@ -195,6 +195,7 @@
         <iframe id="spotFrame" title="Spotify player" loading="lazy"
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
       </div>
+      <a id="embedLink" target="_blank" rel="noopener" style="display:none;margin:0 0 12px;color:var(--accent);font-size:13px"></a>
       <h2>Radio</h2>
       <div class="presetRow" id="presetRow"></div>
       <h2>Your tapes</h2>
@@ -381,7 +382,7 @@
     setState("ERROR");
   });
 
-  function clearSpotify(){ try{ $("spotFrame").src=""; }catch(e){} $("spotifyBox").style.display="none"; }
+  function clearSpotify(){ try{ $("spotFrame").src=""; $("embedLink").style.display="none"; }catch(e){} $("spotifyBox").style.display="none"; }
 
   function loadTrack(i){
     if(i<0||i>=tracks.length) return;
@@ -400,8 +401,8 @@
     {name:"SomaFM DEF CON",url:"https://ice1.somafm.com/defcon-128-mp3"},
     {name:"Radio Paradise",url:"https://stream.radioparadise.com/mp3-192"},
     {name:"NPR News",url:"https://npr-ice.streamguys1.com/live.mp3"},
-    {name:"KOCI 101.5 Orange County",url:"",embed:"https://p.onlineradiobox.com/us/kocilp/player/?cs=us.kocilp&played=1",search:"KOCI",match:"koci"},
-    {name:"88.5 The SoCal Sound",url:"",embed:"https://tunein.com/embed/player/s32164/",search:"SoCal Sound",alt:"KCSN",match:"socal|kcsn"}
+    {name:"KOCI 101.5 Orange County",url:"",embed:"https://p.onlineradiobox.com/us/kocilp/player/?cs=us.kocilp&played=1",page:"https://onlineradiobox.com/us/kocilp/",search:"KOCI",match:"koci"},
+    {name:"88.5 The SoCal Sound",url:"",tryStream:true,embed:"https://tunein.com/embed/player/s32164/",page:"https://tunein.com/radio/The-SoCal-Sound-885-s32164",search:"SoCal Sound",alt:"KCSN",match:"socal|kcsn"}
   ];
   let PRESETS=[];
 
@@ -440,8 +441,13 @@
     if(p.embed){ // station only offers a web player: show it in the library panel
       try{ audio.pause(); }catch(e){}
       isLive=false; setHiss&&setHiss(false);
-      $("spotFrame").src=p.embed; $("spotifyBox").style.display="block";
-      openDrawer(true); toast("Tap play in the "+p.name+" player");
+      (async()=>{ // a live stream from the open directory beats a web player when one exists
+        if(p.tryStream&&!p.tried){ p.tried=true; const u=await fetchStationUrl(p.search,p.match).catch(()=>null);
+          if(u){ const q=Object.assign({},p,{url:u,embed:""}); loadRadio(q); return; } }
+        $("spotFrame").src=p.embed; $("spotifyBox").style.display="block";
+        $("embedLink").href=p.page||p.embed; $("embedLink").textContent="Not playing? Open "+p.name+" in its own tab"; $("embedLink").style.display="block";
+        openDrawer(true); toast("Tap play in the "+p.name+" player");
+      })();
       return;
     }
     if(!p.url){
