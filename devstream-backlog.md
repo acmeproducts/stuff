@@ -6,8 +6,8 @@ Deploy target: `https://acmeproducts.github.io/stuff/devstream.html`
 Test target: `https://acmeproducts.github.io/stuff/devstream-test.html`
 
 ## Status
-- Current release: v1.0 b85 on devstream-test.html (2026-10-22)
-- Stage: TEST (b85)
+- Current release: v1.0 b86 on devstream-test.html (2026-10-22)
+- Stage: TEST (b86)
 
 ## Release Rules (inherited, proven)
 1. Mobile-first. All diagnostics in-app. No DevTools ever.
@@ -257,6 +257,10 @@ b39 incorrectly changed stationary hold into context-menu activation. Devstream 
 - **G-DS-14 — Legacy generic #tabContext button styling:** rejected; it corrupts the donor context-menu appearance.
 
 ---
+
+# 2026-11-29 — b86 project link (back to coding from Slack)
+- Owner: a link to the DevStream project itself, for pasting into Slack to get straight back to coding; separate from the app link, which goes to the live app for testing and stays as is.
+- Plan: 🔗 button in the header copies `…/devstream-test.html?open=<project/tab>` (keeps a guest's invite in the link). Opening it loads that project and tab; if the device is not set up yet, it finishes opening right after connecting. Unknown project says so. App link and Share unchanged.
 
 # 2026-11-29 — b85 no false "lost contact" when the phone sleeps
 - Evidence (cassette): the cloud run finished and saved its reply ~5 min after start; the page, asleep, woke an hour later, hit its 20-minute cutoff and wrote "lost contact with the cloud runner" over a good result.
