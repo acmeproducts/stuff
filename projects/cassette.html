@@ -32,9 +32,12 @@
   #drawer{position:fixed;top:0;left:0;right:0;z-index:40;
     background:linear-gradient(#211e1b,#191715);border-bottom:2px solid var(--edge);
     border-radius:0 0 18px 18px;box-shadow:0 10px 30px rgba(0,0,0,.6);
-    transform:translateY(calc(-100%+46px));transition:transform .25s ease;
+    transform:translateY(-105%);transition:transform .3s ease;
     max-height:78vh;display:flex;flex-direction:column}
   #drawer.open{transform:translateY(0)}
+  #closeLib{position:absolute;top:8px;right:10px;z-index:2;width:40px;height:40px;border-radius:50%;
+    border:1px solid #3a352f;background:#141210;color:#e8ddc9;font-size:20px;line-height:1}
+  #drawerBody{padding-top:52px}
   #drawer.dragging{transition:none}
   #drawerBody{padding:14px 16px 8px;overflow-y:auto;touch-action:pan-y;
     -webkit-overflow-scrolling:touch}
@@ -121,7 +124,7 @@
     border:2px solid var(--edge);
     box-shadow:0 14px 34px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);
     transition:transform .35s ease}
-  body.ejected #cassette{transform:translateY(-30%) rotate(-1.5deg)}
+  body.ejected #cassette{transform:translateY(-30%) rotate(-1.5deg);transition:transform .5s cubic-bezier(.2,1.6,.4,1)}
   .screw{position:absolute;width:10px;height:10px;border-radius:50%;
     background:radial-gradient(circle at 35% 30%,#777,#222);
     box-shadow:inset 0 0 2px #000}
@@ -199,7 +202,7 @@
       <ul id="trackList"></ul>
       <div id="emptyMsg">No tapes yet — add local files above, paste a Spotify link, or tap a radio preset.</div>
     </div>
-    <div id="handle"><div id="handleBar"></div><div id="handleLabel">LIBRARY</div></div>
+    <button id="closeLib" aria-label="Close library">✕</button>
   </div>
 
   <div id="stage">
@@ -396,7 +399,7 @@
     {name:"Radio Paradise",url:"https://stream.radioparadise.com/mp3-192"},
     {name:"NPR News",url:"https://npr-ice.streamguys1.com/live.mp3"},
     {name:"KOCI 101.5 Orange County",url:"",search:"KOCI",match:"koci"},
-    {name:"88.5 The SoCal Sound",url:"",search:"SoCal Sound",alt:"KCSN",match:"socal|kcsn"}
+    {name:"88.5 The SoCal Sound",url:"https://stream1.thesocalsound.org/1",search:"SoCal Sound",alt:"KCSN",match:"socal|kcsn"}
   ];
   let PRESETS=[];
 
@@ -487,11 +490,29 @@
     thunk(); audio.pause(); if(!isLive){ try{ audio.currentTime=0; }catch(e){} }
     setState("STOPPED");
   }
+  function ejectSound(){ // clunk, spring release, cassette door rattle
+    ensureCtx(); if(!actx) return;
+    thunk();
+    const t=actx.currentTime+0.06;
+    const o=actx.createOscillator(), g=actx.createGain(), f=actx.createBiquadFilter();
+    o.type="sawtooth"; o.frequency.setValueAtTime(260,t); o.frequency.exponentialRampToValueAtTime(90,t+0.35);
+    f.type="bandpass"; f.frequency.value=900; f.Q.value=6;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.12,t+0.02); g.gain.exponentialRampToValueAtTime(0.001,t+0.4);
+    o.connect(f); f.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.42);
+    for(let k=0;k<4;k++){ // door rattle
+      const tt=t+0.18+k*0.07, len=Math.floor(actx.sampleRate*0.02), buf=actx.createBuffer(1,len,actx.sampleRate), d=buf.getChannelData(0);
+      for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+      const s=actx.createBufferSource(), gg=actx.createGain(), ff=actx.createBiquadFilter();
+      s.buffer=buf; ff.type="highpass"; ff.frequency.value=2200; gg.gain.setValueAtTime(0.14/(k+1),tt);
+      s.connect(ff); ff.connect(gg); gg.connect(actx.destination); s.start(tt);
+    }
+    if(navigator.vibrate) navigator.vibrate([20,40,10]);
+  }
   function doEject(){
-    thunk(); try{ audio.pause(); }catch(e){}
+    ejectSound(); try{ audio.pause(); }catch(e){}
     if(state==="PLAYING") setState("PAUSED");
     clearSpotify(); document.body.classList.add("ejected");
-    openDrawer(true);
+    setTimeout(()=>openDrawer(true),550); // let the tape pop up first
     toast("TAPE EJECTED — pick music below");
   }
 
@@ -541,34 +562,10 @@
     for(let i=0;i<btns.length;i++) btns[i].classList.toggle("on", isLive && liveName===PRESETS[i].name);
   }
 
-  // Drawer handling – ensure toggle works even after drag
+  // Library drawer: opens only from EJECT, closes with the X (or after picking music)
   const drawer=$("drawer");
-  let startY=0,baseT=0,dragging=false,movedPx=0;
-  function closedT(){ return -(drawer.offsetHeight-46); }
   function openDrawer(open){ drawer.classList.toggle("open",open); }
-  $("handle").addEventListener("touchstart",e=>{
-    dragging=true; movedPx=0;
-    startY=e.touches[0].clientY;
-    baseT=drawer.classList.contains("open")?0:closedT();
-    drawer.classList.add("dragging");
-  },{passive:true});
-  drawer.addEventListener("touchmove",e=>{
-    if(!dragging) return;
-    const dy=e.touches[0].clientY-startY;
-    movedPx=Math.max(movedPx,Math.abs(dy));
-    const t=Math.max(closedT(),Math.min(0,baseT+dy));
-    drawer.style.transform=`translateY(${t}px)`;
-  },{passive:true});
-  drawer.addEventListener("touchend",()=>{
-    if(!dragging) return;
-    dragging=false; drawer.classList.remove("dragging"); drawer.style.transform="";
-    if(movedPx<8){ openDrawer(!drawer.classList.contains("open")); return; }
-    const mid=closedT()/2;
-    const rect=drawer.getBoundingClientRect();
-    openDrawer(rect.top>mid);
-  });
-  // Click on handle also toggles
-  $("handle").addEventListener("click",()=>{ if(movedPx<8) openDrawer(!drawer.classList.contains("open")); });
+  $("closeLib").addEventListener("click",()=>{ thunk(); openDrawer(false); document.body.classList.remove("ejected"); });
 
   // Initialise
   populatePresets();
