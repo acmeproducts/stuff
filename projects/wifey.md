@@ -343,3 +343,8 @@ log('App initialized');
 </script>
 </body>
 </html>
+
+## RUN LOG (written by DevStream)
+| Date | Tab | Result | What | Commit |
+|---|---|---|---|---|
+| 2026-11-29 06:00 | Main | built projects/wifey.html | Fixed CSS so the close (×) button is always visible and sized correctly on all devices. | c5c736c |
