@@ -40,9 +40,8 @@
   #drawer.open{transform:translateY(0)}
   #closeLib{position:absolute;top:8px;right:10px;z-index:2;width:40px;height:40px;border-radius:50%;
     border:1px solid #3a352f;background:#141210;color:#e8ddc9;font-size:20px;line-height:1}
-  #drawerBody{padding-top:52px}
   #drawer.dragging{transition:none}
-  #drawerBody{padding:14px 16px 8px;overflow-y:auto;touch-action:pan-y;
+  #drawerBody{padding:54px 16px 8px;overflow-y:auto;touch-action:pan-y;
     -webkit-overflow-scrolling:touch}
   #drawerBody h2{margin:10px 0 8px;font-size:12px;letter-spacing:3px;
     color:var(--dim);text-transform:uppercase}
@@ -64,12 +63,20 @@
   #omniResults .res{padding:11px 12px;border:1px solid #3a352f;border-radius:10px;background:#1b1917;color:#e8ddc9;font-size:14px;text-align:left}
   #omniResults .res small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
   #omniResults .hint{color:var(--dim);font-size:12px;padding:4px 2px}
-  .chip{display:flex;align-items:stretch;max-width:100%}
-  .chip .preset{flex:0 1 auto;border-radius:10px 0 0 10px;padding:12px 14px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .chip .chipX{width:34px;border:1px solid #3a352f;border-left:none;border-radius:0 10px 10px 0;background:#1b1917;color:var(--dim);font-size:15px}
-  #histBox{margin:10px 0 4px;color:#e8ddc9}
-  #histBox summary{font-size:12px;letter-spacing:3px;color:var(--dim);text-transform:uppercase;padding:8px 0}
-  #histList .day{font-size:11px;letter-spacing:2px;color:var(--dim);margin:10px 0 4px}
+  #omniWrap{position:relative;margin:0 0 8px}
+  #omniWrap #omni{margin:0;padding-left:44px;padding-right:44px}
+  #omniHash,#omniClear{position:absolute;top:0;bottom:0;width:42px;border:none;background:none;color:var(--accent);font-size:18px;font-weight:700}
+  #omniHash{left:0} #omniClear{right:0;color:var(--dim)}
+  #spotBox,#histBox{margin:8px 0}
+  #spotBox summary,#histBox summary,#histList summary{font-size:12px;letter-spacing:3px;color:var(--dim);text-transform:uppercase;padding:8px 0;cursor:pointer}
+  #histList details{margin:2px 0 6px} #histList summary{letter-spacing:1px;font-size:12px}
+  #histList .row{display:flex;align-items:center;gap:6px;margin:0 0 5px}
+  #histList .row .res{flex:1;margin:0}
+  #histList .row .delX{width:36px;height:36px;border:none;border-radius:50%;background:none;color:var(--dim);font-size:15px}
+  .chip{display:inline-flex;align-items:center;max-width:100%;border:1px solid #3a352f;border-radius:999px;background:#1b1917;overflow:hidden}
+  .chip.on{border-color:var(--accent)}
+  .chip .preset{flex:0 1 auto;border:none;background:none;box-shadow:none;border-radius:0;padding:10px 4px 10px 16px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e8ddc9}
+  .chip .chipX{width:32px;align-self:stretch;border:none;background:none;color:var(--dim);font-size:14px}
   #histList .res{display:block;width:100%;padding:10px 12px;margin:0 0 5px;border:1px solid #3a352f;border-radius:10px;background:#1b1917;color:#e8ddc9;font-size:14px;text-align:left}
   .presetRow{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
   .preset{flex:0 1 auto;min-width:0;padding:13px 8px;border:1px solid #3a352f;
@@ -204,16 +211,18 @@
 
   <div id="drawer">
     <div id="drawerBody">
-      <input id="omni" type="search" inputmode="search" placeholder="Station, #song, #playlist, or link" autocomplete="off" autocapitalize="off">
+      <div id="omniWrap"><button id="omniHash" type="button" aria-label="Search tags">#</button><input id="omni" type="text" inputmode="search" placeholder="Station, #song, #playlist, or link" autocomplete="off" autocapitalize="off"><button id="omniClear" type="button" aria-label="Clear search" hidden>✕</button></div>
       <div id="omniResults"></div>
       <div class="presetRow" id="chipRow"></div>
       <button id="spotLogin" style="width:100%;padding:12px;margin:0 0 10px;border-radius:10px;border:1px solid #3a352f;background:#141210;color:#e8ddc9;font-size:14px"></button>
+      <details id="spotBox"><summary>Spotify player</summary>
       <div id="spotifyBox">
         <div id="spotHost"></div>
         <iframe id="spotFrame" title="Spotify player" loading="lazy"
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
       </div>
       <a id="embedLink" target="_blank" rel="noopener" style="display:none;margin:0 0 12px;color:var(--accent);font-size:13px"></a>
+      </details>
       <details id="histBox"><summary>Recently played</summary><div id="histList"></div></details>
       <h2>Your tapes</h2>
       <button id="addBtn">＋ Add songs from this device</button>
@@ -478,17 +487,25 @@
     if(ymd(d)===ymd(n)) return "Today"; if(ymd(d)===ymd(y)) return "Yesterday";
     return d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
   }
+  function dayTitle(ts){ const d=new Date(ts); const full=d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}); const l=dayLabel(ts); return l==="Today"||l==="Yesterday"?l+" · "+full:full; }
+  function histRow(e){
+    const row=document.createElement("div"); row.className="row";
+    const b=document.createElement("button"); b.className="res"; b.textContent=(e.k==="sp"?"♫ ":"📻 ")+(e.name||"(unnamed)");
+    b.addEventListener("click",()=>{ clack();
+      if(e.k==="sp") playSpotify({type:e.type,id:e.id},e.name); else { const st=Object.assign({},e.st||{name:e.name}); loadRadio(st); } });
+    const x=document.createElement("button"); x.className="delX"; x.textContent="✕"; x.setAttribute("aria-label","Remove from recently played");
+    x.addEventListener("click",()=>{ clack(); lss(HISTKEY,lsj(HISTKEY,[]).filter(y=>!(y.at===e.at&&histKey(y)===histKey(e)))); renderHist(); });
+    row.appendChild(b); row.appendChild(x); return row;
+  }
   function renderHist(){
     const box=$("histList"); box.innerHTML=""; const h=lsj(HISTKEY,[]);
-    if(!h.length){ box.innerHTML='<div class="hint" style="color:var(--dim);font-size:12px">Nothing played yet.</div>'; return; }
-    let last="";
+    if(!h.length){ box.innerHTML='<div style="color:var(--dim);font-size:12px">Nothing played yet.</div>'; return; }
+    let last="",grp=null,n=0;
     h.forEach(e=>{
-      const dl=dayLabel(e.at); if(dl!==last){ const d=document.createElement("div"); d.className="day"; d.textContent=dl; box.appendChild(d); last=dl; }
-      const b=document.createElement("button"); b.className="res";
-      b.textContent=(e.k==="sp"?"♫ ":"📻 ")+(e.name||"(unnamed)");
-      b.addEventListener("click",()=>{ clack();
-        if(e.k==="sp") playSpotify({type:e.type,id:e.id},e.name); else { const st=Object.assign({},e.st||{name:e.name}); loadRadio(st); } });
-      box.appendChild(b);
+      const dl=dayLabel(e.at);
+      if(dl!==last){ grp=document.createElement("details"); if(n===0) grp.open=true; n++;
+        const s=document.createElement("summary"); s.textContent=dayTitle(e.at); grp.appendChild(s); box.appendChild(grp); last=dl; }
+      grp.appendChild(histRow(e));
     });
   }
 
@@ -531,9 +548,23 @@
       go:()=>{ playSpotify({type,id:it.id},it.name+(type==="track"&&it.artists?" — "+it.artists[0].name:"")); $("omni").value=""; setRes([]); }})),
       items.length?"":"No matches");
   }
+  const TAGS=[["#song","Find a song on Spotify"],["#playlist","Find a playlist on Spotify"],["#album","Find an album on Spotify"],["#recent","Search what you played before"]];
+  function pickTag(tag){ const o=$("omni"); o.value=tag+" "; o.focus(); omniRun(); }
+  function showTags(prefix){
+    const rows=TAGS.filter(x=>x[0].startsWith((prefix||"#").toLowerCase())).map(x=>({title:x[0],sub:x[1],go:()=>pickTag(x[0])}));
+    setRes(rows,rows.length?"":"No such tag");
+  }
+  function searchRecent(q){
+    const h=lsj(HISTKEY,[]).filter(e=>!q||(e.name||"").toLowerCase().includes(q.toLowerCase())).slice(0,12);
+    setRes(h.map(e=>({title:(e.k==="sp"?"♫ ":"📻 ")+(e.name||"(unnamed)"),sub:dayTitle(e.at),
+      go:()=>{ if(e.k==="sp") playSpotify({type:e.type,id:e.id},e.name); else loadRadio(Object.assign({},e.st||{name:e.name})); $("omni").value=""; setRes([]); syncClear(); }})),h.length?"":"Nothing played yet");
+  }
+  function syncClear(){ $("omniClear").hidden=!$("omni").value; }
   function omniRun(){
-    const v=$("omni").value.trim(), seq=++omniSeq;
+    const v=$("omni").value.trim(), seq=++omniSeq; syncClear();
     if(!v){ setRes([]); return; }
+    if(/^#[a-z]*$/i.test(v)&&!TAGS.some(x=>x[0]===v.toLowerCase())){ showTags(v); return; }
+    { const mr=v.match(/^#recent\b\s*(.*)$/i); if(mr){ searchRecent(mr[1].trim()); return; } }
     const sp=spotEmbed(v);
     if(sp){ setRes([{title:"Play this Spotify "+sp.type,sub:v.slice(0,60),go:()=>{ playSpotify(sp); $("omni").value=""; setRes([]); }}]); return; }
     const m=v.match(/^#(song|track|playlist|album)\b\s*(.*)$/i);
@@ -542,7 +573,9 @@
     if(v.length<2){ setRes([]); return; }
     searchStations(v,seq);
   }
-  $("omni").addEventListener("input",()=>{ clearTimeout(omniTimer); omniTimer=setTimeout(omniRun,320); });
+  $("omni").addEventListener("input",()=>{ syncClear(); clearTimeout(omniTimer); omniTimer=setTimeout(omniRun,320); });
+  $("omniClear").addEventListener("click",()=>{ $("omni").value=""; omniSeq++; setRes([]); syncClear(); $("omni").focus(); });
+  $("omniHash").addEventListener("click",()=>{ clack(); const o=$("omni"); if(!o.value.startsWith("#")) o.value="#"; o.focus(); showTags("#"); syncClear(); });
   $("omni").addEventListener("keydown",e=>{ if(e.key==="Enter"){ clearTimeout(omniTimer); omniRun(); } });
 
   function loadRadio(p){
@@ -553,7 +586,7 @@
       (async()=>{ // a live stream from the open directory beats a web player when one exists
         if(p.tryStream&&!p.tried){ p.tried=true; const u=await fetchStationUrl(p.search,p.match).catch(()=>null);
           if(u){ const q=Object.assign({},p,{url:u,embed:""}); loadRadio(q); return; } }
-        $("spotFrame").src=p.embed; $("spotifyBox").style.display="block"; embedOn=p.name;
+        $("spotFrame").src=p.embed; $("spotifyBox").style.display="block"; $("spotBox").open=true; embedOn=p.name;
         $("spotFrame").onload=()=>lg("embed-loaded",p.name);
         $("titleLine").textContent=p.name+" (web player)"; lg("embed-open",p.embed); addHist({k:"radio",name:p.name,st:p});
         $("embedLink").href=p.page||p.embed; $("embedLink").textContent="Not playing? Open "+p.name+" in its own tab"; $("embedLink").style.display="block";
@@ -692,7 +725,7 @@
     });
     $("emptyMsg").style.display=tracks.length?"none":"block";
     const btns=document.querySelectorAll("#chipRow .preset");
-    btns.forEach((b,i)=>b.classList.toggle("on", !!PRESETS[i] && isLive && liveName===PRESETS[i].name));
+    btns.forEach((b,i)=>{ const on=!!PRESETS[i] && isLive && liveName===PRESETS[i].name; b.classList.toggle("on",on); b.parentNode.classList.toggle("on",on); });
   }
 
   // Library drawer: opens only from EJECT, closes with the X (or after picking music)
@@ -783,7 +816,8 @@
       else{ toast("Open the Spotify app on this phone, play any song once, then load the link again"); return false; }
     }
     if(r.status===403){ toast("Spotify Premium is needed to control playback"); return false; }
-    return r.ok;
+    if(!r.ok){ toast("Spotify would not start ("+r.status+") — open the Spotify app and try again"); return false; }
+    return true;
   }
   async function spotTick(){
     if(embedOn!=="Spotify") return;
@@ -799,9 +833,9 @@
       seek:sec=>spApi("PUT","/me/player/seek?position_ms="+Math.round(Math.max(0,sec)*1000)),destroy:()=>clearInterval(spotPoll)};
     spotPoll=setInterval(spotTick,2500); spotTick();
   }
-  function spotEmbedPlayer(s){ // not signed in (or remote failed): the embedded preview player
+  function spotEmbedPlayer(s,quiet){ // not signed in (or remote failed): the embedded preview player
     $("spotHost").innerHTML='<div id="spotMount"></div>';
-    $("spotifyBox").style.display="block"; $("titleLine").textContent="Spotify "+s.type+" (preview)";
+    $("spotifyBox").style.display="block"; if(!quiet) $("spotBox").open=true; $("titleLine").textContent="Spotify "+s.type+(quiet?"":" (preview)");
     $("embedLink").href="https://open.spotify.com/"+s.type+"/"+s.id; $("embedLink").textContent="Open it in the Spotify app for full songs"; $("embedLink").style.display="block";
     withSpotifyApi(api=>{
       if(embedOn!=="Spotify") return;
@@ -840,7 +874,7 @@
       spotRemoteStart(s).then(ok=>{
         if(embedOn!=="Spotify") return;
         if(ok){ spotRemoteAttach(); toast("Playing through your Spotify app — the deck keys control it"); openDrawer(false); document.body.classList.remove("ejected"); }
-        else spotEmbedPlayer(s);
+        else spotEmbedPlayer(s,true); // signed in but Spotify would not start: keep the preview card tucked away
       });
       return;
     }
