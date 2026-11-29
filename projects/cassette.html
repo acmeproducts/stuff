@@ -198,6 +198,7 @@
         <button id="spotLoad">LOAD</button>
       </div>
       <div id="spotifyBox">
+        <div id="spotHost"></div>
         <iframe id="spotFrame" title="Spotify player" loading="lazy"
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
       </div>
@@ -283,7 +284,7 @@
   audio.addEventListener("error",()=>lg("audio:ERROR",{code:audio.error&&audio.error.code,msg:audio.error&&audio.error.message,src:(audio.src||"").slice(0,120)}));
 
   let tracks=[],current=-1,isLive=false,liveName="",state="IDLE",actx=null;
-  let embedOn="",toastTimer=null,hissNode=null,hissGain=null;
+  let spot=null,spotPos=0,embedOn="",toastTimer=null,hissNode=null,hissGain=null;
   let lookMode="auto",effectiveLook="walkman";
   const mqTablet=window.matchMedia("(min-width: 768px)");
 
@@ -390,7 +391,7 @@
     document.body.classList.toggle("playing",s==="PLAYING");
     $("btnPlay").classList.toggle("active",s==="PLAYING");
     $("btnPause").classList.toggle("active",s==="PAUSED");
-    setHiss(s==="PLAYING");
+    setHiss(s==="PLAYING"&&embedOn!=="Spotify");
   }
   audio.addEventListener("ended",()=>{ if(!isLive) setState("STOPPED"); });
   audio.addEventListener("error",()=>{
@@ -401,7 +402,7 @@
     setState("ERROR");
   });
 
-  function clearSpotify(){ embedOn=""; try{ $("spotFrame").src=""; $("embedLink").style.display="none"; }catch(e){} $("spotifyBox").style.display="none"; }
+  function clearSpotify(){ embedOn=""; try{ if(spot){ spot.destroy(); } }catch(e){} spot=null; spotPos=0; try{ $("spotHost").innerHTML=""; }catch(e){} try{ $("spotFrame").src=""; $("embedLink").style.display="none"; }catch(e){} $("spotifyBox").style.display="none"; }
 
   function loadTrack(i){
     if(i<0||i>=tracks.length) return;
@@ -519,13 +520,15 @@
 
   function doPlay(){
     lg("play-key",{embed:embedOn,current,isLive});
+    if(embedOn==="Spotify"&&spot){ thunk(); try{ spot.resume(); }catch(e){ lg("spot-resume-error",e.message); } return; }
     if(embedOn){ toast("Use the "+embedOn+" web player — STOP closes it"); return; }
     if(needTape()) return;
     thunk(); audio.play().then(()=>setState("PLAYING"))
       .catch(e=>{ toast("play blocked: "+(e?.message||e)); setState("ERROR"); });
   }
-  function doPause(){ if(state==="PLAYING"){ audio.pause(); setState("PAUSED"); } }
+  function doPause(){ if(embedOn==="Spotify"&&spot){ try{ spot.pause(); }catch(e){} return; } if(state==="PLAYING"){ audio.pause(); setState("PAUSED"); } }
   function doStop(){
+    if(embedOn==="Spotify"&&spot){ thunk(); try{ spot.pause(); spot.seek(0); }catch(e){} setState("STOPPED"); return; }
     if(embedOn){ lg("stop-embed",embedOn); thunk(); clearSpotify(); $("titleLine").textContent="— no tape loaded —"; setState("STOPPED"); return; }
     if(current<0 && !isLive) return;
     thunk(); audio.pause(); if(!isLive){ try{ audio.currentTime=0; }catch(e){} }
@@ -558,10 +561,12 @@
   }
 
   function scrub(dir){
+    if(embedOn==="Spotify"&&spot){ try{ spot.seek(Math.max(0,spotPos/1000+dir*4)); }catch(e){} return; }
     if(isLive||current<0||!isFinite(audio.duration)) return;
     try{ audio.currentTime=Math.max(0,Math.min(audio.duration,audio.currentTime+dir*2)); }catch(e){}
   }
   function nudge(dir){
+    if(embedOn==="Spotify"&&spot){ try{ spot.seek(Math.max(0,spotPos/1000+dir*10)); }catch(e){} return; }
     if(isLive||current<0||!isFinite(audio.duration)) return;
     try{ audio.currentTime=Math.max(0,Math.min(audio.duration,audio.currentTime+dir*5)); }catch(e){}
   }
@@ -640,18 +645,43 @@
     let m=raw.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/)||raw.match(/^spotify:(track|album|playlist|artist|episode|show):([A-Za-z0-9]+)/);
     return m?{type:m[1],id:m[2]}:null;
   }
+  let spotApi=null,spotApiWait=[];
+  window.onSpotifyIframeApiReady=api=>{ spotApi=api; lg("spotify-api","ready"); spotApiWait.splice(0).forEach(f=>f(api)); };
+  function withSpotifyApi(cb){
+    if(spotApi) return cb(spotApi);
+    spotApiWait.push(cb);
+    if(!document.getElementById("spotApiScript")){
+      const s=document.createElement("script"); s.id="spotApiScript"; s.src="https://open.spotify.com/embed/iframe-api/v1"; s.async=true;
+      s.onerror=()=>{ lg("spotify-api","script failed to load"); toast("Could not reach Spotify"); };
+      document.head.appendChild(s);
+    }
+  }
   function loadSpotify(){
     const raw=$("spotInput").value, s=spotEmbed(raw);
     lg("spotify-load",{raw:raw.slice(0,120),parsed:s});
     if(!s){ toast("That does not look like a Spotify link"); return; }
     try{ audio.pause(); }catch(e){}
+    clearSpotify();
     isLive=false; current=-1; embedOn="Spotify";
-    const f=$("spotFrame"); f.style.height=(s.type==="track"||s.type==="episode")?"152px":"352px";
-    f.onload=()=>lg("spotify-frame-loaded",s.type);
-    f.src="https://open.spotify.com/embed/"+s.type+"/"+s.id+"?utm_source=generator";
-    $("spotifyBox").style.display="block"; $("titleLine").textContent="Spotify "+s.type+" (web player)";
-    $("embedLink").href="https://open.spotify.com/"+s.type+"/"+s.id; $("embedLink").textContent="Not playing? Open it in Spotify"; $("embedLink").style.display="block";
-    toast("Tap play in the Spotify player (previews only unless signed in to Spotify in this browser)");
+    $("spotHost").innerHTML='<div id="spotMount"></div>';
+    $("spotifyBox").style.display="block"; $("titleLine").textContent="Spotify "+s.type;
+    $("embedLink").href="https://open.spotify.com/"+s.type+"/"+s.id; $("embedLink").textContent="Open it in the Spotify app for full songs"; $("embedLink").style.display="block";
+    withSpotifyApi(api=>{
+      if(embedOn!=="Spotify") return;
+      api.createController($("spotMount"),{uri:"spotify:"+s.type+":"+s.id,width:"100%",height:(s.type==="track"||s.type==="episode")?152:352},ctl=>{
+        spot=ctl; lg("spotify-controller","created");
+        ctl.addListener("ready",()=>lg("spotify-ready"));
+        ctl.addListener("playback_update",e=>{
+          const d=e.data||{}; spotPos=d.position||0;
+          lg("spotify-playback",{paused:d.isPaused,buffering:d.isBuffering,pos:Math.round((d.position||0)/1000),dur:Math.round((d.duration||0)/1000)});
+          if(embedOn!=="Spotify") return;
+          const next=d.isPaused?(state==="STOPPED"?"STOPPED":"PAUSED"):"PLAYING";
+          if(next!==state) setState(next);
+        });
+        ctl.addListener("playback_started",()=>lg("spotify-started"));
+      });
+    });
+    toast("Tap play — the deck keys now control Spotify");
   }
   $("spotLoad").addEventListener("click",()=>{ clack(); loadSpotify(); });
   $("spotInput").addEventListener("keydown",e=>{ if(e.key==="Enter") loadSpotify(); });
