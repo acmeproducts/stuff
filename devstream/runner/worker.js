@@ -11,7 +11,8 @@
 import { runPipeline, verifyAccess, failJob } from './core.js';
 import { guestRequest, guestGhRule, makeSlug, SLUG_RE, enginesOf } from './guest.js';
 
-const VERSION = 'b72';
+const VERSION = 'b86';
+const RADIO = { koci: 'http://s9.viastreaming.net:9600/;' };
 const MAX_RUN_MS = 13 * 60 * 1000;
 const DAILY_CAP = 30;
 const ALLOWED_ORIGINS = ['https://acmeproducts.github.io'];
@@ -46,6 +47,14 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     if (url.pathname === '/health') return json(req, { ok: true, v: VERSION });
+    // public radio relay: lets https pages play plain-http Shoutcast streams (fixed allowlist, GET only)
+    if (url.pathname.startsWith('/radio/')) {
+      const target = RADIO[url.pathname.slice(7)];
+      if (!target || req.method !== 'GET') return json(req, { ok: false, error: 'unknown station' }, 404);
+      let up; try { up = await fetch(target, { headers: { 'User-Agent': 'Mozilla/5.0', 'Icy-MetaData': '0' } }); } catch (e) { return json(req, { ok: false, error: 'station unreachable' }, 502); }
+      if (!up.ok || !up.body) return json(req, { ok: false, error: 'station answered ' + up.status }, 502);
+      return new Response(up.body, { status: 200, headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', ...cors(req) } });
+    }
     try {
       /* ---- guest side ---- */
       const im = /^\/invite\/([a-z0-9]{20,64})\/info$/.exec(url.pathname);

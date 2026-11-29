@@ -25,6 +25,7 @@ globalThis.fetch = async (url, opts = {}) => {
     const b = JSON.parse(opts.body), f = fs.get(p); if (f && f.sha !== b.sha) return res({ message: 'conflict' }, 409);
     put(p, b64dec(b.content)); return res({ content: { sha: fs.get(p).sha }, commit: { sha: 'c' + fs.get(p).sha } });
   }
+  if (/viastreaming\.net/.test(url)) return new Response('MP3DATA', { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
   if (/venice\.ai/.test(url)) {
     if (aiHold) await aiHold;
     const enc = new TextEncoder(), t = 'SUMMARY: done\nTARGET: app.html\n' + GOOD.replace('console.log(a())', 'console.log(a()+1)');
@@ -49,7 +50,8 @@ const cfg = { owner: 'acmeproducts', repo: 'stuff', branch: 'main', pat: 'ghp_ok
 const jobBody = () => ({ key: 'p/app.html', cfg, job: { codeFile: 'app.html', planFile: 'plan.md', images: [], ghRefs: [], system: 's', history: [], instr: 'go', chain: ['venice'], budgetMs: 30000, threadEngine: 'venice' }, post: { threadPath: 'devstream/threads/p__app.html.json', sotPath: 'devstream/devstream-status.json', project: 'p', tab: 'app', pendSigs: [msgSig(um)], pendTexts: ['go'] } });
 
 (async () => {
-  let r = await call('/health'); ok('health answers with version', (await r.json()).v === 'b72');
+  let r = await call('/health'); ok('health answers with version', (await r.json()).v === 'b86');
+  { const rr = await call('/radio/koci'); ok('radio relay streams the allowlisted station', rr.status === 200 && rr.headers.get('Content-Type') === 'audio/mpeg' && (await rr.text()) === 'MP3DATA'); const bad = await call('/radio/evil'); ok('radio relay refuses other hosts', bad.status === 404); }
   r = await call('/health', { origin: 'https://evil.example' }); ok('cors never echoes another origin', r.headers.get('Access-Control-Allow-Origin') === 'https://acmeproducts.github.io');
   r = await call('/run', { method: 'POST', body: { ...jobBody(), cfg: { ...cfg, pat: 'bad' } } }); ok('B68-3 run refused for a token without push', r.status === 403, r.status);
   r = await call('/run', { method: 'POST', body: { ...jobBody(), cfg: { ...cfg, owner: 'someoneelse' } } }); ok('B68-3 run refused for another owner', r.status === 403);
