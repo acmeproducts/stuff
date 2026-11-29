@@ -376,6 +376,8 @@
   audio.addEventListener("error",()=>{
     const msgs={1:"loading stopped",2:"network problem",3:"can't decode that file",4:"format unsupported"};
     toast(msgs[audio.error?.code]||"audio problem");
+    if(isLive){ const pr=PRESETS.find(x=>x.name===liveName); // forget a bad saved link so the next tap looks it up again
+      if(pr){ try{localStorage.removeItem("cassette_url_"+pr.name)}catch(e){} const d=PRESET_DEFS.find(x=>x.name===pr.name); pr.url=d?d.url:""; } }
     setState("ERROR");
   });
 
@@ -398,7 +400,7 @@
     {name:"SomaFM DEF CON",url:"https://ice1.somafm.com/defcon-128-mp3"},
     {name:"Radio Paradise",url:"https://stream.radioparadise.com/mp3-192"},
     {name:"NPR News",url:"https://npr-ice.streamguys1.com/live.mp3"},
-    {name:"KOCI 101.5 Orange County",url:"",search:"KOCI",match:"koci"},
+    {name:"KOCI 101.5 Orange County",url:"https://radio.garden/api/ara/content/listen/Wn4Kn134/channel.mp3",search:"KOCI",match:"koci"},
     {name:"88.5 The SoCal Sound",url:"https://stream1.thesocalsound.org/1",search:"SoCal Sound",alt:"KCSN",match:"socal|kcsn"}
   ];
   let PRESETS=[];
@@ -422,7 +424,7 @@
     PRESETS=PRESET_DEFS.map(p=>Object.assign({},p));
     PRESETS.forEach(p=>{
       let saved=""; try{saved=localStorage.getItem("cassette_url_"+p.name)||""}catch(e){}
-      if(saved) p.url=saved;
+      if(saved&&/^https:\/\//i.test(saved)&&!/onlineradiobox|player\/?\?|\.html?(\?|$)/i.test(saved)) p.url=saved; else if(saved){ try{localStorage.removeItem("cassette_url_"+p.name)}catch(e){} }
     });
     PRESETS.forEach(p=>{
       const b=document.createElement("button");
@@ -440,7 +442,7 @@
       fetchStationUrl(p.search,p.match).then(u=>p.alt&&!u?fetchStationUrl(p.alt,p.match):u).then(u=>{
         if(!u){
           u=(prompt("Could not find "+p.name+" automatically. Paste its https stream link (saved on this phone):")||"").trim();
-          if(!/^https:\/\//i.test(u)){ toast("Station URL not available"); return; }
+          if(!/^https:\/\//i.test(u)||/onlineradiobox|\.html?(\?|$)/i.test(u)){ toast("That is a web page, not a stream link"); return; }
         }
         p.url=u; try{localStorage.setItem("cassette_url_"+p.name,u)}catch(e){}
         loadRadio(p);
