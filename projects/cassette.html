@@ -197,6 +197,7 @@
         <input id="spotInput" type="text" inputmode="url" placeholder="Paste a Spotify link…" autocomplete="off">
         <button id="spotLoad">LOAD</button>
       </div>
+      <button id="spotLogin" style="width:100%;padding:12px;margin:0 0 10px;border-radius:10px;border:1px solid #3a352f;background:#141210;color:#e8ddc9;font-size:14px"></button>
       <div id="spotifyBox">
         <div id="spotHost"></div>
         <iframe id="spotFrame" title="Spotify player" loading="lazy"
@@ -645,44 +646,131 @@
     let m=raw.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/)||raw.match(/^spotify:(track|album|playlist|artist|episode|show):([A-Za-z0-9]+)/);
     return m?{type:m[1],id:m[2]}:null;
   }
-  let spotApi=null,spotApiWait=[];
-  window.onSpotifyIframeApiReady=api=>{ spotApi=api; lg("spotify-api","ready"); spotApiWait.splice(0).forEach(f=>f(api)); };
-  function withSpotifyApi(cb){
-    if(spotApi) return cb(spotApi);
-    spotApiWait.push(cb);
-    if(!document.getElementById("spotApiScript")){
-      const s=document.createElement("script"); s.id="spotApiScript"; s.src="https://open.spotify.com/embed/iframe-api/v1"; s.async=true;
-      s.onerror=()=>{ lg("spotify-api","script failed to load"); toast("Could not reach Spotify"); };
-      document.head.appendChild(s);
-    }
+  // ---- Spotify sign-in (PKCE: no secret needed or stored) + remote control of the Spotify app ----
+  const SP_ID="061da0d2063a4985a6cf0da751222537", SP_SCOPE="user-modify-playback-state user-read-playback-state", SP_TOK="cassette_sp_tok", SP_VER="cassette_sp_ver";
+  const spRedirect=()=>location.origin+location.pathname;
+  const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  const spGet=()=>{ try{ return JSON.parse(localStorage.getItem(SP_TOK)||"null"); }catch(e){ return null; } };
+  const spHas=()=>!!spGet();
+  async function spLogin(){
+    const ver=b64u(crypto.getRandomValues(new Uint8Array(48)));
+    const ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
+    try{ localStorage.setItem(SP_VER,ver); }catch(e){}
+    const q=new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:spRedirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch});
+    lg("spotify-login",{redirect:spRedirect()});
+    location.href="https://accounts.spotify.com/authorize?"+q;
   }
-  function loadSpotify(){
-    const raw=$("spotInput").value, s=spotEmbed(raw);
-    lg("spotify-load",{raw:raw.slice(0,120),parsed:s});
-    if(!s){ toast("That does not look like a Spotify link"); return; }
-    try{ audio.pause(); }catch(e){}
-    clearSpotify();
-    isLive=false; current=-1; embedOn="Spotify";
+  async function spToken(params){
+    const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(Object.assign({client_id:SP_ID},params))});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error_description||j.error||("HTTP "+r.status));
+    const old=spGet()||{};
+    const tok={access:j.access_token,refresh:j.refresh_token||old.refresh,exp:Date.now()+(j.expires_in-60)*1000};
+    try{ localStorage.setItem(SP_TOK,JSON.stringify(tok)); }catch(e){}
+    return tok;
+  }
+  async function spAccess(){
+    let tok=spGet(); if(!tok) return null;
+    if(Date.now()<tok.exp) return tok.access;
+    try{ tok=await spToken({grant_type:"refresh_token",refresh_token:tok.refresh}); lg("spotify-token","refreshed"); return tok.access; }
+    catch(e){ lg("spotify-token","refresh failed: "+e.message); try{localStorage.removeItem(SP_TOK)}catch(x){} spUi(); return null; }
+  }
+  async function spApi(method,path,body,quiet){
+    const tok=await spAccess(); if(!tok) return {ok:false,status:401,j:null};
+    let r; try{ r=await fetch("https://api.spotify.com/v1"+path,{method,headers:{Authorization:"Bearer "+tok,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined}); }
+    catch(e){ lg("spotify-api",method+" "+path+" network error "+e.message); return {ok:false,status:0,j:null}; }
+    const txt=await r.text(); let j=null; try{ j=txt?JSON.parse(txt):null; }catch(e){}
+    if(!(quiet&&r.ok)) lg("spotify-api",method+" "+path.split("?")[0]+" -> "+r.status+(r.ok?"":" "+txt.slice(0,160)));
+    return {ok:r.ok,status:r.status,j};
+  }
+  function spUi(){
+    const b=$("spotLogin"); if(!b) return;
+    b.textContent=spHas()?"Spotify: signed in ✓ (tap to sign out)":"Sign in to Spotify for full songs";
+  }
+  let spotPoll=null;
+  async function spotRemoteStart(s){
+    const uri="spotify:"+s.type+":"+s.id, body=(s.type==="track"||s.type==="episode")?{uris:[uri]}:{context_uri:uri};
+    let r=await spApi("PUT","/me/player/play",body);
+    if(r.status===404){
+      const d=await spApi("GET","/me/player/devices"), dev=((d.j&&d.j.devices)||[])[0];
+      if(dev){ r=await spApi("PUT","/me/player/play?device_id="+dev.id,body); }
+      else{ toast("Open the Spotify app on this phone, play any song once, then load the link again"); return false; }
+    }
+    if(r.status===403){ toast("Spotify Premium is needed to control playback"); return false; }
+    return r.ok;
+  }
+  async function spotTick(){
+    if(embedOn!=="Spotify") return;
+    const r=await spApi("GET","/me/player",null,true); if(r.status!==200||!r.j) return;
+    const d=r.j; spotPos=d.progress_ms||0;
+    if(d.item) $("titleLine").textContent=d.item.name+(d.item.artists?" — "+d.item.artists.map(a=>a.name).join(", "):"");
+    const next=d.is_playing?"PLAYING":(state==="STOPPED"?"STOPPED":"PAUSED");
+    if(next!==state) setState(next);
+  }
+  function spotRemoteAttach(){
+    clearInterval(spotPoll);
+    spot={resume:()=>spApi("PUT","/me/player/play"),pause:()=>spApi("PUT","/me/player/pause"),
+      seek:sec=>spApi("PUT","/me/player/seek?position_ms="+Math.round(Math.max(0,sec)*1000)),destroy:()=>clearInterval(spotPoll)};
+    spotPoll=setInterval(spotTick,2500); spotTick();
+  }
+  function spotEmbedPlayer(s){ // not signed in (or remote failed): the embedded preview player
     $("spotHost").innerHTML='<div id="spotMount"></div>';
-    $("spotifyBox").style.display="block"; $("titleLine").textContent="Spotify "+s.type;
+    $("spotifyBox").style.display="block"; $("titleLine").textContent="Spotify "+s.type+" (preview)";
     $("embedLink").href="https://open.spotify.com/"+s.type+"/"+s.id; $("embedLink").textContent="Open it in the Spotify app for full songs"; $("embedLink").style.display="block";
     withSpotifyApi(api=>{
       if(embedOn!=="Spotify") return;
       api.createController($("spotMount"),{uri:"spotify:"+s.type+":"+s.id,width:"100%",height:(s.type==="track"||s.type==="episode")?152:352},ctl=>{
         spot=ctl; lg("spotify-controller","created");
-        ctl.addListener("ready",()=>lg("spotify-ready"));
         ctl.addListener("playback_update",e=>{
           const d=e.data||{}; spotPos=d.position||0;
-          lg("spotify-playback",{paused:d.isPaused,buffering:d.isBuffering,pos:Math.round((d.position||0)/1000),dur:Math.round((d.duration||0)/1000)});
+          lg("spotify-playback",{paused:d.isPaused,pos:Math.round((d.position||0)/1000),dur:Math.round((d.duration||0)/1000)});
           if(embedOn!=="Spotify") return;
           const next=d.isPaused?(state==="STOPPED"?"STOPPED":"PAUSED"):"PLAYING";
           if(next!==state) setState(next);
         });
-        ctl.addListener("playback_started",()=>lg("spotify-started"));
       });
     });
-    toast("Tap play — the deck keys now control Spotify");
   }
+  let spotApi=null,spotApiWait=[];
+  window.onSpotifyIframeApiReady=api=>{ spotApi=api; lg("spotify-api","iframe api ready"); spotApiWait.splice(0).forEach(f=>f(api)); };
+  function withSpotifyApi(cb){
+    if(spotApi) return cb(spotApi);
+    spotApiWait.push(cb);
+    if(!document.getElementById("spotApiScript")){
+      const s=document.createElement("script"); s.id="spotApiScript"; s.src="https://open.spotify.com/embed/iframe-api/v1"; s.async=true;
+      s.onerror=()=>{ lg("spotify-api","iframe script failed to load"); toast("Could not reach Spotify"); };
+      document.head.appendChild(s);
+    }
+  }
+  function loadSpotify(){
+    const raw=$("spotInput").value, s=spotEmbed(raw);
+    lg("spotify-load",{raw:raw.slice(0,120),parsed:s,signedIn:spHas()});
+    if(!s){ toast("That does not look like a Spotify link"); return; }
+    try{ audio.pause(); }catch(e){}
+    clearSpotify();
+    isLive=false; current=-1; embedOn="Spotify";
+    if(spHas()){
+      $("titleLine").textContent="Spotify — starting…";
+      spotRemoteStart(s).then(ok=>{
+        if(embedOn!=="Spotify") return;
+        if(ok){ spotRemoteAttach(); toast("Playing through your Spotify app — the deck keys control it"); }
+        else spotEmbedPlayer(s);
+      });
+      return;
+    }
+    spotEmbedPlayer(s);
+    toast("Tap play — sign in to Spotify (below) for full songs");
+  }
+  $("spotLogin").addEventListener("click",()=>{ clack(); if(spHas()){ try{localStorage.removeItem(SP_TOK)}catch(e){} spUi(); toast("Signed out of Spotify"); } else spLogin(); });
+  spUi();
+  (async()=>{ // returning from Spotify's login page
+    const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error");
+    if(!code&&!err) return;
+    history.replaceState(null,"",spRedirect());
+    if(err){ lg("spotify-login","denied: "+err); toast("Spotify sign-in cancelled"); return; }
+    try{ await spToken({grant_type:"authorization_code",code,redirect_uri:spRedirect(),code_verifier:localStorage.getItem(SP_VER)||""}); lg("spotify-login","signed in"); toast("Signed in to Spotify"); spUi(); }
+    catch(e){ lg("spotify-login","token exchange failed: "+e.message); toast("Spotify sign-in failed: "+e.message); }
+  })();
   $("spotLoad").addEventListener("click",()=>{ clack(); loadSpotify(); });
   $("spotInput").addEventListener("keydown",e=>{ if(e.key==="Enter") loadSpotify(); });
 
