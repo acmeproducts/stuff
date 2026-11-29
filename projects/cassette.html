@@ -57,7 +57,7 @@
     color:#f2ede6;font-weight:800;letter-spacing:1px;
     box-shadow:0 4px 0 #232019;transition:transform .05s,box-shadow .05s}
   #spotLoad:active{transform:translateY(3px);box-shadow:0 1px 0 #232019}
-  #spotifyBox{display:none;margin:0 0 12px}
+  #spotifyBox{display:none;margin:0 0 12px;border:1px solid var(--dim);border-radius:8px;overflow:hidden}
   #spotifyBox iframe{width:100%;height:152px;border:0;border-radius:12px;background:#000}
   #omni{width:100%;padding:13px 14px;margin:0 0 8px;border-radius:12px;border:1px solid #3a352f;background:#141210;color:#e8ddc9;font-size:15px}
   #omniResults{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}
@@ -65,8 +65,8 @@
   #omniResults .res small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
   #omniResults .hint{color:var(--dim);font-size:12px;padding:4px 2px}
   .chip{display:flex;align-items:stretch;max-width:100%}
-  .chip .preset{flex:0 1 auto;border-radius:10px 0 0 10px;padding:12px 14px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .chip .chipX{width:34px;border:1px solid #3a352f;border-left:none;border-radius:0 10px 10px 0;background:#1b1917;color:var(--dim);font-size:15px}
+  .chip .preset{flex:0 1 auto;border-radius:8px 0 0 8px;padding:12px 14px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(180deg,#332f2a,#26231f);color:#e8ddc9}
+  .chip .chipX{width:34px;border:1px solid #3a352f;border-left:none;border-radius:0 8px 8px 0;background:#332f2a;color:#e8ddc9;font-size:15px}
   #histBox{margin:10px 0 4px;color:#e8ddc9}
   #histBox summary{font-size:12px;letter-spacing:3px;color:var(--dim);text-transform:uppercase;padding:8px 0}
   #histList .day{font-size:11px;letter-spacing:2px;color:var(--dim);margin:10px 0 4px}
@@ -457,7 +457,7 @@
       const c=document.createElement("div"); c.className="chip";
       const b=document.createElement("button"); b.className="preset"; b.textContent=p.name;
       b.addEventListener("click",()=>{ clack(); loadRadio(p); });
-      const x=document.createElement("button"); x.className="chipX"; x.textContent="✕"; x.setAttribute("aria-label","Remove "+p.name);
+      const x=document.createElement("button"); x.className="chipX"; x.textContent="✕"; x.title="Remove "+p.name;
       x.addEventListener("click",()=>{ clack(); PRESETS.splice(i,1); saveChips(); renderChips(); });
       c.appendChild(b); c.appendChild(x); row.appendChild(c);
     });
@@ -483,12 +483,25 @@
     if(!h.length){ box.innerHTML='<div class="hint" style="color:var(--dim);font-size:12px">Nothing played yet.</div>'; return; }
     let last="";
     h.forEach(e=>{
-      const dl=dayLabel(e.at); if(dl!==last){ const d=document.createElement("div"); d.className="day"; d.textContent=dl; box.appendChild(d); last=dl; }
-      const b=document.createElement("button"); b.className="res";
-      b.textContent=(e.k==="sp"?"♫ ":"📻 ")+(e.name||"(unnamed)");
-      b.addEventListener("click",()=>{ clack();
-        if(e.k==="sp") playSpotify({type:e.type,id:e.id},e.name); else { const st=Object.assign({},e.st||{name:e.name}); loadRadio(st); } });
-      box.appendChild(b);
+      const dl=dayLabel(e.at);
+      if(dl!==last){
+        const header=document.createElement("div"); header.className="dayHeader"; header.style.display="flex"; header.style.alignItems="center";
+        const chevron=document.createElement("button"); chevron.textContent="▾"; chevron.style.border="none"; chevron.style.background="none"; chevron.style.color="var(--dim)"; chevron.style.marginRight="4px"; chevron.addEventListener("click",()=>{ const list=document.getElementById("histListDay_"+dl); if(list){ list.style.display=list.style.display==="none"?"block":"none"; } });
+        const label=document.createElement("span"); label.textContent=dl; label.style.flex="1";
+        const clearBtn=document.createElement("button"); clearBtn.textContent="✕"; clearBtn.style.border="none"; clearBtn.style.background="none"; clearBtn.style.color="var(--dim)"; clearBtn.addEventListener("click",()=>{ // remove all entries for this day
+          const filtered=lsj(HISTKEY,[]).filter(item=>dayLabel(item.at)!==dl); lss(HISTKEY,filtered); renderHist(); });
+        header.appendChild(chevron); header.appendChild(label); header.appendChild(clearBtn);
+        box.appendChild(header);
+        const dayContainer=document.createElement("div"); dayContainer.id="histListDay_"+dl; dayContainer.className="dayContainer"; box.appendChild(dayContainer);
+        last=dl;
+      }
+      const list=document.getElementById("histListDay_"+dl);
+      const entry=document.createElement("button"); entry.className="res"; entry.style.display="flex"; entry.style.alignItems="center";
+      const txt=document.createElement("span"); txt.textContent=(e.k==="sp"?"♫ ":"📻 ")+(e.name||"(unnamed)"); txt.style.flex="1";
+      const del=document.createElement("button"); del.textContent="✕"; del.style.border="none"; del.style.background="none"; del.style.color="var(--dim)"; del.addEventListener("click",(ev)=>{ ev.stopPropagation(); const hlist=lsj(HISTKEY,[]).filter(item=>item!==e); lss(HISTKEY,hlist); renderHist(); });
+      entry.appendChild(txt); entry.appendChild(del);
+      entry.addEventListener("click",()=>{ clack(); if(e.k==="sp") playSpotify({type:e.type,id:e.id},e.name); else { const st=Object.assign({},e.st||{name:e.name}); loadRadio(st); } });
+      if(list) list.appendChild(entry);
     });
   }
 
@@ -542,7 +555,14 @@
     if(v.length<2){ setRes([]); return; }
     searchStations(v,seq);
   }
-  $("omni").addEventListener("input",()=>{ clearTimeout(omniTimer); omniTimer=setTimeout(omniRun,320); });
+  // Omni search UI enhancements
+  const omniContainer=document.createElement("div"); omniContainer.style.display="flex"; omniContainer.style.alignItems="center"; omniContainer.style.gap="4px";
+  const omniInput=$("omni");
+  const omniCancel=document.createElement("button"); omniCancel.textContent="✕"; omniCancel.title="Cancel search"; omniCancel.style.border="none"; omniCancel.style.background="none"; omniCancel.style.color="var(--dim)"; omniCancel.addEventListener("click",()=>{ omniInput.value=""; setRes([]); });
+  const omniTag=document.createElement("button"); omniTag.textContent="#"; omniTag.title="Add tag"; omniTag.style.border="none"; omniTag.style.background="none"; omniTag.style.color="var(--dim)"; omniTag.addEventListener("click",()=>{ const tag=prompt("Enter tag (e.g. genre, location)"); if(tag){ omniInput.value+="#"+tag+" "; omniInput.dispatchEvent(new Event("input")); } });
+  omniContainer.appendChild(omniInput); omniContainer.appendChild(omniTag); omniContainer.appendChild(omniCancel);
+  const omniParent=omniInput.parentNode; omniParent.replaceChild(omniContainer,omniInput);
+  omniInput.addEventListener("input",()=>{ clearTimeout(omniTimer); omniTimer=setTimeout(omniRun,320); });
   $("omni").addEventListener("keydown",e=>{ if(e.key==="Enter"){ clearTimeout(omniTimer); omniRun(); } });
 
   function loadRadio(p){
