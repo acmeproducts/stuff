@@ -395,34 +395,31 @@
     {name:"SomaFM DEF CON",url:"https://ice1.somafm.com/defcon-128-mp3"},
     {name:"Radio Paradise",url:"https://stream.radioparadise.com/mp3-192"},
     {name:"NPR News",url:"https://npr-ice.streamguys1.com/live.mp3"},
-    // Direct HLS/MP3 URLs for KOCI stations (fallback if API fails)
-    {name:"KOCI 88.5 The SoCal Sound",url:"https://koci.org/stream/88.5/stream.m3u8"},
-    {name:"KOCI 101.5",url:"https://koci.org/stream/101.5/stream.m3u8"}
+    {name:"KOCI 101.5 Orange County",url:"",search:"KOCI"}
   ];
   let PRESETS=[];
 
   async function fetchStationUrl(name){
-    const query=encodeURIComponent(name);
-    const api=`https://de1.api.radio-browser.info/json/stations/search?name=${query}&limit=1`;
-    try{
-      const resp=await fetch(api);
-      if(!resp.ok) throw new Error("bad status");
-      const data=await resp.json();
-      if(data.length===0) throw new Error("no results");
-      return data[0].url_resolved||data[0].url;
-    }catch(e){
-      console.warn("Radio Browser fetch failed for",name,e);
-      return null;
+    const q="name="+encodeURIComponent(name)+"&countrycode=US&hidebroken=true&order=votes&reverse=true&limit=15";
+    for(const host of ["de1","nl1","at1"]){
+      try{
+        const resp=await fetch("https://"+host+".api.radio-browser.info/json/stations/search?"+q);
+        if(!resp.ok) continue;
+        const data=await resp.json();
+        const hit=data.find(s=>/^https:/i.test(s.url_resolved||s.url||"")&&/koci/i.test(s.name||""))
+          ||data.find(s=>/^https:/i.test(s.url_resolved||s.url||""));
+        if(hit) return hit.url_resolved||hit.url;
+      }catch(e){ console.warn("Radio Browser failed",host,e); }
     }
+    return null;
   }
 
   async function populatePresets(){
     PRESETS=PRESET_DEFS.map(p=>Object.assign({},p));
-    // Try to replace KOCI URLs with API results if available
-    const koci88=await fetchStationUrl("KOCI 88.5");
-    if(koci88) PRESETS[5].url=koci88;
-    const koci101=await fetchStationUrl("KOCI 101.5");
-    if(koci101) PRESETS[6].url=koci101;
+    PRESETS.forEach(p=>{
+      let saved=""; try{saved=localStorage.getItem("cassette_url_"+p.name)||""}catch(e){}
+      if(saved) p.url=saved;
+    });
     PRESETS.forEach(p=>{
       const b=document.createElement("button");
       b.className="preset";
@@ -434,7 +431,18 @@
   }
 
   function loadRadio(p){
-    if(!p.url){ toast("Station URL not available"); return; }
+    if(!p.url){
+      toast("Finding "+p.name+"…");
+      fetchStationUrl(p.search||p.name).then(u=>{
+        if(!u){
+          u=(prompt("Could not find "+p.name+" automatically. Paste its https stream link (saved on this phone):")||"").trim();
+          if(!/^https:\/\//i.test(u)){ toast("Station URL not available"); return; }
+        }
+        p.url=u; try{localStorage.setItem("cassette_url_"+p.name,u)}catch(e){}
+        loadRadio(p);
+      });
+      return;
+    }
     isLive=true; current=-1; liveName=p.name;
     clearSpotify();
     // HLS support
