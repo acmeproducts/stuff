@@ -68,12 +68,39 @@ export function parseAgent(text) {
   return { summary, target, body, state, chips: cm ? parseChips(cm[1]) : [] };
 }
 
+/* tolerant match: same lines ignoring leading/trailing spaces (models often drift on indentation); returns the char range or null; -1 when ambiguous */
+function findLoose(original, find) {
+  const want = find.split('\n').map(s => s.trim()).filter((s, i, a) => !(s === '' && (i === 0 || i === a.length - 1)));
+  if (!want.length || want.every(s => s === '')) return null;
+  const lines = original.split('\n'), starts = []; let pos = 0;
+  lines.forEach(l => { starts.push(pos); pos += l.length + 1; });
+  const hits = [];
+  for (let i = 0; i + want.length <= lines.length; i++) {
+    let ok = true; for (let j = 0; j < want.length; j++) if (lines[i + j].trim() !== want[j]) { ok = false; break; }
+    if (ok) hits.push(i);
+  }
+  if (hits.length === 0) return null;
+  if (hits.length > 1) return -1;
+  const a = starts[hits[0]], b = starts[hits[0] + want.length - 1] + lines[hits[0] + want.length - 1].length;
+  return { a, b };
+}
+function nearText(original, find) {
+  const line = (find.split('\n').map(s => s.trim()).find(s => s.length > 8) || '');
+  let i = -1; for (const n of [60, 30, 16, 10]) { if (line.length < n && n !== 10) continue; i = original.indexOf(line.slice(0, n)); if (i >= 0) break; }
+  if (i < 0) return '';
+  const ls = original.lastIndexOf('\n', i) + 1; return ' The file actually reads here: ' + original.slice(ls, ls + 420).replace(/\s+/g, ' ');
+}
+
 export function applyPatchBlocks(original, body) {
   const re = /<{5,}\s*SEARCH\s*\n([\s\S]*?)\n={5,}\s*\n([\s\S]*?)\n>{5,}\s*REPLACE/g;
   let m, n = 0, out = original; const fails = [];
   while ((m = re.exec(body))) {
     n++; const find = m[1], rep = m[2]; const first = out.indexOf(find);
-    if (first < 0) { fails.push('block ' + n + ': SEARCH not found'); continue; }
+    if (first < 0) {
+      const lo = findLoose(out, find);
+      if (lo && lo !== -1) { out = out.slice(0, lo.a) + rep + out.slice(lo.b); continue; }
+      fails.push('block ' + n + (lo === -1 ? ': SEARCH not unique' : ': SEARCH not found') + nearText(out, find)); continue;
+    }
     if (out.indexOf(find, first + 1) >= 0) { fails.push('block ' + n + ': SEARCH not unique'); continue; }
     out = out.slice(0, first) + rep + out.slice(first + find.length);
   }
@@ -410,7 +437,7 @@ export async function runPipeline(req, io, ctl) {
       } catch (re) {
         const retryable = /patch rejected|patch mode:|no usable file content|would break|Unexpected output path|edit blocks need/i.test(String(re.message)) && !interruptedErr(re);
         if (!retryable || attemptNo >= 2) throw re;
-        attemptNo++; feedback = String(re.message).replace(/\s+/g, ' ').slice(0, 300);
+        attemptNo++; feedback = String(re.message).replace(/\s+/g, ' ').slice(0, 900);
         io.log('checking the result and trying again');
       }
     }

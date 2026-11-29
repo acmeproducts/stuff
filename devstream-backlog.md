@@ -6,8 +6,8 @@ Deploy target: `https://acmeproducts.github.io/stuff/devstream.html`
 Test target: `https://acmeproducts.github.io/stuff/devstream-test.html`
 
 ## Status
-- Current release: v1.0 b86 on devstream-test.html (2026-10-22)
-- Stage: TEST (b86)
+- Current release: v1.0 b87 on devstream-test.html (2026-10-22)
+- Stage: TEST (b87)
 
 ## Release Rules (inherited, proven)
 1. Mobile-first. All diagnostics in-app. No DevTools ever.
@@ -257,6 +257,11 @@ b39 incorrectly changed stationary hold into context-menu activation. Devstream 
 - **G-DS-14 — Legacy generic #tabContext button styling:** rejected; it corrupts the donor context-menu appearance.
 
 ---
+
+# 2026-11-29 — b87 builds that break the app are caught and undone; patches stop failing on spacing
+- Evidence (cassette): the AI saved two builds that threw an error as soon as the page loaded (eject dead); later attempts failed with "SEARCH not found" because the AI's copied text differed from the file only in spacing, then timed out.
+- Plan: (1) after every HTML build, run the old and new versions in a hidden frame; if the new one throws errors the old one did not, put the old one back automatically and say so in the chat. (2) Patch matching ignores leading/trailing spacing when the lines otherwise match exactly once; real misses report what the file actually says so the retry can fix it (retry note up to 900 chars).
+- Not changed: existing Undo button, Something's wrong check.
 
 # 2026-11-29 — b86 project link (back to coding from Slack)
 - Owner: a link to the DevStream project itself, for pasting into Slack to get straight back to coding; separate from the app link, which goes to the live app for testing and stays as is.
