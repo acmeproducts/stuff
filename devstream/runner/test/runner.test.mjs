@@ -1,4 +1,4 @@
-import { runPipeline, verifyAccess, checkBuild, msgSig, b64enc, b64dec, friendlyError } from '../core.js';
+import { runPipeline, verifyAccess, checkBuild, applyPatchBlocks, msgSig, b64enc, b64dec, friendlyError } from '../core.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, extra) => { if (c) { pass++; console.log('PASS', n); } else { fail++; console.log('FAIL', n, extra === undefined ? '' : JSON.stringify(extra).slice(0, 300)); } };
@@ -199,7 +199,20 @@ const quiet = fetchFn => ({ fetch: fetchFn, sleep: () => new Promise(r => setTim
   ok('checkBuild passes good html', checkBuild('', GOOD) === '');
   ok('checkBuild catches syntax error', /syntax error/.test(checkBuild('', BADJS)));
   ok('checkBuild catches dropped function still used', /missing the function still being used: a/.test(checkBuild(GOOD, GOOD.replace('function a(){return 1}', ''))), checkBuild(GOOD, GOOD.replace('function a(){return 1}', '')));
-  console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+  
+/* B86: patch matching survives indentation drift; failures say what the file really reads */
+{
+  const orig = 'function a(){\n    const x = 1;\n    return x;\n}\nfunction b(){ return 2 }\n';
+  const r1 = applyPatchBlocks(orig, '<<<<<<< SEARCH\nconst x = 1;\nreturn x;\n=======\nconst x = 5;\nreturn x;\n>>>>>>> REPLACE');
+  ok('B86 loose match applies when indentation differs', r1.fails.length === 0 && /const x = 5;/.test(r1.text) && /function b/.test(r1.text), r1);
+  const r2 = applyPatchBlocks(orig, '<<<<<<< SEARCH\nconst x = 99;\n=======\nnope\n>>>>>>> REPLACE');
+  ok('B86 truly missing text still fails', r2.fails.length === 1 && /not found/.test(r2.fails[0]) && r2.text === orig, r2);
+  const r3 = applyPatchBlocks('const x = 1;\nconst x = 1;\n', '<<<<<<< SEARCH\n  const x = 1;\n=======\nz\n>>>>>>> REPLACE');
+  ok('B86 ambiguous loose match is refused', r3.fails.length === 1 && /not unique/.test(r3.fails[0]), r3);
+  const r4 = applyPatchBlocks(orig, '<<<<<<< SEARCH\nfunction b(){ return 3 }\n=======\nx\n>>>>>>> REPLACE');
+  ok('B86 failure shows the nearby real text', /actually reads here/.test(r4.fails[0]) && /return 2/.test(r4.fails[0]), r4);
+}
+console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
 
 function filesOf(sc) { /* rebuild the file map the scenario started from */
