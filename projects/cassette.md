@@ -114,3 +114,4 @@ Authority order: 1) This plan, 2) Owner’s latest explicit request, 3) Referenc
 | 2026-11-28 07:24 | Main | built projects/cassette.html | Reverted to the last stable version to fix the Walkman skin and added HLS support for the two radio stations. | 177645b |
 | 2026-11-29 04:59 | Main | built projects/cassette.html | Fixed drawer not closing and ensured radio stations play via HLS support. | 0b6b0b0 |
 | 2026-11-29 05:54 | Main | failed | I couldn't finish that one. Your app is unchanged. |  |
+| 2026-11-29 05:59 | Main | built projects/cassette.html | Fixed radio preset URLs and ensured the drawer can be closed reliably. | d17a5b0 |
