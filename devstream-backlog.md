@@ -6,8 +6,8 @@ Deploy target: `https://acmeproducts.github.io/stuff/devstream.html`
 Test target: `https://acmeproducts.github.io/stuff/devstream-test.html`
 
 ## Status
-- Current release: v1.0 b84 on devstream-test.html (2026-10-22)
-- Stage: TEST (b84)
+- Current release: v1.0 b85 on devstream-test.html (2026-10-22)
+- Stage: TEST (b85)
 
 ## Release Rules (inherited, proven)
 1. Mobile-first. All diagnostics in-app. No DevTools ever.
@@ -257,6 +257,10 @@ b39 incorrectly changed stationary hold into context-menu activation. Devstream 
 - **G-DS-14 — Legacy generic #tabContext button styling:** rejected; it corrupts the donor context-menu appearance.
 
 ---
+
+# 2026-11-29 — b85 no false "lost contact" when the phone sleeps
+- Evidence (cassette): the cloud run finished and saved its reply ~5 min after start; the page, asleep, woke an hour later, hit its 20-minute cutoff and wrote "lost contact with the cloud runner" over a good result.
+- Plan: keep waiting while the runner still answers; if the page gives up, re-read the saved state first and only report a failure if the run really is unfinished.
 
 # 2026-11-25 — b84 model list shows price, cheapest first, flags removed models
 - Owner: the saved model may be gone; unsure which is cheap; Kimi drains DIEM fast.
