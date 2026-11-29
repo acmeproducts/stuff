@@ -386,7 +386,7 @@
     $("titleLine").textContent=tracks[i].name.replace(/\.[a-z0-9]+$/i,"");
     document.body.classList.remove("ejected");
     renderList(); setState("LOADED");
-    openDrawer(false); // close library after selection
+    openDrawer(false);
   }
 
   const PRESET_DEFS=[
@@ -395,8 +395,9 @@
     {name:"SomaFM DEF CON",url:"https://ice1.somafm.com/defcon-128-mp3"},
     {name:"Radio Paradise",url:"https://stream.radioparadise.com/mp3-192"},
     {name:"NPR News",url:"https://npr-ice.streamguys1.com/live.mp3"},
-    {name:"KOCI 88.5 The SoCal Sound",url:""},
-    {name:"KOCI 101.5",url:""}
+    // Direct HLS/MP3 URLs for KOCI stations (fallback if API fails)
+    {name:"KOCI 88.5 The SoCal Sound",url:"https://koci.org/stream/88.5/stream.m3u8"},
+    {name:"KOCI 101.5",url:"https://koci.org/stream/101.5/stream.m3u8"}
   ];
   let PRESETS=[];
 
@@ -417,6 +418,7 @@
 
   async function populatePresets(){
     PRESETS=PRESET_DEFS.map(p=>Object.assign({},p));
+    // Try to replace KOCI URLs with API results if available
     const koci88=await fetchStationUrl("KOCI 88.5");
     if(koci88) PRESETS[5].url=koci88;
     const koci101=await fetchStationUrl("KOCI 101.5");
@@ -451,10 +453,10 @@
     renderList(); setState("LOADED"); thunk();
     audio.play().then(()=>setState("PLAYING"))
       .catch(e=>{ toast("radio blocked: "+(e?.message||e)); setState("ERROR"); });
-    openDrawer(false); // close library after picking a station
+    openDrawer(false);
   }
 
-  let HlsPlayer=null; // keep reference to destroy when switching
+  let HlsPlayer=null;
 
   function needTape(){
     if(current<0 && !isLive){
@@ -530,7 +532,7 @@
     for(let i=0;i<btns.length;i++) btns[i].classList.toggle("on", isLive && liveName===PRESETS[i].name);
   }
 
-  // Drawer handling
+  // Drawer handling – ensure toggle works even after drag
   const drawer=$("drawer");
   let startY=0,baseT=0,dragging=false,movedPx=0;
   function closedT(){ return -(drawer.offsetHeight-46); }
@@ -556,6 +558,7 @@
     const rect=drawer.getBoundingClientRect();
     openDrawer(rect.top>mid);
   });
+  // Click on handle also toggles
   $("handle").addEventListener("click",()=>{ if(movedPx<8) openDrawer(!drawer.classList.contains("open")); });
 
   // Initialise
