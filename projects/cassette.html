@@ -225,9 +225,6 @@
   body.lbl-elec #label{background-image:none;background-color:#06140b;box-shadow:inset 0 0 0 1px #1c5a33,0 1px 2px rgba(0,0,0,.5)}
   body.lbl-elec #titleLine{font-family:"Courier New",monospace;font-size:13px;color:#6dff9a;text-shadow:0 0 6px rgba(109,255,154,.7);border-bottom:1px solid #1c5a33}
   body.lbl-elec #labelTop{color:#3fae67}
-  body.lbl-elec #labelBottom{visibility:hidden}
-  #viz{display:none;position:absolute;left:10px;right:10px;bottom:4px;width:calc(100% - 20px);height:34%;pointer-events:none}
-  body.lbl-elec #viz{display:block}
   /* config modal */
   #cfg{display:none;position:fixed;inset:0;z-index:80;background:#000a;align-items:center;justify-content:center;padding:16px}
   #cfg.open{display:flex}
@@ -237,6 +234,8 @@
   .cfgRow{display:flex;flex-wrap:wrap;gap:8px}
   .cfgRow button{padding:10px 14px;border-radius:999px;border:1px solid #3a352f;background:#141210;color:#e8ddc9;font-size:13px}
   .cfgRow button.on{border-color:var(--accent);color:var(--accent)}
+  .mtab{padding:12px 14px;border-radius:10px;border:1px solid #3a352f;background:#141210;color:#e8ddc9;font-size:12px;letter-spacing:2px}
+  .mtab.on{border-color:var(--accent);color:var(--accent)}
   #cfgDone{width:100%;margin-top:16px;padding:12px;border-radius:10px;border:none;background:var(--btn);color:#f2ede6;font-weight:800;letter-spacing:1px}
 </style>
 </head>
@@ -284,7 +283,6 @@
               <div id="labelTop"><span>SIDE A</span><span>CHROME · TYPE II</span></div>
               <div id="titleLine">— no tape loaded —</div>
               <div id="labelBottom"><span>NORMAL BIAS</span><span>90 MIN</span></div>
-              <canvas id="viz" width="300" height="40"></canvas>
             </div>
             <div id="window">
               <div class="reel r1"></div>
@@ -808,18 +806,7 @@
       OPTS[k].forEach(o=>{ const b=document.createElement("button"); b.textContent=o[1]; b.className=CFG[k]===o[0]?"on":"";
         b.addEventListener("click",()=>{ clack(); CFG[k]=o[0]; lss(CFGKEY,CFG); applyCfg(); }); row.appendChild(b); });
     });
-    vizSync();
   }
-  // simulated level meter for the electronic label (the real audio can't be tapped: radio streams are cross-origin)
-  const viz=$("viz"), vctx=viz.getContext("2d"), bars=new Array(24).fill(0); let vizRaf=0;
-  function vizDraw(){
-    const w=viz.width,h=viz.height,playing=state==="PLAYING"; vctx.clearRect(0,0,w,h);
-    const bw=w/bars.length;
-    bars.forEach((v,i)=>{ const tgt=playing?(0.25+Math.random()*0.75)*(0.6+0.4*Math.sin(Date.now()/400+i)):0.04; bars[i]=v+(tgt-v)*0.35;
-      const bh=Math.max(2,bars[i]*h); vctx.fillStyle=bars[i]>0.75?"#ffb84d":"#6dff9a"; vctx.fillRect(i*bw+1,h-bh,bw-2,bh); });
-    vizRaf=requestAnimationFrame(vizDraw);
-  }
-  function vizSync(){ cancelAnimationFrame(vizRaf); if(CFG.lbl==="elec") vizDraw(); }
   function openCfg(open){ $("cfg").classList.toggle("open",open); }
   $("cfgDone").addEventListener("click",()=>{ clack(); openCfg(false); });
   $("cfg").addEventListener("pointerdown",e=>{ if(e.target===$("cfg")) openCfg(false); });
@@ -832,7 +819,9 @@
   (function(){
     const box=document.createElement("div");
     box.id="logBox"; box.style.cssText="display:none;position:fixed;inset:0;z-index:99;background:#0d0b0aee;color:#e8ddc9;padding:12px;font:11px/1.35 monospace;flex-direction:column";
-    box.innerHTML='<div style="display:flex;gap:8px;margin-bottom:8px"><button id="logCopy" style="flex:1;padding:12px">COPY LOG</button><button id="logClear" style="padding:12px">CLEAR</button><button id="logClose" style="padding:12px">✕</button></div><pre id="logText" style="flex:1;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0"></pre>';
+    box.innerHTML='<div style="display:flex;gap:8px;margin-bottom:8px"><button id="tabLog" class="mtab on">LOG</button><button id="tabViz" class="mtab">VISUALIZER</button><span style="flex:1"></span><button id="logClose" style="padding:12px">✕</button></div>'
+      +'<div id="logPane" style="flex:1;display:flex;flex-direction:column;min-height:0"><div style="display:flex;gap:8px;margin-bottom:8px"><button id="logCopy" style="flex:1;padding:12px">COPY LOG</button><button id="logClear" style="padding:12px">CLEAR</button></div><pre id="logText" style="flex:1;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0"></pre></div>'
+      +'<div id="vizPane" style="display:none;flex:1;overflow:auto;font:14px/1.4 -apple-system,Segoe UI,Roboto,sans-serif"><h3 style="margin:4px 0 8px;font-size:11px;letter-spacing:3px;color:#8a8278">MODE</h3><div class="cfgRow" id="vizModeRow"></div><p style="color:#8a8278;font-size:12px">Uses the microphone, so it shows whatever the speaker is playing plus the room. Pinch to zoom and drag to scroll in the two timeline modes.</p><button id="vizStart" style="width:100%;margin-top:8px;padding:14px;border:none;border-radius:10px;background:#57524d;color:#f2ede6;font-weight:800;letter-spacing:1px">START VISUALIZER</button></div>';
     document.body.appendChild(box);
     const show=()=>{ $("logText").textContent=LOG.join("\n"); box.style.display="flex"; const p=$("logText"); p.scrollTop=p.scrollHeight; };
     $("logClose").onclick=()=>{ box.style.display="none"; };
@@ -842,6 +831,122 @@
     const start=()=>{ clearTimeout(timer); timer=setTimeout(show,700); }, stop=()=>clearTimeout(timer);
     lab.addEventListener("touchstart",start,{passive:true}); lab.addEventListener("touchend",stop); lab.addEventListener("touchmove",stop);
     lab.addEventListener("mousedown",start); lab.addEventListener("mouseup",stop); lab.addEventListener("mouseleave",stop);
+  })();
+
+  // ---- microphone visualizer overlay (tab in the long-press menu) ----
+  (function(){
+    const VKEY="cassette_viz_v1", MODES=[["bars","Bars"],["scope","Scope"],["rings","Rings"],["wave","Timeline"],["spec","Spectrogram"]];
+    let mode=(lsj(VKEY,{}).mode)||"bars"; if(!MODES.some(m=>m[0]===mode)) mode="bars";
+    const NB=32, HZ=30, MAXN=HZ*60*20; // 20 minutes of history
+    const rmsH=new Float32Array(MAXN), bandH=new Uint8Array(MAXN*NB);
+    let count=0, head=0; // head = next write slot
+    let ac=null,an=null,stream=null,fq=null,td=null,raf=0,on=false,lastT=0,acc=0;
+    let pps=60, off=0; // timeline: pixels per second, seconds scrolled back from live
+    const peaks=new Float32Array(NB), cur=new Float32Array(NB);
+    let edges=[]; 
+    const lut=[]; for(let i=0;i<256;i++){ const v=i/255; lut.push("hsl("+Math.round(250-v*215)+","+Math.round(70+v*30)+"%,"+Math.round(6+v*54)+"%)"); }
+    const ov=document.createElement("div"); ov.id="vizOv";
+    ov.style.cssText="display:none;position:fixed;inset:0;z-index:97;background:#050505;touch-action:none";
+    ov.innerHTML='<canvas id="vizCv" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none"></canvas><div id="vizBar" style="position:absolute;top:0;left:0;right:0;display:flex;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px;background:linear-gradient(#000c,#0000)"><div id="vizModes" class="cfgRow" style="flex:1;flex-wrap:nowrap;overflow-x:auto;gap:6px"></div><button id="vizLive" class="mtab" style="display:none">LIVE</button><button id="vizX" class="mtab">✕</button></div>';
+    document.body.appendChild(ov);
+    const cv=ov.querySelector("#vizCv"), g=cv.getContext("2d");
+    function renderModes(){
+      ["vizModeRow","vizModes"].forEach(id=>{ const row=document.getElementById(id)||ov.querySelector("#"+id); if(!row) return; row.innerHTML="";
+        MODES.forEach(m=>{ const b=document.createElement("button"); b.textContent=m[1]; b.className=m[0]===mode?"on":""; b.style.flex="0 0 auto";
+          b.addEventListener("click",()=>{ clack(); mode=m[0]; lss(VKEY,{mode}); renderModes(); if(on) syncLive(); }); row.appendChild(b); }); });
+    }
+    function size(){ const d=window.devicePixelRatio||1; cv.width=Math.round(innerWidth*d); cv.height=Math.round(innerHeight*d); g.setTransform(d,0,0,d,0,0); }
+    window.addEventListener("resize",()=>{ if(on) size(); });
+    function isTime(){ return mode==="wave"||mode==="spec"; }
+    function syncLive(){ ov.querySelector("#vizLive").style.display=(isTime()&&off>0.05)?"block":"none"; }
+    function mkEdges(){ edges=[]; const bins=an.frequencyBinCount, hi=Math.min(bins-1,Math.round(bins*0.55)); let prev=1;
+      for(let i=0;i<=NB;i++){ let e=Math.floor(2*Math.pow(hi/2,i/NB)); if(e<=prev&&i>0) e=prev+1; edges.push(e); prev=e; } }
+    async function start(){
+      if(on) return;
+      try{ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}); }
+      catch(e){ lg("viz","mic refused: "+(e&&e.message)); toast("Microphone blocked — allow it in the browser"); return; }
+      try{
+        ac=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended") await ac.resume();
+        an=ac.createAnalyser(); an.fftSize=2048; an.smoothingTimeConstant=0.55;
+        ac.createMediaStreamSource(stream).connect(an);
+        fq=new Uint8Array(an.frequencyBinCount); td=new Uint8Array(an.fftSize); mkEdges();
+      }catch(e){ lg("viz","setup failed: "+e.message); toast("Visualizer could not start"); stop(); return; }
+      count=0; head=0; off=0; acc=0; lastT=performance.now(); peaks.fill(0); cur.fill(0);
+      $("logBox").style.display="none"; ov.style.display="block"; size(); on=true; renderModes(); syncLive();
+      lg("viz","start "+mode); loop();
+    }
+    function stop(){
+      on=false; cancelAnimationFrame(raf);
+      try{ stream&&stream.getTracks().forEach(t=>t.stop()); }catch(e){} stream=null;
+      try{ ac&&ac.close(); }catch(e){} ac=null; an=null; ov.style.display="none"; lg("viz","stop");
+    }
+    function push(r){
+      rmsH[head]=r; for(let i=0;i<NB;i++) bandH[head*NB+i]=cur[i]*255;
+      head=(head+1)%MAXN; if(count<MAXN) count++;
+    }
+    function at(back){ // sample index for "back" samples ago (0 = newest)
+      if(back<0||back>=count) return -1; return (head-1-back+MAXN*2)%MAXN;
+    }
+    function loop(){
+      if(!on) return; raf=requestAnimationFrame(loop);
+      an.getByteFrequencyData(fq); an.getByteTimeDomainData(td);
+      let ss=0; for(let i=0;i<td.length;i++){ const v=(td[i]-128)/128; ss+=v*v; } const rms=Math.sqrt(ss/td.length);
+      for(let i=0;i<NB;i++){ let m=0; for(let k=edges[i];k<edges[i+1];k++) if(fq[k]>m) m=fq[k]; cur[i]=m/255; if(cur[i]>peaks[i]) peaks[i]=cur[i]; else peaks[i]=Math.max(0,peaks[i]-0.012); }
+      const now=performance.now(), dt=(now-lastT)/1000; lastT=now; acc+=dt;
+      while(acc>=1/HZ){ acc-=1/HZ; push(rms); }
+      if(off>0){ off=Math.min(off+dt,count/HZ); syncLive(); }
+      const W=innerWidth,H=innerHeight; g.fillStyle="#050505"; g.fillRect(0,0,W,H);
+      if(mode==="bars") dBars(W,H); else if(mode==="scope") dScope(W,H); else if(mode==="rings") dRings(W,H,rms);
+      else dTime(W,H);
+    }
+    function dBars(W,H){ const bw=W/NB, top=70, bot=H-30;
+      for(let i=0;i<NB;i++){ const h=cur[i]*(bot-top), x=i*bw; g.fillStyle=lut[Math.round(cur[i]*255)]; g.fillRect(x+2,bot-h,bw-4,h);
+        g.fillStyle="#ffb84d"; g.fillRect(x+2,bot-peaks[i]*(bot-top)-3,bw-4,3); } }
+    function dScope(W,H){ g.strokeStyle="#6dff9a"; g.lineWidth=2; g.beginPath(); const mid=H/2, amp=H*0.38;
+      for(let i=0;i<td.length;i++){ const x=i/(td.length-1)*W, y=mid+((td[i]-128)/128)*amp*2; if(i) g.lineTo(x,y); else g.moveTo(x,y); } g.stroke(); }
+    function dRings(W,H,rms){ const cx=W/2, cy=H/2, R=Math.min(W,H)*0.16, M=Math.min(W,H)*0.3;
+      for(let i=0;i<NB;i++){ const a=i/NB*Math.PI*2-Math.PI/2, l=R+cur[i]*M; g.strokeStyle=lut[Math.round(cur[i]*255)]; g.lineWidth=Math.max(3,W/NB*0.5); g.lineCap="round";
+        g.beginPath(); g.moveTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R); g.lineTo(cx+Math.cos(a)*l,cy+Math.sin(a)*l); g.stroke(); }
+      g.strokeStyle="#ffb84d"; g.lineWidth=3; g.beginPath(); g.arc(cx,cy,R*(0.5+Math.min(1,Math.sqrt(rms)*2.2)*0.5),0,Math.PI*2); g.stroke(); }
+    function dTime(W,H){
+      const top=70, bot=H-34, ph=bot-top, mid=(top+bot)/2, step=mode==="spec"?2:1;
+      for(let x=0;x<W;x+=step){
+        const t0=off+(W-x)/pps, t1=off+(W-x-step)/pps; // seconds ago at column edges
+        const b0=Math.floor(t1*HZ), b1=Math.max(b0,Math.ceil(t0*HZ)-1);
+        if(mode==="wave"){ let m=0,any=false; for(let b=b0;b<=b1&&b-b0<400;b++){ const i=at(b); if(i<0) continue; any=true; if(rmsH[i]>m) m=rmsH[i]; }
+          if(!any) continue; const v=Math.min(1,Math.sqrt(m)*1.7), h=Math.max(1,v*ph/2); g.fillStyle=lut[Math.round(v*255)]; g.fillRect(x,mid-h,step,h*2);
+        }else{ const i=at(Math.round((b0+b1)/2)); if(i<0) continue; const rh=ph/NB;
+          for(let k=0;k<NB;k++){ const v=bandH[i*NB+k]; if(v<12) continue; g.fillStyle=lut[v]; g.fillRect(x,bot-(k+1)*rh,step,rh+0.5); } }
+      }
+      // time axis
+      const steps=[1,2,5,10,15,30,60,120,300,600]; let st=steps[steps.length-1]; for(const s of steps){ if(s*pps>=80){ st=s; break; } }
+      g.fillStyle="#8a8278"; g.strokeStyle="#ffffff22"; g.lineWidth=1; g.font="11px monospace"; g.textAlign="center";
+      const first=Math.ceil(off/st)*st;
+      for(let t=first;;t+=st){ const x=W-(t-off)*pps; if(x<0) break; g.beginPath(); g.moveTo(x,top); g.lineTo(x,bot+4); g.stroke();
+        const lbl=t===0?"now":"-"+(t>=60?Math.floor(t/60)+":"+String(t%60).padStart(2,"0"):t+"s"); g.fillText(lbl,x,bot+18);}
+      g.textAlign="left"; g.fillText((pps>=60?pps.toFixed(0)+" px/s":(1/pps*100).toFixed(1)+" s/100px")+(off>0.05?"  · scrolled back":"  · live"),8,H-6);
+    }
+    // pinch to zoom, drag to scroll (timeline modes)
+    const ptr=new Map(); let pd=0;
+    cv.addEventListener("pointerdown",e=>{ cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId,{x:e.clientX,y:e.clientY}); pd=0; });
+    cv.addEventListener("pointermove",e=>{
+      const p=ptr.get(e.pointerId); if(!p||!isTime()) return;
+      if(ptr.size===2){ const a=[...ptr.values()]; p.x=e.clientX; p.y=e.clientY; const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y), mx=(a[0].x+a[1].x)/2;
+        if(pd>0&&d>0){ const W=innerWidth, tm=off+(W-mx)/pps; pps=Math.max(3,Math.min(800,pps*d/pd)); off=Math.max(0,Math.min(count/HZ,tm-(W-mx)/pps)); syncLive(); }
+        pd=d; }
+      else if(ptr.size===1){ const dx=e.clientX-p.x; p.x=e.clientX; p.y=e.clientY; off=Math.max(0,Math.min(count/HZ,off+dx/pps)); syncLive(); }
+    });
+    const up=e=>{ ptr.delete(e.pointerId); pd=0; };
+    cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
+    cv.addEventListener("wheel",e=>{ if(!isTime()) return; e.preventDefault(); const W=innerWidth, tm=off+(W-e.clientX)/pps; pps=Math.max(3,Math.min(800,pps*(e.deltaY<0?1.15:1/1.15))); off=Math.max(0,Math.min(count/HZ,tm-(W-e.clientX)/pps)); syncLive(); },{passive:false});
+    ov.querySelector("#vizLive").addEventListener("click",()=>{ clack(); off=0; syncLive(); });
+    ov.querySelector("#vizX").addEventListener("click",()=>{ clack(); stop(); });
+    // tabs in the long-press menu
+    const tl=$("tabLog"), tv=$("tabViz");
+    function tab(v){ $("logPane").style.display=v?"none":"flex"; $("vizPane").style.display=v?"block":"none"; tl.classList.toggle("on",!v); tv.classList.toggle("on",v); }
+    tl.addEventListener("click",()=>tab(false)); tv.addEventListener("click",()=>tab(true));
+    $("vizStart").addEventListener("click",()=>{ clack(); start(); });
+    renderModes();
   })();
 
   // Spotify: turn any share link / URI into the embedded player

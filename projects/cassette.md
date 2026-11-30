@@ -29,6 +29,7 @@ Authority: this file only.
 | 2026-11-25 | **Added detailed next‑step breakdown** | **Done** | Recorded concrete subtasks for playback source integration, skin picker UI, and localStorage persistence. |
 | 2026-11-26 | **Added skin picker UI and persistence** | **Done** | Implemented skin picker button, custom skin upload, and saved selections in localStorage; updated UI to reflect current skin; added ledger entry. |
 | 2026-11-30 | Owner batch: BBC + KROQ chips; drawer closes and plays on any pick; double-tap label = look config (body, spindles, label incl. electronic meter); double-tap REW/FF = prev/next song; Spotify in-app Web Playback SDK restored (needs re-sign-in for new scopes); Spotify/Recent chevrons made subtle | Done (lab only) | Cause of Spotify 404s: no active device; SDK registers the page as a device, app-launch stays as fallback. Meter is simulated (radio streams are cross-origin). Stream URLs and SDK on Android Chrome unverified on device. |
+| 2026-11-30 | Removed simulated meter; added microphone visualizer overlay (long-press label menu, VISUALIZER tab): Bars, Scope, Rings (live) + Timeline and Spectrogram (20 min history, pinch zoom, drag scroll, LIVE button) | Done (lab only) | Tested with a fake mic in desktop Chromium. Real phone mic, permission prompt and whether the mic lowers speaker volume are unverified. |
 
 ## 1) RELEASES
 1. R1 — First playable tape (shipped).  
