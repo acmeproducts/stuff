@@ -813,7 +813,7 @@
     if(r.status===404){
       const d=await spApi("GET","/me/player/devices"), dev=((d.j&&d.j.devices)||[])[0];
       if(dev){ r=await spApi("PUT","/me/player/play?device_id="+dev.id,body); }
-      else{ toast("Open the Spotify app on this phone, play any song once, then load the link again"); return false; }
+      else return "nodevice";
     }
     if(r.status===403){ toast("Spotify Premium is needed to control playback"); return false; }
     if(!r.ok){ toast("Spotify would not start ("+r.status+") — open the Spotify app and try again"); return false; }
@@ -835,7 +835,7 @@
   }
   function spotEmbedPlayer(s,quiet){ // not signed in (or remote failed): the embedded preview player
     $("spotHost").innerHTML='<div id="spotMount"></div>';
-    $("spotifyBox").style.display="block"; if(!quiet) $("spotBox").open=true; $("titleLine").textContent="Spotify "+s.type+(quiet?"":" (preview)");
+    $("spotifyBox").style.display="block"; if(!quiet) $("spotBox").open=true; if(!quiet) $("titleLine").textContent="Spotify "+s.type+" (preview)";
     $("embedLink").href="https://open.spotify.com/"+s.type+"/"+s.id; $("embedLink").textContent="Open it in the Spotify app for full songs"; $("embedLink").style.display="block";
     withSpotifyApi(api=>{
       if(embedOn!=="Spotify") return;
@@ -863,19 +863,37 @@
     }
   }
   let histCur=null;
+  let pendingSpot=null;
+  function launchSpotifyApp(s){ // waking the Spotify app makes this phone a playback device
+    try{ const a=document.createElement("a"); a.href="spotify:"+s.type+":"+s.id; document.body.appendChild(a); a.click(); a.remove(); lg("spotify-app-launch",s.type+":"+s.id); }catch(e){ lg("spotify-app-launch-fail",e.message); }
+  }
+  async function spotBegin(s,name,tries){
+    const r=await spotRemoteStart(s);
+    if(embedOn!=="Spotify") return;
+    if(r===true){ pendingSpot=null; spotRemoteAttach(); toast("Playing: "+(name||"Spotify")); return; }
+    if(r==="nodevice"&&tries<2){
+      pendingSpot={s,name,tries:tries+1};
+      toast("Opening Spotify… come back here and it will start");
+      launchSpotifyApp(s); return;
+    }
+    pendingSpot=null; spotEmbedPlayer(s,true);
+    if(r==="nodevice") toast("No Spotify device found — open the Spotify app, play any song once, then pick this again");
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden||!pendingSpot) return;
+    const {s,name,tries}=pendingSpot; pendingSpot=null; lg("spotify-retry","back from the Spotify app");
+    setTimeout(()=>spotBegin(s,name,tries),1800);
+  });
   function playSpotify(s,name){
     lg("spotify-play",{s,name,signedIn:spHas()});
     try{ audio.pause(); }catch(e){}
-    clearSpotify();
+    clearSpotify(); pendingSpot=null;
     isLive=false; current=-1; embedOn="Spotify";
     histCur={k:"sp",type:s.type,id:s.id,name:name||("Spotify "+s.type)}; addHist(histCur);
     if(spHas()){
       $("titleLine").textContent=name||"Spotify — starting…";
-      spotRemoteStart(s).then(ok=>{
-        if(embedOn!=="Spotify") return;
-        if(ok){ spotRemoteAttach(); toast("Playing through your Spotify app — the deck keys control it"); openDrawer(false); document.body.classList.remove("ejected"); }
-        else spotEmbedPlayer(s,true); // signed in but Spotify would not start: keep the preview card tucked away
-      });
+      document.body.classList.remove("ejected"); openDrawer(false); // show the tape with the name straight away
+      spotBegin(s,name,0);
       return;
     }
     spotEmbedPlayer(s);
