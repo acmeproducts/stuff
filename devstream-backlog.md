@@ -6,8 +6,8 @@ Deploy target: `https://acmeproducts.github.io/stuff/devstream.html`
 Test target: `https://acmeproducts.github.io/stuff/devstream-test.html`
 
 ## Status
-- Current release: v1.0 b87 on devstream-test.html (2026-10-22)
-- Stage: TEST (b87)
+- Current release: v1.0 b88 on devstream-test.html (2026-10-22)
+- Stage: TEST (b88)
 
 ## Release Rules (inherited, proven)
 1. Mobile-first. All diagnostics in-app. No DevTools ever.
@@ -257,6 +257,11 @@ b39 incorrectly changed stationary hold into context-menu activation. Devstream 
 - **G-DS-14 — Legacy generic #tabContext button styling:** rejected; it corrupts the donor context-menu appearance.
 
 ---
+
+# 2026-11-30 — b88 stop burning the GitHub limit
+- Evidence: "GitHub 403: API rate limit exceeded for user ID 182510693" (2026-11-30 09:18 UTC) with no recent hands-on use. Every open DevStream tab re-read the status file every 15 s; invited guests and the cloud runner use the same account limit.
+- Plan: (1) unchanged files answer "304 Not Modified" via ETag, which GitHub does not count; (2) idle tabs check every 60 s instead of 15 s (15 s only while something is running; 5 min if under 400 calls are left); (3) when the limit is hit, pause all GitHub calls until the reset time and say when it resumes, instead of showing a bare 403.
+- Not changed: guest traffic still goes through the owner's token (listed as a follow-up).
 
 # 2026-11-29 — b87 builds that break the app are caught and undone; patches stop failing on spacing
 - Evidence (cassette): the AI saved two builds that threw an error as soon as the page loaded (eject dead); later attempts failed with "SEARCH not found" because the AI's copied text differed from the file only in spacing, then timed out.
