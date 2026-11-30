@@ -333,7 +333,7 @@
   }
   window.addEventListener("error",e=>lg("JS-ERROR",(e.message||"")+" @"+(e.lineno||"")));
   window.addEventListener("unhandledrejection",e=>lg("PROMISE-ERROR",String(e.reason&&e.reason.message||e.reason)));
-  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v1"});
+  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v2"});
   ["loadstart","loadedmetadata","canplay","playing","pause","waiting","stalled","suspend","emptied","abort"].forEach(n=>audio.addEventListener(n,()=>lg("audio:"+n,{src:(audio.currentSrc||audio.src||"").slice(0,90)})));
   audio.addEventListener("error",()=>lg("audio:ERROR",{code:audio.error&&audio.error.code,msg:audio.error&&audio.error.message,src:(audio.src||"").slice(0,120)}));
 
@@ -456,8 +456,10 @@
 
   function clearSpotify(){ embedOn=""; try{ if(spot){ spot.destroy(); } }catch(e){} spot=null; spotPos=0; try{ $("spotHost").innerHTML=""; }catch(e){} try{ $("spotFrame").src=""; $("embedLink").style.display="none"; }catch(e){} $("spotifyBox").style.display="none"; }
 
+  function dropHls(){ if(HlsPlayer){ try{ HlsPlayer.destroy(); }catch(e){} HlsPlayer=null; } }
   function loadTrack(i){
     if(i<0||i>=tracks.length) return;
+    dropHls();
     current=i; isLive=false;
     clearSpotify();
     audio.src=tracks[i].url;
@@ -654,6 +656,9 @@
     if(/\.m3u8(\?|$)/.test(p.url) && Hls.isSupported()){
       if(HlsPlayer) HlsPlayer.destroy();
       const hls=new Hls();
+      hls.on(Hls.Events.MANIFEST_PARSED,()=>lg("hls","manifest ok"));
+      hls.on(Hls.Events.ERROR,(ev,d)=>{ lg("hls-error",(d.type||"")+" "+(d.details||"")+(d.response?" HTTP "+d.response.code:"")+(d.fatal?" FATAL":""));
+        if(d.fatal){ toast(d.response&&(d.response.code===403||d.response.code===404)?p.name+" blocks this stream here":p.name+" stream failed"); try{ hls.destroy(); }catch(e){} if(HlsPlayer===hls) HlsPlayer=null; setState("ERROR"); } });
       hls.loadSource(p.url);
       hls.attachMedia(audio);
       HlsPlayer=hls;
@@ -686,7 +691,7 @@
     if(embedOn){ toast("Use the "+embedOn+" web player — STOP closes it"); return; }
     if(needTape()) return;
     thunk(); audio.play().then(()=>setState("PLAYING"))
-      .catch(e=>{ toast("play blocked: "+(e?.message||e)); setState("ERROR"); });
+      .catch(e=>{ lg("play-fail",(e&&e.name)+" "+(e&&e.message)); toast("play blocked: "+(e?.message||e)); setState("ERROR"); });
   }
   function doPause(){ if(embedOn==="Spotify"&&spot){ try{ spot.pause(); }catch(e){} return; } if(state==="PLAYING"){ audio.pause(); setState("PAUSED"); } }
   function doStop(){
@@ -1105,7 +1110,7 @@
   });
   function playSpotify(s,name){
     lg("spotify-play",{s,name,signedIn:spHas()});
-    try{ audio.pause(); }catch(e){}
+    try{ audio.pause(); }catch(e){} dropHls();
     clearSpotify(); pendingSpot=null;
     isLive=false; current=-1; embedOn="Spotify";
     histCur={k:"sp",type:s.type,id:s.id,name:name||("Spotify "+s.type)}; addHist(histCur);
