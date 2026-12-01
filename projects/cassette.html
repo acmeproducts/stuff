@@ -450,7 +450,7 @@
     setState("ERROR");
   });
 
-  function clearSpotify(){ embedOn=""; try{ if(spot){ spot.destroy(); } }catch(e){} spot=null; spotPos=0; try{ $("spotHost").innerHTML=""; }catch(e){} try{ $("spotFrame").src=""; $("embedLink").style.display="none"; }catch(e){} $("spotifyBox").style.display="none"; }
+  function clearSpotify(stopRemote){ if(stopRemote!==false&&embedOn==="Spotify"&&spot&&spot.remote){ try{ spot.pause(); }catch(e){} lg("spotify","paused (source changed)"); } embedOn=""; try{ if(spot){ spot.destroy(); } }catch(e){} spot=null; spotPos=0; try{ $("spotHost").innerHTML=""; }catch(e){} try{ $("spotFrame").src=""; $("embedLink").style.display="none"; }catch(e){} $("spotifyBox").style.display="none"; }
 
   function dropHls(){ if(HlsPlayer){ try{ HlsPlayer.destroy(); }catch(e){} HlsPlayer=null; } }
   function loadTrack(i){
@@ -1316,7 +1316,7 @@
   }
   function spotRemoteAttach(){
     clearInterval(spotPoll);
-    spot={resume:()=>spApi("PUT","/me/player/play"),pause:()=>spApi("PUT","/me/player/pause"),
+    spot={remote:true,resume:()=>spApi("PUT","/me/player/play"),pause:()=>spApi("PUT","/me/player/pause"),
       next:()=>spApi("POST","/me/player/next"),prev:()=>spApi("POST","/me/player/previous"),
       seek:sec=>spApi("PUT","/me/player/seek?position_ms="+Math.round(Math.max(0,sec)*1000)),destroy:()=>clearInterval(spotPoll)};
     spotPoll=setInterval(spotTick,2500); spotTick();
@@ -1389,7 +1389,7 @@
   function playSpotify(s,name){
     lg("spotify-play",{s,name,signedIn:spHas()});
     try{ audio.pause(); }catch(e){} dropHls();
-    clearSpotify(); pendingSpot=null;
+    clearSpotify(false); pendingSpot=null;
     isLive=false; current=-1; embedOn="Spotify";
     histCur={k:"sp",type:s.type,id:s.id,name:name||("Spotify "+s.type)}; addHist(histCur);
     vizNewSource();
@@ -1405,6 +1405,10 @@
     spotEmbedPlayer(s);
     toast("Tap play — sign in to Spotify (below) for full songs");
   }
+  window.addEventListener("pagehide",()=>{ // closing the tab must not leave the Spotify app playing
+    try{ if(embedOn==="Spotify"&&spot&&spot.remote){ const t=spGet(); if(t) fetch("https://api.spotify.com/v1/me/player/pause",{method:"PUT",keepalive:true,headers:{Authorization:"Bearer "+t.access}}); lg("spotify","paused (page closed)"); }
+      if(sdkPlayer) sdkPlayer.disconnect(); }catch(e){}
+  });
   $("spotLogin").addEventListener("click",()=>{ clack(); if(spHas()&&!spStream()){ spLogin(); return; } if(spHas()){ try{localStorage.removeItem(SP_TOK)}catch(e){} spUi(); toast("Signed out of Spotify"); } else spLogin(); });
   spUi();
   document.addEventListener("pointerdown",function f(){ document.removeEventListener("pointerdown",f); if(spStream()) spSdk(); });
