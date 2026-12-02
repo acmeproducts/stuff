@@ -1,6 +1,6 @@
 # TalkBridge activity log
 
-Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-02T00:32:56Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
+Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-02T21:57:45Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
 
 ```
 2026-10-19 07:05:25  room wvshos  voice call from miko — answered by text
@@ -369,4 +369,49 @@ Who created, joined, called and chatted, one line per event, no message text (§
 2026-11-27 05:36:37  room 6s17ol  Mike chat
 2026-11-27 05:38:11  room fj4d34  momo chat
 2026-11-27 05:38:52  room q4hv8e  mike chat
-2026-11-27 05:40:43  room hwuxm9  mike chat```
+2026-11-27 05:40:43  room hwuxm9  mike chat
+2026-12-02 04:33:57  room e44qvp Pam Demo Account  Mike created  en → th
+2026-12-02 05:11:28  room e44qvp Pam Demo Account  Pam joined  th → en
+2026-12-02 05:12:00  room e44qvp Pam Demo Account  Pam joined  th → en
+2026-12-02 05:12:48  room e44qvp Pam Demo Account  Pam joined  th → en
+2026-12-02 05:13:06  room e44qvp Pam Demo Account  Pam joined  th → en
+2026-12-02 05:31:53  room e44qvp  video call from Pam — missed
+2026-12-02 05:31:59  room e44qvp  video call from Pam — missed
+2026-12-02 05:36:48  room e44qvp  voice call from Pam — missed
+2026-12-02 05:37:10  room e44qvp  Pam chat
+2026-12-02 05:37:16  room e44qvp  Pam chat
+2026-12-02 05:38:02  room ityhfm Pam test  Pam created  th → en
+2026-12-02 05:38:15  room ityhfm  Pam chat
+2026-12-02 05:38:22  room ityhfm  Pam chat
+2026-12-02 05:38:32  room ityhfm  Pam chat
+2026-12-02 05:38:52  room tu5xjz test1  Pam joined  th → en
+2026-12-02 05:42:29  room tu5xjz test1  Pam joined  th → en
+2026-12-02 05:46:32  room tu5xjz  video call from Pam — answered by Pam  started 05:42:41  ended 05:46:32  lasted 3m 51s
+2026-12-02 05:47:05  room hg2ebk french  Pam created  en → fr
+2026-12-02 05:47:33  room e44qvp Pam Demo Account  Pam joined  th → en
+2026-12-02 05:47:35  room hg2ebk french  Pam joined  fr → en
+2026-12-02 05:48:03  room hg2ebk french  Wa joined  fr → en
+2026-12-02 05:49:11  room hg2ebk  video call from Wa — answered by Pam  started 05:48:13  ended 05:49:11  lasted 58s
+2026-12-02 05:49:26  room e44qvp  Mike chat
+2026-12-02 05:49:48  room e44qvp  Mike chat
+2026-12-02 06:02:54  room e44qvp  Pam chat
+2026-12-02 06:15:43  room tu5xjz  video call from Pam — answered by Pam  started 06:13:11  ended 06:15:43  lasted 2m 32s
+2026-12-02 06:16:32  room hg2ebk french  Pam joined  fr → en
+2026-12-02 06:19:46  room hg2ebk  video call from Pam — answered by Pam  started 06:16:39  ended 06:19:46  lasted 3m 07s
+2026-12-02 20:22:29  room pvo42n  moko chat
+2026-12-02 20:22:36  room pvo42n  moko chat
+2026-12-02 20:22:46  room pvo42n  moko chat
+2026-12-02 20:22:46  room pvo42n  moko chat
+2026-12-02 20:22:56  room pvo42n  moko chat
+2026-12-02 20:23:05  room pvo42n  moko chat
+2026-12-02 20:23:07  room pvo42n  moko chat
+2026-12-02 20:23:08  room pvo42n  moko chat
+2026-12-02 20:23:19  room pvo42n  moko chat
+2026-12-02 20:23:29  room pvo42n  moko chat
+2026-12-02 20:23:35  room pvo42n  moko chat
+2026-12-02 20:23:35  room pvo42n  moko chat
+2026-12-02 20:23:46  room pvo42n  moko chat
+2026-12-02 20:23:51  room pvo42n  moko chat
+2026-12-02 20:25:17  room pvo42n  moko chat
+2026-12-02 20:25:23  room pvo42n  moko chat
+2026-12-02 20:25:50  room pvo42n  moko chat```
