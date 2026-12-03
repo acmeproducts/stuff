@@ -86,7 +86,9 @@ test('Script veto: Thai characters cannot be owned by the English side',()=>{
  const t=world();assert.equal(t.a.scriptSide('สวัสดีครับ'),'north');assert.equal(t.a.scriptSide('hello'),'south');
 });
 test('Only one side open: that side owns speech directly',async()=>{
- const t=world();t.a.sync();await t.tick();t.a.toggleMute('south');t.a.heard('north','ขอบคุณ.','th',{confidence:.3});assert.deepEqual(t.sent,[['north','ขอบคุณ.']]);
+ const t=world();t.a.sync();await t.tick();t.a.toggleMute('south');t.a.heard('north','ขอบคุณ.','th',{confidence:.9});assert.deepEqual(t.sent,[['north','ขอบคุณ.']]);
+ t.a.heard('north','สวัสดีครับ.','th',{confidence:.3});assert.equal(t.sent.length,1,'a weak result is not sent as a message even when only one side is open');assert.equal(t.composed.length,1,'it goes to the compose box instead');
+ t.a.heard('north','ก','th',{confidence:.05});assert.equal(t.sent.length,1);assert.equal(t.composed.length,1,'a one-character, near-zero-confidence result is dropped silently');
 });
 test('Same-language room falls back to ask mode',async()=>{
  const t=world({langs:{north:'en'}});t.a.sync();await t.tick();assert.equal(t.mic.south.on,false);assert.equal(t.a.toggleMute('south'),false);assert.equal(t.ev('mode-fallback').length,1);

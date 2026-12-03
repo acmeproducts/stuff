@@ -463,3 +463,31 @@ test('a device with no speech key says so on screen, once, and says where to put
  assert.match(t,/Settings/);assert.match(t,/Deepgram|AI keys/);
  assert.ok(!/Calling & Sync Keys/.test(await page.evaluate(()=>document.getElementById('diag-lines').textContent)),'the old, wrong place name is gone from the log');
 });
+const openKo=async(page,name)=>{await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});await create(page,name,'en','ko');await page.waitForFunction(()=>mic.south.active&&mic.north.active);await page.waitForTimeout(300);const byLang=l=>page.testSockets.filter(w=>w.url().includes('language='+l)).slice(-1)[0];return{south:byLang('en-US'),north:byLang('ko')}};
+const cuesOf=page=>page.evaluate(()=>debugLog.filter(e=>e.ev==='audio:cue-played').length);
+test('ghosts: a weak few-character guess from the other listener while English is being spoken is dropped silently (not a message, no compose text, no bong)',async({page})=>{
+ const s=await openKo(page,'GhostWeak');
+ s.south.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:'we are going to turn left at',confidence:.95}]}}));await page.waitForTimeout(200);
+ s.north.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:'네네',confidence:.3}]}}));await page.waitForTimeout(300);
+ final(s.north,'네네',.28);await page.waitForTimeout(500);
+ s.south.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:'we are going to turn left at the corner',confidence:.95}]}}));
+ await page.waitForTimeout(2200);
+ assert.equal(await page.evaluate(()=>HIST.filter(m=>m.side==='north').length),0,'no North message from the guess');
+ assert.equal(await page.locator('#in-north').inputValue(),'','nothing is put in the North compose box');
+ assert.equal(await cuesOf(page),0,'no bong');
+});
+test('ghosts: a weak guess with nothing else being heard goes to the compose box with the bong, never straight into a message',async({page})=>{
+ const s=await openKo(page,'WeakAlone');
+ final(s.north,'안녕하세요 반갑습니다',.3);
+ await page.waitForTimeout(2200);
+ assert.equal(await page.evaluate(()=>HIST.length),0,'not sent as a message');
+ assert.ok((await page.locator('#in-north').inputValue()).length>0,'put in the compose box instead');
+});
+test('ghosts: when only one microphone is open, a one-character result at near-zero confidence is dropped; real speech still goes through',async({page})=>{
+ const s=await openKo(page,'OnlyOpen');
+ await page.locator('#strip-south .micbtn').click();await page.waitForTimeout(500);       // mute South: North is the only listener
+ final(s.north,'네',.05);await page.waitForTimeout(1500);
+ assert.equal(await page.evaluate(()=>HIST.length),0,'the 1-character guess is not a message');
+ final(s.north,'안녕하세요 반갑습니다 잘 지내세요',.9);
+ await page.waitForFunction(()=>HIST.length===1&&HIST[0].side==='north',null,{timeout:4000});
+});
