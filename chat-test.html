@@ -442,18 +442,30 @@ function speakText(text,lang){
   (()=>{      // no tone before read-aloud: speech starts at once (a tone is played only after it, when listening resumes)
    if(token!==tts.token)return;
    const u=new SpeechSynthesisUtterance(text);u.lang=gL(lang).tts;
-   u.onstart=()=>{if(token===tts.token)rec('tts-start','ok',{lang:lang})};
+   let seen=false,idle=0;
+   u.onstart=()=>{seen=true;if(token===tts.token)rec('tts-start','ok',{lang:lang})};
    // Browsers sometimes never fire end; never leave STT blocked.
    const guard=setTimeout(()=>{if(token===tts.token&&tts.phase==='playing'){cancelNative();end(token,'error','tts-timeout')}},Math.min(30000,2500+text.length*120));
    tts.guard=guard;
    u.onend=()=>end(token,'ok','completed');
    u.onerror=e=>{const r=e&&e.error||'playback-failed';end(token,/interrupt|cancel/.test(r)?'blocked':'error',r)};
    try{cancelNative();synth.speak(u)}catch(e){rec('tts-start','error',{reason:'speak-threw'});end(token,'error','speak-threw')}
+   /* Some voices (the Chinese one on the owner's phone) never send the end event, which left both microphones deaf until the safety timer ran out (3.7 to 7.1 s, 7 times in 13 minutes).
+      Ask the engine: once it has been seen speaking and then reports neither speaking nor pending twice in a row (0.4 s), the speech is over. */
+   const poll=()=>{
+    if(token!==tts.token||tts.phase!=='playing')return;
+    if(typeof synth.speaking==='boolean'){
+     if(synth.speaking||synth.pending){seen=true;idle=0}
+     else if(seen&&++idle>=2){end(token,'ok','completed-by-poll');return}
+    }
+    tts.poll=setTimeout(poll,200);
+   };
+   clearTimeout(tts.poll);tts.poll=setTimeout(poll,200);
   })();
  }
  function end(token,outcome,reason){
   if(token!==tts.token||tts.phase!=='playing'){rec('tts-end','blocked',{reason:'stale-or-duplicate'});return}
-  clearTimeout(tts.guard);
+  clearTimeout(tts.guard);clearTimeout(tts.poll);
   rec(outcome==='ok'?'tts-completed':outcome==='blocked'?'tts-cancelled':'tts-failed',outcome,{reason:reason});
   tts.phase='decay';
   const ms=cfg().resumeMs;
@@ -467,7 +479,7 @@ function speakText(text,lang){
   },ms);
  }
  function cancel(reason){
-  if(tts.phase!=='idle'){tts.token++;clearTimeout(tts.timer);clearTimeout(tts.guard);tts.timer=null;const before=tts.phase;tts.phase='idle';rec('tts-cancelled','blocked',{reason:reason||'cancelled',before:before,after:'idle'});rec('stt-submit-resumed','ok',{reason:'cancelled'})}
+  if(tts.phase!=='idle'){tts.token++;clearTimeout(tts.timer);clearTimeout(tts.guard);clearTimeout(tts.poll);tts.timer=null;const before=tts.phase;tts.phase='idle';rec('tts-cancelled','blocked',{reason:reason||'cancelled',before:before,after:'idle'});rec('stt-submit-resumed','ok',{reason:'cancelled'})}
   cancelNative();
  }
  if(synth)synth.cancel=function(){cancel('lifecycle')};
