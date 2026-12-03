@@ -1058,3 +1058,10 @@ From the latest-log diagnosis: 7 of 29 read-alouds (the Chinese voice) never sen
 **Checks.** Two controller scenarios added: the poll ends read-aloud within 0.5 s of the engine going quiet with no end event, resumes 0.3 s later, and never triggers the safety timer; an engine that cannot report keeps the old behaviour. The first failed before the change. Controller 22/22, open mode 87/87, ask mode 34/34, keyboard 32/32, guest link 15/15.
 **Not verified.** The lab fake engine only; whether the phone's Chinese voice reports its speaking state truthfully is what the next log will show (a `tts-completed` with reason `completed-by-poll` instead of a `tts-timeout`).
 **Next.** Fix 3: the 4 s fallback must restart while words are still arriving.
+
+### 2026-12-03 — go, fix 3 of 5: long speech is no longer cut into chunks by the 4 s fallback
+From the latest-log diagnosis: the 4 s fallback timer started at the last final words and was not restarted while more words kept arriving, so speech running past 4 s was cut mid-sentence.
+**Change.** Words still arriving (interim results) now restart the fallback, so it only fires after 4 s of real silence. The normal end-of-speech signal is unchanged.
+**Checks.** New browser scenario: a long run of speech with words arriving every second stays one message (failed first as two chunks, now passes). All suites pass (controller 22, open 88, keyboard 32, guest 15, ask 34).
+**Not verified.** Lab only; the next device log should show no `fallback` commits in the middle of speech.
+**Next.** Fix 4: listening-patience setting.

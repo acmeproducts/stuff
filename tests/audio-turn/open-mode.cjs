@@ -491,3 +491,15 @@ test('ghosts: when only one microphone is open, a one-character result at near-z
  final(s.north,'안녕하세요 반갑습니다 잘 지내세요',.9);
  await page.waitForFunction(()=>HIST.length===1&&HIST[0].side==='north',null,{timeout:4000});
 });
+test('long speech: words still arriving keep the turn open; the 4 s fallback only fires after 4 s of real silence (one message, not chunks)',async({page})=>{
+ const s=await openKo(page,'LongTurn');
+ const send=(t,fin,conf)=>s.south.send(JSON.stringify({is_final:!!fin,channel:{alternatives:[{transcript:t,confidence:conf||.95}]}}));
+ send('we are going to turn left at the corner and then',true);
+ for(let i=1;i<=5;i++){await page.waitForTimeout(1000);send('go straight for '+i+' blocks',false)}          // the speaker carries on for 5 s without a pause long enough to finalise
+ await page.waitForTimeout(300);
+ send('go straight for five blocks until the station',true);s.south.send(JSON.stringify({type:'UtteranceEnd'}));
+ await page.waitForFunction(()=>HIST.length>=1,null,{timeout:4000});await page.waitForTimeout(1500);
+ const msgs=await page.evaluate(()=>HIST.map(m=>m.original||m.text));
+ assert.equal(msgs.length,1,'one message for the whole turn, got '+JSON.stringify(msgs));
+ assert.match(msgs[0],/turn left at the corner and then/);assert.match(msgs[0],/until the station/);
+});
