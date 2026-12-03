@@ -1,6 +1,6 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-03T21:30:59Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-03T21:31:31Z, every 30s. Newest at the bottom.
 
 ```
 05:48:14.601 [iphone-j7g] rtc_conn {"s":"connected"}
