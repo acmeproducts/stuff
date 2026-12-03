@@ -373,7 +373,7 @@ function speakText(text,lang){
 (function(){
  const W=window,synth=W.speechSynthesis,cancelNative=synth?synth.cancel.bind(synth):function(){};
  const SIDES=['south','north'],CFG_KEY='chat_test_audio';
- const DEF={mode:'open',tones:true,startTone:'rise',doneTone:'fall',volume:0.12,resumeMs:300,threshold:0.55,margin:0.12,windowMs:700,quickMs:400,deferMs:700,deferBelow:0.85,shadowMs:2500,lockMs:1500,turnMs:60000,echoMs:20000};
+ const DEF={mode:'open',tones:true,startTone:'rise',doneTone:'fall',volume:0.12,resumeMs:300,threshold:0.55,margin:0.12,windowMs:700,quickMs:400,minConf:0.4,deferMs:700,deferBelow:0.85,shadowMs:2500,lockMs:1500,turnMs:60000,echoMs:20000};
  const LIFECYCLE=/^(owner portal|room switch|trash room|storage changed|hidden|pagehide|mic denied)$/;
  const SCRIPT={th:'thai',zh:'han',ja:'kana',ko:'hangul',ar:'arabic',hi:'devanagari',ru:'cyrillic'};
  const SCRIPT_RE={thai:/[฀-๿]/g,kana:/[぀-ヿ]/g,han:/[一-鿿]/g,hangul:/[가-힯ᄀ-ᇿ]/g,arabic:/[؀-ۿ]/g,devanagari:/[ऀ-ॿ]/g,cyrillic:/[Ѐ-ӿ]/g,latin:/[A-Za-zÀ-ɏ]/g};
@@ -493,6 +493,16 @@ function speakText(text,lang){
  }
  function sideForLang(code){const l=langs();const hit=SIDES.filter(s=>l[s]===code);return hit.length===1?hit[0]:null}
 
+ /* A result with little confidence is not trusted to become a message on the strength of its script alone (the router adds 0.3 to text in its own listener's script, which let a 0.26 guess of two characters through).
+    Returns true when it was dropped here. A listener whose partner is hearing words right now, or a result of two characters or fewer, is almost certainly a guess at the same sounds or noise: drop it silently.
+    Anything else that is weak but substantial goes to the compose box with the bong, as before. */
+ function dropWeak(item){
+  const other=item.pipe==='south'?'north':'south';
+  if(hooks&&hooks.liveAge&&hooks.liveAge(other)<2500){rec('transcript-rejected','blocked',{side:item.pipe,reason:'weak-guess',conf:+item.conf.toFixed(2)});return true}
+  if(norm(item.text).length<=2){rec('transcript-rejected','blocked',{side:item.pipe,reason:'noise',conf:+item.conf.toFixed(2)});return true}
+  return false;
+ }
+ function toCompose(item){rec('low-confidence-owner','blocked',{side:item.pipe,score:null,runnerUp:null,reason:'placed-in-compose'});if(hooks)hooks.compose(item.pipe,item.text);cue('bong')}
  function heard(pipe,text,lang,alt){
   const item={pipe:pipe,text:text,lang:langCode(lang,alt),conf:alt&&typeof alt.confidence==='number'?alt.confidence:0.5,ts:now(),tts:tts.phase,gen:gen};
   rec('transcript-accepted','ok',{side:pipe,lang:item.lang||'?',conf:+item.conf.toFixed(2),tts:item.tts});
@@ -503,6 +513,7 @@ function speakText(text,lang){
   const running=SIDES.filter(s=>hooks&&hooks.mic[s]&&hooks.mic[s].on);
   if(running.length===1&&running[0]===pipe){
    if(isEcho(text)){rec('transcript-rejected','blocked',{side:pipe,reason:'echo'});return}
+   if(item.conf<cfg().minConf){if(!dropWeak(item))toCompose(item);return}
    deliver(pipe,item,'only-open-side');return;
   }
   /* The other listener hears the same sounds and often finishes a little later. A result from the other side that is no stronger AND whose first words came before the delivered turn ended
@@ -537,6 +548,7 @@ function speakText(text,lang){
    const w=wordSide(best[top].text);
    if(w){rec('owner-by-words','ok',{side:w.side,south:w.south,north:w.north});deliver(w.side,best[w.side],'words',{score:+score[w.side].toFixed(2),runnerUp:+score[w.side==='south'?'north':'south'].toFixed(2)});return}
   }
+  if(top&&best[top]&&best[top].conf<c.minConf&&(!second||score[top]-score[second]>=c.margin)){if(!dropWeak(best[top]))toCompose(best[top]);return}
   if(top&&score[top]>=c.threshold&&(!second||score[top]-score[second]>=c.margin)){deliver(top,best[top],'scored',{score:+score[top].toFixed(2),runnerUp:second?+score[second].toFixed(2):null});return}
   const side=top||p.items[0].pipe,item=best[side]||p.items[0];
   rec('low-confidence-owner','blocked',{side:side,score:top?+score[top].toFixed(2):null,runnerUp:second?+score[second].toFixed(2):null,reason:'placed-in-compose'});
