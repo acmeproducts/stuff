@@ -1,5 +1,5 @@
-<!-- TALKBRIDGE-PLAN v21.131.0 -->
-# TALKBRIDGE MASTER PLAN v21.131.0
+<!-- TALKBRIDGE-PLAN v21.132.0 -->
+# TALKBRIDGE MASTER PLAN v21.132.0
 
 **Location:** `talkbridge/TALKBRIDGE-PLAN-v9.md` in `acmeproducts/stuff`.
 **Owner:** Confi — sole decision-maker, runs every device gate.
@@ -151,7 +151,7 @@ the directory release and IndexedDB each moved one turn later; nothing was dropp
 | 30·pre-base | byte-identical snapshot of accepted 29·post-ship | **BANKED 2026-10-22 BY REFERENCE** — the accepted `talkbridge-app/bridge-turn29-post-ship.html` (sha `c1c417e21dd1`), immutable under §0c; 30·base's assembler sha-checks it | — |
 | 30·base | **THE VIDEO BOX (§7.22)** — owner 2026-10-22: "it should be the tall 9:16 that's draggable"; then the strip you pull down (2026-10-27) | **ACCEPTED 2026-11-11 · candidate 4 · sha `a4155be904a9` · tb-sw5.js · relay v6.17 (owner: "video approved")** — the strip you pull down (VB-2), the camera back after dictation (CV-1), the room's name to the microphone (NM-1), the Android strip teal; Jenny's instance with it. Candidate history: c1 rejected (G77); c2 tested (three findings → c3); c3 "works … not crazy about it" (G79) → c4 (§7.22; changelog v21.111.0–v21.117.0) | **https://acmeproducts.github.io/stuff/talkbridge-app/bridge-turn30-base.html** (the folder's face forwards here) · Jenny: …/bridge-turn30-base-jenny.html |
 | 30·pre-ship | **chats in IndexedDB — TS-1 (§7.24)**; input: accepted 30·base | **ACCEPTED 2026-11-16 · candidate 1 · sha `4dddf3c35284` · tb-sw5.js · relay v6.17 (owner: "it seems to test alright")** — chats move from localStorage to IndexedDB under an in-memory copy; device run: both phones mode idb, no failures (v21.121.0) | **https://acmeproducts.github.io/stuff/talkbridge-app/bridge-turn30-pre-ship.html** |
-| 30·ship | beta readiness (moved from 30·pre-ship, owner 2026-10-27) — **seven separate fixes (§7.25)**: B-11 build labels, B-9 (a) room card X, (b) camera-off icon, (c) rail unread, (d) ring on screen, (e) a tap during a call, B-12 creator-rights key | **CANDIDATE 4 · BUILT 2026-11-23 · relay v6.17 (unchanged) · tb-sw5.js (unchanged) — c3 (owner 2026-11-23: no password prompts, video call fine) plus IL-1, links name the door; awaiting the rest of the owner's two-phone device gate and the language sweep** | **https://acmeproducts.github.io/stuff/talkbridge-app/bridge-turn30-ship.html** |
+| 30·ship | beta readiness (moved from 30·pre-ship, owner 2026-10-27) — **seven separate fixes (§7.25)**: B-11 build labels, B-9 (a) room card X, (b) camera-off icon, (c) rail unread, (d) ring on screen, (e) a tap during a call, B-12 creator-rights key | **CANDIDATE 5 · BUILT 2026-12-03 · relay v6.17 (unchanged) · tb-sw5.js (unchanged) — c4 plus TP-1 (transcription waits while the app is away and comes back with it; the key banner only for a key) and SG-1 (a sentence ends after a second of silence and goes out whole); awaiting the owner's two-phone device gate (c4's checks + the c5 voice checks) and the language sweep** | **https://acmeproducts.github.io/stuff/talkbridge-app/bridge-turn30-ship.html** |
 
 Every accepted or built stage carries its live address here and in the ledger; a row without a link is not built.
 
@@ -2163,6 +2163,8 @@ Green means allowed to push. It never means done.
 ---
 
 ## 10 · CHANGE LOG
+
+**v21.132.0 · 2026-12-03.** 30·ship candidate 5 (§7.25 "Candidate 5"; owner 2026-12-02: a key banner while the key verifies, the first sentence lost after coming back, sentences chopped — diagnosed from the drained log, then "go"). TP-1: a chat-mic start while the app is away waits for the return; on return transcription restarts at once (a socket left open while away is replaced); the key banner only when the socket never opened on screen and online. SG-1: Deepgram ends a sentence after 1 s of silence (was 0.4 s) with UtteranceEnd behind it; the pieces of a sentence go out as one line, the dual lanes ended together; nothing said is lost at a stop. Spec reviewed independently (H1–H3, M1–M4, L1–L4 applied). next.html → this page.
 
 **v21.131.0 · 2026-11-23.** 30·ship candidate 4 (owner: "let's just add the invite link fix to the same release"; builder's call: a new candidate, the normal path — every candidate is rebuilt from the accepted page, nothing patched in place). c3's device result recorded (owner: "I do not get prompted anymore and video call was successful"; the log shows GK-1's key tapped, 24 days left). IL-1: a link that leaves the phone names the door that forwards to this page, so invites always open the current version; the S20 had opened a 30·base invite. Spec reviewed independently before code (the carry, the three-way rule, strict parsing, no-store, redraw). next.html → this page.
 
@@ -6778,6 +6780,78 @@ keeps its own address; IL3 accepted → index.html; IL4 neither door / an unread
 redrawn; IL6 a door link lands on the stage page with the payload); mutations 46/46 (c4 adds six IL defects). The new machine also cloned only recent history, which the earlier stages' byte checks need (`git fetch --unshallow`). Its newer Chrome (153) also failed 30·base's B8/B9 (a tap after dragging the small picture did not swap): the page is unchanged; Chrome 153 sends no click at the end of a touch drag, so VB-2's 400 ms "a drag never swaps" window runs its full length, and the harness tapped 420 ms after the drag. Proven: with 900 ms the same page passes 18/18. The harness waits 900 ms; the behaviour it gates is unchanged (a tap within 0.4 s of a drag is ignored, by design). Found while building: the test
 machine was replaced — the browser now lives at `chrome-linux64` (the harness finds both) and the gate dependencies had to
 be reinstalled (`npm ci`).
+
+### Candidate 5 (owner 2026-12-02/03) — TP-1 and SG-1: transcription that comes back, and whole sentences
+Owner (2026-12-02, android-flz, chat mic, en→th room): "Transcription stopped — check your Deepgram key" while the key
+verifies; "a delay in picking up the first sentence"; "it appears there's a timer instead of finding a pause … it chunks
+out what's being sent". Diagnosed from the drained log, then "go".
+FACTS (device log 2026-12-02 20:20–20:25 UTC): `dg_open` 20:20:47 (the key works); blur 20:21:01; `dg_close 1011`
+20:21:14 (Deepgram hangs up after ~10 s with no audio — a hidden Android page stops feeding the mic); the 2 s retry chain
+kept opening sockets while hidden (`opensInWindow` 2 → 6, those lines lost with the page hidden); each re-open that never
+got audio counted toward DG_MAX_FAILS and the third raised the KEY banner. Back on screen 20:21:57, transcription did not
+reopen until 20:22:22 — the first sentence was spoken into a closed socket. Fresh mic at 20:25:11 → open in 0.18 s, first
+words caught: no start-up delay in the foreground. The chopping: `endpointing=400` with `interim_results=false` — every
+0.4 s pause ends a final and each final is sent as its own message ("what if i had to tell you about the time that i drove
+down t…" / "was blue and the house on the right was" / "red", 2.5 s and 1.8 s apart), each translated alone.
+
+TP-1 (new part `tp1-transcribe-return.js`; wraps `startDeepgram` (outermost) and `dgShowFailBanner`; no edits):
+(1) NOT WHILE AWAY: a start asked for while the page is hidden does not open a socket; it is remembered (`tp_waiting`,
+once) and done on return. This ends the background re-open loop, so no failure is counted while away.
+(2) ON RETURN (visibilitychange → visible, and `online`): if transcription is wanted (chat mic on, or a call with the mic
+on) and no socket is live or connecting, the fail count is reset, the banner hidden and transcription restarted at once
+(`tp_resumed {why, awayMs}`); a live socket whose audio context the browser suspended is resumed.
+(3) THE KEY BANNER ONLY FOR A KEY: the banner raises only when the socket that failed never opened, the page is on
+screen and the browser is online — Deepgram refuses a bad key at the handshake, so a refused key never opens. Any other
+third failure (opened but no audio, offline) stops the retries exactly as today (G70's bound is kept) with no banner,
+logged `tp_stopped {why}`; it restarts at the next return/online.
+SG-1 (new part `sg1-sentence-group.js`; edits the three Deepgram addresses and the two result handlers; wraps
+`stopDeepgram`):
+(1) Deepgram is asked for `interim_results=true&endpointing=1000&utterance_end_ms=1500` (was interim false,
+endpointing 400). A pause of a second ends a sentence; Deepgram's UtteranceEnd (1.5 s without words) backs it up.
+(2) The handlers no longer deliver each final. Finals are gathered per lane (native, and the English lane of a dual
+room) and delivered as ONE line when the sentence ends: `speech_final`, `UtteranceEnd`, 3 s with no words at all
+(fallback), or a cap (600 characters / 25 s of speech). Interim results only show that the person is still talking —
+they are never sent. Joined with a space, except between two Thai/CJK characters.
+(3) A dual room (zh, th, ko, ar) ends both lanes together: native first, then English, inside one turn, so the existing
+arbitration (native held 250 ms; a substantial English line displaces it) sees whole sentences.
+(4) Nothing gathered is lost: turning the mic off, the call's end, or Deepgram closing the socket delivers what was
+gathered first — unless the room changed (generation moved), where it is dropped (`sg_dropped`), never sent to the wrong
+room. Logged `sg_sent {lane, n, why, chars}`.
+Applies to the chat mic AND to call captions (one rule; a caption now appears at the end of a sentence, ~1 s after the
+speaker stops, instead of mid-sentence).
+Gates (planned): jsdom with a fake Deepgram — finals gathered and sent once on speech_final / UtteranceEnd / idle / cap;
+interims never sent; a dual room delivers native-then-English in one turn and the arbitration displaces as before; mic
+off with words gathered → sent; room changed → dropped; the address carries the new parameters on all three sockets;
+a start while hidden opens nothing and resumes on visible; a socket that opened and starved never raises the key banner;
+a socket refused before opening (visible, online) three times does; offline three times → stopped, no banner, resumed on
+`online`; G70's loop stays bounded (dead track in a call). Planted: deliver each final; banner on any third failure; no
+resume on return; flush to a changed room; dual lanes flushed apart.
+
+**REVIEW 2026-12-03 (independent, before the code was final) — all applied:** (H1) in a dual room the stop cleared the
+native line the arbitration holds 250 ms, so the Thai/Chinese sentence vanished at mic-off, mute and watchdog restarts →
+the stop releases the held line first; (H2) with endpointing 1000 the last words are still INTERIM when the mic goes off →
+a stop, a restart and a close hand over the unfinished interim tail too; (H3) "the call's end delivers" was false (teardown
+clears `active` and moves the generation) → a call's end drops the gathered words, as today; (M1) the hidden-start hold
+would have starved a background call's captions → it applies to the chat mic only (a call already mutes itself when the
+app leaves the screen, r8_away_muted); (M2) the two lanes do not end together, and a grouped English line is longer than
+the 10-character rule was tuned for → a dual room ends when both lanes have ended (at most 700 ms after the first), and the
+English line displaces the native one only if one of its PIECES would have on its own; (M3) a socket still open after a
+return may be starved (a held-back close) → after 5 s or more away an open socket is replaced at once; (M4) an UtteranceEnd
+can come while the last words are interim → their final gets 400 ms. (L1) the third address is the key check's
+(`verifyDgKeyLive`), edited for consistency; SG also wraps `startDeepgram` (hands over before a new socket), `CHATMIC.stop`
+and `onDGFinalCore` (the mic-off lines pass while the mic counts as on, within 10 s) and `dgArbitrateEnglish` (the per-piece
+rule), and delivers through the handlers themselves (a synthetic message), so every existing guard still decides; (L2) a
+chat mic whose track died while away (iPhone, C5-G2) is closed on return without opening anything; (L3) a socket still
+CLOSING at the return: SG hands its words over before the new one opens; (L4) iPhone audio reports `interrupted`, resumed
+too.
+**BUILT (candidate 5, 2026-12-03):** `tp1-transcribe-return.js` (tenth part; wraps `startDeepgram`, `dgShowFailBanner`) and
+`sg1-sentence-group.js` (eleventh; wraps `startDeepgram`, `stopDeepgram`, `CHATMIC.stop`, `onDGFinalCore`,
+`dgArbitrateEnglish`; IDENTITY edits SG-url ×3, SG-main, SG-en). Tag `turn30-ship-c5`. Gates: `harness-30s.mjs` 127;
+browser 66 (SG1–SG13, TP1–TP8 with a fake Deepgram in real Chromium; the microphone, audio context and worklet are
+Chromium's own); mutations 59/59 (c5 adds thirteen). DEVICE CHECKS (c5): chat mic in an en↔th room — say three sentences
+with short breaths inside each: each arrives as ONE message on the other phone; switch to another app for 30 s with the mic
+on and come back — no key banner, and the first sentence after you come back is transcribed; in a Thai/Chinese room, speak
+and tap the mic off right after — the sentence still arrives.
 
 ---
 

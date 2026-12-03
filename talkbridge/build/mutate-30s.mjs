@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { assemblePage, PARTS } from './assemble-30s.mjs';
-const P = Object.fromEntries(['bl1', 'tn1', 'mc1', 'ci1', 'rl1', 'rg1', 'rt1', 'gk1', 'il1'].map((k, i) => [k, PARTS[i]]));
+const P = Object.fromEntries(['bl1', 'tn1', 'mc1', 'ci1', 'rl1', 'rg1', 'rt1', 'gk1', 'il1', 'tp1', 'sg1'].map((k, i) => [k, PARTS[i]]));
 const once = (s, a, b) => { const n = s.split(a).length - 1; if (n !== 1) throw new Error('mutation text found ' + n + 'x: ' + a.slice(0, 70)); return s.replace(a, () => b); };
 const M = [
   { part: 'bl1', by: 'browser', catches: 'BL2', name: 'the footer is not repainted after the old painter (turn27 shows)', m: (s) => once(s, "['m-s13', 'm-s11', 'm-about']", "['m-s11', 'm-about']") },
@@ -55,6 +55,19 @@ const M = [
   { part: 'il1', by: 'browser', catches: 'IL4', name: 'a page neither door forwards to sends partners to next.html', m: (s) => once(s, "(a[1] === own) ? 'next.html' : null", "'next.html'") },
   { part: 'il1', by: 'browser', catches: 'IL5', name: 'an invite already on screen keeps the old link', m: (s) => once(s, "why: why }, 'ok'); ilRedraw(); }", "why: why }, 'ok'); }") },
   { part: 'il1', by: 'node', catches: 'IL0', name: 'the doors are read through the HTTP cache (stale after an acceptance)', m: (s) => once(s, "fetch(door, { cache: 'no-store' })", 'fetch(door)') },
+  { part: 'sg1', by: 'browser', catches: 'SG2', name: 'each final is sent on its own (the chopping)', m: (s) => once(s, "    sgArm();\n    return null;\n  } catch", "    return alt;\n  } catch") },
+  { part: 'sg1', by: 'browser', catches: 'SG8', name: 'words gathered for a room are sent after the room changed', m: (s) => once(s, "    if (!GEN.is(L.gen)) { SG.dropped++;", "    if (false) { SG.dropped++;") },
+  { part: 'sg1', by: 'browser', catches: 'SG9', name: 'the dual lanes are ended apart (the English lane\'s late piece goes alone)', m: (s) => once(s, "  if (!sgDual()) { sgFlush(why); return; }", "  if (true) { sgFlush(why); return; }") },
+  { part: 'sg1', by: 'browser', catches: 'SG11', name: 'the arbitration judges the joined English line (noise displaces Thai)', m: (s) => once(s, "SG.enProbe != null ? SG.enProbe : text", "text") },
+  { part: 'sg1', by: 'browser', catches: 'SG12', name: 'the held Thai line is cleared by the stop (not released)', m: (s) => once(s, "sgFlush('stop', true); sgRelease();", "sgFlush('stop', true);") },
+  { part: 'sg1', by: 'browser', catches: 'SG13', name: 'the interim tail is dropped at a stop', m: (s) => once(s, "if (withTail && L.mid)", "if (false && L.mid)") },
+  { part: 'sg1', by: 'browser', catches: 'SG6', name: 'the mic-off line is refused (the mic already counts as off)', m: (s) => once(s, "    CHATMIC.on = true;\n    try { return _sgCore", "    try { return _sgCore") },
+  { part: 'tp1', by: 'browser', catches: 'TP1', name: 'a chat-mic start while hidden opens a socket', m: (s) => once(s, "document.hidden && CHATMIC.on && !CALL.active) {", "false) {") },
+  { part: 'tp1', by: 'browser', catches: 'TP2', name: 'no restart on return', m: (s) => once(s, "else tpResume('visible');", "else 0;") },
+  { part: 'tp1', by: 'browser', catches: 'TP3', name: 'the key banner on any third failure', m: (s) => once(s, "if (!opened && !hidden && !offline) return", "if (true) return") },
+  { part: 'tp1', by: 'browser', catches: 'TP6', name: 'a call\'s start is held while hidden too', m: (s) => once(s, "document.hidden && CHATMIC.on && !CALL.active) {", "document.hidden) {") },
+  { part: 'tp1', by: 'browser', catches: 'TP7', name: 'a dead chat-mic track is not closed on return (a socket opens)', m: (s) => once(s, "      if (!tracks.length) {", "      if (false) {") },
+  { part: 'tp1', by: 'browser', catches: 'TP8', name: 'a socket left open while away is kept (first sentence lost)', m: (s) => once(s, "away >= 5000", "away >= 5e9") },
   { part: 'bl1', by: 'node', catches: 'B1', name: 'something else is appended to the page', m: (s) => s, page: (h) => h.replace(/\n<\/script>\n<\/body>\n<\/html>$/, '\nvar extra = 1;\n</script>\n</body>\n</html>') }
 ];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tb30sm-'));

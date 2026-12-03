@@ -8,6 +8,9 @@
    managers' ignore flags), and the old no-password sweep stamps autocomplete="off" where it stamped "new-password".
    CANDIDATE 4 (owner 2026-11-23: "add the invite link fix to the same release"): IL-1 — a link that leaves the phone names
    the folder's door (index.html / next.html) that forwards to this page, so it always opens the current version.
+   CANDIDATE 5 (owner 2026-12-02/03, chat mic: a false key banner, the first sentence lost, sentences chopped): TP-1 —
+   transcription waits while the app is away and comes back with it, the key banner only for a key; SG-1 — Deepgram ends a
+   sentence after a second of silence and the app sends the whole sentence as one line (SG edits below).
 
    Input (sha-checked): the ACCEPTED 30·pre-ship page — immutable under §0c.
    Outputs, in talkbridge-app/ (nothing hand-written; no accepted file touched):
@@ -29,11 +32,11 @@ export const BASE_PAGE = FOLDER + '/bridge-turn30-pre-ship.html';
 export const BASE_PAGE_SHA256 = '4dddf3c35284dfc59e6681f7eb97e314f793bb5a9a144efb51d167b91f703c60';
 export const BASE_MANIFEST = FOLDER + '/tb-manifest-turn30-pre-ship.webmanifest';
 export const BASE_MANIFEST_IOS = FOLDER + '/tb-manifest-turn30-pre-ship-ios.webmanifest';
-export const PARTS = ['bl1-build-label', 'tn1-room-name', 'mc1-mute-card', 'ci1-camera-icon', 'rl1-rail-unread', 'rg1-ring-on-screen', 'rt1-route-in-call', 'gk1-grant-key', 'il1-invite-door'].map((p) => 'talkbridge/parts/' + p + '.js');
+export const PARTS = ['bl1-build-label', 'tn1-room-name', 'mc1-mute-card', 'ci1-camera-icon', 'rl1-rail-unread', 'rg1-ring-on-screen', 'rt1-route-in-call', 'gk1-grant-key', 'il1-invite-door', 'tp1-transcribe-return', 'sg1-sentence-group'].map((p) => 'talkbridge/parts/' + p + '.js');
 export const STAGE_PAGE = 'bridge-turn30-ship.html';
-export const STAGE_TAG = 'turn30-ship-c4';
-export const BUILT = '2026-11-23';
-export const BUILT_AT = '2026-11-23T18:00:00Z';
+export const STAGE_TAG = 'turn30-ship-c5';
+export const BUILT = '2026-12-03';
+export const BUILT_AT = '2026-12-03T18:00:00Z';
 export const MANIFEST_NAME = 'tb-manifest-turn30-ship.webmanifest';
 export const MANIFEST_IOS_NAME = 'tb-manifest-turn30-ship-ios.webmanifest';
 export const OUT = { page: FOLDER + '/' + STAGE_PAGE, manifest: FOLDER + '/' + MANIFEST_NAME, manifestIos: FOLDER + '/' + MANIFEST_IOS_NAME };
@@ -47,7 +50,9 @@ export const PART_DECL = [
   { file: PARTS[5], prefix: 'rg_', wraps: ['CALL.onIncoming', 'cr3PresentCalls'], symbols: ['RG', 'rgLog', 'rgMenus', 'rgState', 'rgHeal', 'rgCloseMenus', 'rgCloseCallCard', 'rgPresented', 'rgInput', '_rgIncoming', '_rgPresent', 'rgInit'], markers: ['rg_ring_check', 'rg_healed', 'rg_presented', 'rg_menus_closed', 'rg_card_closed', 'rg_failed'] },
   { file: PARTS[6], prefix: 'rt_', wraps: ['cr3RouteEvent'], symbols: ['RT', 'rtLog', '_rtRoute'], markers: ['rt_held'] },
   { file: PARTS[7], prefix: 'gk_', wraps: ['roomCardHtmlCore', 'wireRoomCards'], symbols: ['GKEY', 'gkLog', 'GK_CSS', 'GK_KEY', 'GK_L10N', 'gkGranted', 'gkDays', 'gkText', 'gkAfterName', '_gkCard', '_gkWire', 'gkInit'], markers: ['gk_shown', 'gk_failed'] },
-  { file: PARTS[8], prefix: 'il_', wraps: ['invUrl', 'linkDeviceUrl', 'rhCarryUrl'], symbols: ['IL', 'ilLog', 'IL_DOOR_RE', 'ilDir', 'ilOwn', 'ilTarget', 'ilAsk', 'ilRewrite', 'ilRedraw', '_ilInv', '_ilDev', '_ilCarry'], markers: ['il_door', 'il_failed'] }
+  { file: PARTS[8], prefix: 'il_', wraps: ['invUrl', 'linkDeviceUrl', 'rhCarryUrl'], symbols: ['IL', 'ilLog', 'IL_DOOR_RE', 'ilDir', 'ilOwn', 'ilTarget', 'ilAsk', 'ilRewrite', 'ilRedraw', '_ilInv', '_ilDev', '_ilCarry'], markers: ['il_door', 'il_failed'] },
+  { file: PARTS[9], prefix: 'tp_', wraps: ['startDeepgram', 'dgShowFailBanner'], symbols: ['TP', 'tpLog', 'tpWanted', 'tpBusy', 'tpResume', '_tpStart', '_tpBanner', 'tpInit'], markers: ['tp_waiting', 'tp_resumed', 'tp_stopped'] },
+  { file: PARTS[10], prefix: 'sg_', wraps: ['startDeepgram', 'stopDeepgram', 'CHATMIC.stop', 'onDGFinalCore', 'dgArbitrateEnglish'], symbols: ['SG', 'sgLog', 'SG_IDLE_MS', 'SG_BOTH_MS', 'SG_TAIL_MS', 'SG_MAX_CHARS', 'SG_MAX_MS', 'sgJoin', 'sgLane', 'sgArm', 'sgDual', 'sgEnd', 'sgFlush', 'sgRelease', 'sgTake', '_sgArbEn', '_sgStart', '_sgStop', '_sgMicStop', '_sgCore'], markers: ['sg_sent', 'sg_dropped', 'sg_failed'] }
 ];
 export const TAIL = '\n</script>\n</body>\n</html>';
 export const STAGE_RECORD = "window.TB_STAGE = { c: '" + STAGE_TAG + "', file: 'talkbridge-app/" + STAGE_PAGE + "', built: '" + BUILT + "', at: '" + BUILT_AT + "' }; log('build', window.TB_STAGE, 'ok');";
@@ -61,7 +66,11 @@ export const IDENTITY = [
   { id: 'PW-k-tok', n: 1, find: '<input class="field-input" type="password" id="k-tok" autocomplete="off">', replace: '<input class="field-input nopw-mask" type="text" id="k-tok" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">' },
   { id: 'PW-k-pat', n: 1, find: '<input class="field-input" type="password" id="k-pat" autocomplete="off">', replace: '<input class="field-input nopw-mask" type="text" id="k-pat" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">' },
   { id: 'PW-sweep', n: 1, find: "      if (el.getAttribute('autocomplete') !== 'new-password') {\n        el.setAttribute('autocomplete', 'new-password');", replace: "      if (el.getAttribute('autocomplete') !== 'off') {\n        el.setAttribute('autocomplete', 'off');" },
-  { id: 'PW-formtype', n: 1, find: "      if (!el.hasAttribute('data-bwignore')) el.setAttribute('data-bwignore', '');", replace: "      if (!el.hasAttribute('data-bwignore')) el.setAttribute('data-bwignore', '');\n      if (!el.hasAttribute('data-form-type')) el.setAttribute('data-form-type', 'other');" }
+  { id: 'PW-formtype', n: 1, find: "      if (!el.hasAttribute('data-bwignore')) el.setAttribute('data-bwignore', '');", replace: "      if (!el.hasAttribute('data-bwignore')) el.setAttribute('data-bwignore', '');\n      if (!el.hasAttribute('data-form-type')) el.setAttribute('data-form-type', 'other');" },
+  /* SG (c5): a sentence ends after a second of silence, and its pieces go out as one line — owner 2026-12-02 */
+  { id: 'SG-url', n: 3, find: 'interim_results=false&punctuate=false&endpointing=400', replace: 'interim_results=true&punctuate=false&endpointing=1000&utterance_end_ms=1500' },
+  { id: 'SG-main', n: 1, find: '      var d = JSON.parse(e.data);\n      var alt = d.channel && d.channel.alternatives && d.channel.alternatives[0];\n      if (alt && alt.transcript && d.is_final) {\n        if (myEnSocket) {', replace: "      var d = JSON.parse(e.data);\n      var alt = sgTake(d, 'n', myGen, mySocket);\n      if (alt && alt.transcript && d.is_final) {\n        if (myEnSocket) {" },
+  { id: 'SG-en', n: 1, find: '        var d = JSON.parse(e.data);\n        var alt = d.channel && d.channel.alternatives && d.channel.alternatives[0];\n        if (!(alt && alt.transcript && d.is_final)) return;\n        dgDeliverEnglish(alt.transcript, myGen);', replace: "        var d = JSON.parse(e.data);\n        var alt = sgTake(d, 'en', myGen, enSock);\n        if (!(alt && alt.transcript && d.is_final)) return;\n        dgDeliverEnglish(alt.transcript, myGen);" }
 ];
 export function basePage() { const b = fs.readFileSync(path.join(root, BASE_PAGE)); if (sha(b) !== BASE_PAGE_SHA256) throw new Error('assemble-30s: ' + BASE_PAGE + ' is not the accepted 30·pre-ship page (' + sha(b).slice(0, 12) + ')'); return b.toString('utf8'); }
 export function applyIdentity(out) {
