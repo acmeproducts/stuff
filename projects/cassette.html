@@ -260,6 +260,13 @@
   .tbtn:active,.tbtn.down,.tbtn.active{transform:translateY(9px);box-shadow:0 0 0 #1c1a16,0 3px 6px rgba(0,0,0,.55),inset 0 3px 7px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.4)}
   body.look-boombox #transport{gap:clamp(8px,1.6vw,22px)}
   #btnEject.active{transform:none}
+  #confirmBox{display:none;position:fixed;inset:0;z-index:130;background:#000b;align-items:center;justify-content:center;padding:20px}
+  #confirmBox.open{display:flex}
+  #confirmPanel{max-width:360px;width:100%;background:#1c1917;border:1px solid #3a352f;border-radius:16px;padding:20px;text-align:center;color:#e8ddc9}
+  #confirmPanel p{margin:0 0 16px;font-size:16px;line-height:1.4}
+  #confirmPanel div{display:flex;gap:10px}
+  #confirmPanel button{flex:1;padding:14px;border:none;border-radius:10px;background:var(--btn);color:#f2ede6;font-weight:800;letter-spacing:1px}
+  #confirmYes{background:#8a2a1c!important}
 </style>
 </head>
 <body>
@@ -330,6 +337,7 @@
   </div>
 
 
+  <div id="confirmBox"><div id="confirmPanel"><p id="confirmMsg"></p><div><button id="confirmNo">CANCEL</button><button id="confirmYes">REMOVE</button></div></div></div>
   <div id="toast"></div>
 </div>
 
@@ -500,6 +508,36 @@
     return null;
   }
 
+  function askConfirm(msg,yes,onYes){ $("confirmMsg").textContent=msg; $("confirmYes").textContent=yes||"OK"; const bx=$("confirmBox"); bx.classList.add("open");
+    const done=ok=>{ bx.classList.remove("open"); $("confirmYes").onclick=$("confirmNo").onclick=null; if(ok) onYes(); };
+    $("confirmYes").onclick=()=>{ clack(); done(true); }; $("confirmNo").onclick=()=>{ clack(); done(false); }; }
+  function stepChip(dir){ // radio: forward/back keys move through the saved chips
+    if(!PRESETS.length) return; let i=PRESETS.findIndex(p=>p.name===liveName);
+    i=i<0?(dir>0?0:PRESETS.length-1):(i+dir+PRESETS.length)%PRESETS.length; lg("chip-step",PRESETS[i].name); toast(PRESETS[i].name); loadRadio(PRESETS[i]);
+  }
+  // ---- backup: chips + recently played, validated on the way in ----
+  const okUrl=u=>typeof u==="string"&&/^https:\/\//i.test(u)&&u.length<700;
+  function cleanChip(c){
+    if(!c||typeof c!=="object"||typeof c.name!=="string"||!c.name.trim()) return null; const o={name:c.name.trim().slice(0,24)}; o.url=okUrl(c.url)?c.url:"";
+    if(Array.isArray(c.urls)) o.urls=c.urls.filter(okUrl).slice(0,6);
+    ["search","match","alt"].forEach(k=>{ if(typeof c[k]==="string") o[k]=c[k].slice(0,80); }); if(typeof c.cc==="string") o.cc=c.cc.slice(0,3);
+    if(c.tryStream===true) o.tryStream=true; if(okUrl(c.embed)) o.embed=c.embed; if(okUrl(c.page)) o.page=c.page; if(isFinite(+c.rev)) o.rev=+c.rev;
+    return (o.url||o.embed||o.search)?o:null;
+  }
+  function cleanHist(e){
+    if(!e||typeof e!=="object"||typeof e.name!=="string") return null; const at=isFinite(+e.at)?+e.at:Date.now();
+    if(e.k==="sp") return /^(track|album|playlist|artist|episode|show)$/.test(e.type)&&/^[A-Za-z0-9]{10,40}$/.test(e.id||"")?{k:"sp",type:e.type,id:e.id,name:e.name.slice(0,120),at}:null;
+    if(e.k==="radio"){ const st=cleanChip(e.st)||{name:e.name.slice(0,24),url:""}; return {k:"radio",name:e.name.slice(0,60),st,at}; }
+    return null;
+  }
+  function backupData(){ return {chips:PRESETS.map(p=>{ const q=Object.assign({},p); delete q.tried; delete q._i; delete q._dir; return q; }),recent:lsj(HISTKEY,[])}; }
+  function restoreData(j){ // merge: keeps what is already here, adds what is new
+    let addedC=0,addedH=0;
+    if(Array.isArray(j.chips)) j.chips.map(cleanChip).filter(Boolean).forEach(c=>{ if(!PRESETS.some(p=>p.name===c.name||(c.url&&p.url===c.url))){ PRESETS.push(c); addedC++; } });
+    if(Array.isArray(j.recent)){ let h=lsj(HISTKEY,[]); const have=new Set(h.map(histKey)); j.recent.slice(0,200).map(cleanHist).filter(Boolean).forEach(e=>{ if(!have.has(histKey(e))){ have.add(histKey(e)); h.push(e); addedH++; } });
+      h.sort((a,b)=>b.at-a.at); lss(HISTKEY,h.slice(0,60)); }
+    saveChips(); renderChips(); renderHist(); return {addedC,addedH};
+  }
   function saveChips(){ lss(CHIPKEY,PRESETS.map(p=>{ const q=Object.assign({},p); delete q.tried; return q; })); }
   function renderChips(){
     const row=$("chipRow"); row.innerHTML="";
@@ -508,7 +546,7 @@
       const b=document.createElement("button"); b.className="preset"; b.textContent=p.name;
       b.addEventListener("click",()=>{ clack(); openDrawer(false); loadRadio(p); });
       const x=document.createElement("button"); x.className="chipX"; x.textContent="✕"; x.setAttribute("aria-label","Remove "+p.name);
-      x.addEventListener("click",()=>{ clack(); PRESETS.splice(i,1); saveChips(); renderChips(); });
+      x.addEventListener("click",()=>{ clack(); askConfirm("Remove “"+p.name+"” from your stations?","REMOVE",()=>{ const k=PRESETS.indexOf(p); if(k>=0) PRESETS.splice(k,1); saveChips(); renderChips(); }); });
       c.appendChild(b); c.appendChild(x); row.appendChild(c);
     });
     renderList();
@@ -740,6 +778,7 @@
   }
 
   function skipTrack(dir){ lg("skip",dir);
+    if(isLive&&!embedOn){ stepChip(dir); return; }
     if(embedOn==="Spotify"&&spot){ const f=dir>0?spot.next:spot.prev; if(f){ try{ f(); toast(dir>0?"Next song":"Previous song"); setTimeout(spotTick,900); }catch(e){} } return; }
     if(tracks.length>1&&current>=0){ const n=(current+dir+tracks.length)%tracks.length; loadTrack(n); doPlay(); toast(dir>0?"Next song":"Previous song"); }
   }
@@ -750,6 +789,7 @@
   function bindScrub(id,dir){
     const el=typeof id==="string"?$(id):id; let timer=null,t0=0,moved=false,lastDown=0,dbl=false,nudgeT=0;
     el.addEventListener("pointerdown",e=>{ e.preventDefault(); clack(); t0=Date.now(); moved=false; el.classList.add("down");
+      if(isLive&&!embedOn){ dbl=false; lastDown=0; stepChip(dir); return; } // radio: every press moves to the next/previous chip
       dbl=(t0-lastDown<380); lastDown=dbl?0:t0;
       if(dbl){ clearTimeout(nudgeT); skipTrack(dir); return; }
       timer=setInterval(()=>{ moved=true; scrub(dir); },130); });
@@ -939,7 +979,7 @@
     const cv=$("vizCv"), g=cv.getContext("2d");
     // ---- DOM: menu + settings ----
     const mn=document.createElement("div"); mn.id="vizMenu"; mn.className="vsheet";
-    mn.innerHTML='<div style="display:flex;align-items:center;margin-bottom:8px"><b style="flex:1;letter-spacing:3px;font-size:12px;color:#8a8278">VISUALIZER</b><button class="vbtn" id="mnClose">✕</button></div><div class="vgrid" id="mnModes"></div><div class="vrow"><label>Auto-run</label><span style="flex:1"><input type="checkbox" id="mnAuto"> show whenever music plays</span></div><div class="vact"><button id="mnGear">⚙ SETTINGS</button><button id="mnRun" class="go">RUN</button></div><div class="vact"><button id="mnExp">EXPORT</button><button id="mnImp">IMPORT</button></div><input type="file" id="mnFile" accept=".json,application/json" style="display:none"><p style="color:#8a8278;font-size:12px;margin:8px 0 0">Reacts to the microphone. Tap the dot beside the power light to open this menu.</p>';
+    mn.innerHTML='<div style="display:flex;align-items:center;margin-bottom:8px"><b style="flex:1;letter-spacing:3px;font-size:12px;color:#8a8278">VISUALIZER</b><button class="vbtn" id="mnClose">✕</button></div><div class="vgrid" id="mnModes"></div><div class="vrow"><label>Auto-run</label><span style="flex:1"><input type="checkbox" id="mnAuto"> show whenever music plays</span></div><div class="vact"><button id="mnGear">⚙ SETTINGS</button><button id="mnRun" class="go">RUN</button></div><div class="vact"><button id="mnExp">EXPORT BACKUP</button><button id="mnImp">IMPORT BACKUP</button></div><input type="file" id="mnFile" accept=".json,application/json" style="display:none"><p style="color:#8a8278;font-size:12px;margin:8px 0 0">Backup covers your stations, recent list, look and visualizer settings. Reacts to the microphone. Tap the dot beside the power light to open this menu.</p>';
     document.body.appendChild(mn);
     const cf=document.createElement("div"); cf.id="vizCfg"; cf.className="vsheet"; document.body.appendChild(cf);
     const $m=id=>mn.querySelector("#"+id);
@@ -975,12 +1015,13 @@
     $m("mnAuto").onchange=e=>{ VC.auto=e.target.checked; save(); };
     $m("mnGear").onclick=()=>{ clack(); openCfg(); };
     $m("mnRun").onclick=()=>{ clack(); openMenu(false); dismissed=false; micDenied=false; openOverlay(); };
-    $m("mnExp").onclick=()=>{ clack(); try{ const blob=new Blob([JSON.stringify({app:"cassette",v:1,viz:VC,look:CFG},null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="cassette-visualizer.json"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); toast("Settings exported"); }catch(e){ toast("Export failed"); } };
+    $m("mnExp").onclick=()=>{ clack(); try{ const blob=new Blob([JSON.stringify(Object.assign({app:"cassette",v:2,viz:VC,look:CFG,layout:lookMode},backupData()),null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="cassette-backup.json"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); toast("Backup saved: stations, recent list, look and visualizer"); }catch(e){ toast("Export failed"); } };
     $m("mnImp").onclick=()=>{ clack(); $m("mnFile").click(); };
     $m("mnFile").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
-      try{ const j=JSON.parse(await f.text()); if(!j||j.app!=="cassette"||!j.viz) throw new Error("not a cassette settings file"); load(j.viz);
+      try{ const j=JSON.parse(await f.text()); if(!j||j.app!=="cassette") throw new Error("not a cassette backup file"); if(j.viz) load(j.viz);
         if(j.look&&typeof j.look==="object"){ Object.keys(OPTS).forEach(k=>{ if(OPTS[k].some(o=>o[0]===j.look[k])) CFG[k]=j.look[k]; }); lss(CFGKEY,CFG); applyCfg(); }
-        save(); setMode(VC.mode); toast("Settings imported"); }catch(err){ toast("Import failed: "+err.message); } };
+        if(["auto","walkman","boombox"].includes(j.layout)){ lookMode=j.layout; try{ localStorage.setItem("cassette_layout",lookMode); }catch(e){} resolveLook(); applyCfg(); }
+        save(); setMode(VC.mode); const r=restoreData(j); toast("Imported: "+r.addedC+" new stations, "+r.addedH+" recent items, settings applied"); }catch(err){ toast("Import failed: "+err.message); } };
     $("jackDot").addEventListener("click",()=>{ clack(); openMenu(!mn.classList.contains("open")); });
     $("jackDot").setAttribute("aria-label","Visualizer"); $("jackDot").setAttribute("role","button");
     ov.querySelector("#vX").onclick=()=>{ clack(); closeOverlay(true); };
