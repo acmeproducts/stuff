@@ -19,9 +19,21 @@ function world(opts){
  const langs=Object.assign({south:'en',north:'th'},opts.langs);
  a.bind({mic,langOf:s=>langs[s],diag:(m,e)=>diags.push(m),toast(){},send:(s,t)=>sent.push([s,t]),ownsMic:()=>false,paint(){},compose:(s,t)=>composed.push([s,t])});
  const advance=ms=>{const end=now+ms;for(;;){timers.sort((x,y)=>x.at-y.at);const t=timers[0];if(!t||t.at>end)break;timers.shift();now=t.at;t.f()}now=end};
- return {a,mic,logs,diags,sent,composed,spoken,store,langs,advance,get cancels(){return cancels},tick:()=>new Promise(r=>setImmediate(r)),ev:n=>logs.filter(x=>x.ev==='audio:'+n)};
+ return {a,mic,logs,diags,sent,composed,spoken,store,langs,synth,advance,get cancels(){return cancels},tick:()=>new Promise(r=>setImmediate(r)),ev:n=>logs.filter(x=>x.ev==='audio:'+n)};
 }
 const tests=[];const test=(n,f)=>tests.push([n,f]);
+test('Read-aloud whose end event never fires is noticed by asking the engine, and listening resumes within about a second (not after the long safety timer)',()=>{
+ const t=world();t.synth.speaking=false;t.synth.pending=false;
+ t.a.speak('a fairly long sentence that takes a while to read aloud','en');t.synth.speaking=true;t.spoken[0].onstart();
+ t.advance(1500);assert.equal(t.a.state().phase,'playing','still speaking');
+ t.synth.speaking=false;                                   // the engine finished but never sent its end event
+ t.advance(500);assert.equal(t.ev('tts-completed').length,1,'the end is noticed within 500 ms');assert.equal(t.ev('tts-completed')[0].d.reason,'completed-by-poll');
+ t.advance(300);assert.equal(t.a.state().phase,'idle','and listening resumes after the usual short pause');
+ t.advance(20000);assert.equal(t.ev('tts-failed').length,0,'the safety timer never has to fire');
+});
+test('Read-aloud with an engine that cannot say whether it is speaking still relies on the end event and the safety timer',()=>{
+ const t=world();t.a.speak('hello there','en');t.advance(1000);assert.equal(t.a.state().phase,'playing');t.spoken[0].onend();t.advance(400);assert.equal(t.a.state().phase,'idle');
+});
 
 test('TTS start blocks both sides; resume exactly once after the decay pause, with no tone',async()=>{
  const t=world();t.a.speak('สวัสดี','th');
