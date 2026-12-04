@@ -373,7 +373,7 @@ function speakText(text,lang){
 (function(){
  const W=window,synth=W.speechSynthesis,cancelNative=synth?synth.cancel.bind(synth):function(){};
  const SIDES=['south','north'],CFG_KEY='chat_test_audio';
- const DEF={mode:'open',tones:true,startTone:'rise',doneTone:'fall',volume:0.12,resumeMs:300,threshold:0.55,margin:0.12,windowMs:700,quickMs:400,deferMs:700,deferBelow:0.85,shadowMs:2500,lockMs:1500,turnMs:60000,echoMs:20000};
+ const DEF={mode:'open',tones:true,startTone:'rise',doneTone:'fall',volume:0.12,resumeMs:300,threshold:0.55,margin:0.12,windowMs:700,quickMs:400,minConf:0.4,patience:'normal',deferMs:700,deferBelow:0.85,shadowMs:2500,lockMs:1500,turnMs:60000,echoMs:20000};
  const LIFECYCLE=/^(owner portal|room switch|trash room|storage changed|hidden|pagehide|mic denied)$/;
  const SCRIPT={th:'thai',zh:'han',ja:'kana',ko:'hangul',ar:'arabic',hi:'devanagari',ru:'cyrillic'};
  const SCRIPT_RE={thai:/[฀-๿]/g,kana:/[぀-ヿ]/g,han:/[一-鿿]/g,hangul:/[가-힯ᄀ-ᇿ]/g,arabic:/[؀-ۿ]/g,devanagari:/[ऀ-ॿ]/g,cyrillic:/[Ѐ-ӿ]/g,latin:/[A-Za-zÀ-ɏ]/g};
@@ -415,7 +415,7 @@ function speakText(text,lang){
  }
  function cue(kind,done,force){
   const c=cfg(),tone=toneFor(kind),vol=Math.min(1,c.volume*GAIN);
-  const finish=ms=>{cueUntil=Math.max(cueUntil,now()+ms+(kind==='bong'?200:0));setTimeout(()=>{done&&done()},ms+(kind==='bong'?200:0))};
+  const finish=ms=>{cueUntil=Math.max(cueUntil,now()+ms);setTimeout(()=>{done&&done()},ms)};
   if(!c.tones&&!force){done&&done();return}
   if(tone.preset&&!tone.preset.notes.length){done&&done();return}
   const a=ctx();
@@ -442,18 +442,30 @@ function speakText(text,lang){
   (()=>{      // no tone before read-aloud: speech starts at once (a tone is played only after it, when listening resumes)
    if(token!==tts.token)return;
    const u=new SpeechSynthesisUtterance(text);u.lang=gL(lang).tts;
-   u.onstart=()=>{if(token===tts.token)rec('tts-start','ok',{lang:lang})};
+   let seen=false,idle=0;
+   u.onstart=()=>{seen=true;if(token===tts.token)rec('tts-start','ok',{lang:lang})};
    // Browsers sometimes never fire end; never leave STT blocked.
    const guard=setTimeout(()=>{if(token===tts.token&&tts.phase==='playing'){cancelNative();end(token,'error','tts-timeout')}},Math.min(30000,2500+text.length*120));
    tts.guard=guard;
    u.onend=()=>end(token,'ok','completed');
    u.onerror=e=>{const r=e&&e.error||'playback-failed';end(token,/interrupt|cancel/.test(r)?'blocked':'error',r)};
    try{cancelNative();synth.speak(u)}catch(e){rec('tts-start','error',{reason:'speak-threw'});end(token,'error','speak-threw')}
+   /* Some voices (the Chinese one on the owner's phone) never send the end event, which left both microphones deaf until the safety timer ran out (3.7 to 7.1 s, 7 times in 13 minutes).
+      Ask the engine: once it has been seen speaking and then reports neither speaking nor pending twice in a row (0.4 s), the speech is over. */
+   const poll=()=>{
+    if(token!==tts.token||tts.phase!=='playing')return;
+    if(typeof synth.speaking==='boolean'){
+     if(synth.speaking||synth.pending){seen=true;idle=0}
+     else if(seen&&++idle>=2){end(token,'ok','completed-by-poll');return}
+    }
+    tts.poll=setTimeout(poll,200);
+   };
+   clearTimeout(tts.poll);tts.poll=setTimeout(poll,200);
   })();
  }
  function end(token,outcome,reason){
   if(token!==tts.token||tts.phase!=='playing'){rec('tts-end','blocked',{reason:'stale-or-duplicate'});return}
-  clearTimeout(tts.guard);
+  clearTimeout(tts.guard);clearTimeout(tts.poll);
   rec(outcome==='ok'?'tts-completed':outcome==='blocked'?'tts-cancelled':'tts-failed',outcome,{reason:reason});
   tts.phase='decay';
   const ms=cfg().resumeMs;
@@ -467,7 +479,7 @@ function speakText(text,lang){
   },ms);
  }
  function cancel(reason){
-  if(tts.phase!=='idle'){tts.token++;clearTimeout(tts.timer);clearTimeout(tts.guard);tts.timer=null;const before=tts.phase;tts.phase='idle';rec('tts-cancelled','blocked',{reason:reason||'cancelled',before:before,after:'idle'});rec('stt-submit-resumed','ok',{reason:'cancelled'})}
+  if(tts.phase!=='idle'){tts.token++;clearTimeout(tts.timer);clearTimeout(tts.guard);clearTimeout(tts.poll);tts.timer=null;const before=tts.phase;tts.phase='idle';rec('tts-cancelled','blocked',{reason:reason||'cancelled',before:before,after:'idle'});rec('stt-submit-resumed','ok',{reason:'cancelled'})}
   cancelNative();
  }
  if(synth)synth.cancel=function(){cancel('lifecycle')};
@@ -493,6 +505,16 @@ function speakText(text,lang){
  }
  function sideForLang(code){const l=langs();const hit=SIDES.filter(s=>l[s]===code);return hit.length===1?hit[0]:null}
 
+ /* A result with little confidence is not trusted to become a message on the strength of its script alone (the router adds 0.3 to text in its own listener's script, which let a 0.26 guess of two characters through).
+    Returns true when it was dropped here. A listener whose partner is hearing words right now, or a result of two characters or fewer, is almost certainly a guess at the same sounds or noise: drop it silently.
+    Anything else that is weak but substantial goes to the compose box with the bong, as before. */
+ function dropWeak(item){
+  const other=item.pipe==='south'?'north':'south';
+  if(hooks&&hooks.liveAge&&hooks.liveAge(other)<2500){rec('transcript-rejected','blocked',{side:item.pipe,reason:'weak-guess',conf:+item.conf.toFixed(2)});return true}
+  if(norm(item.text).length<=2){rec('transcript-rejected','blocked',{side:item.pipe,reason:'noise',conf:+item.conf.toFixed(2)});return true}
+  return false;
+ }
+ function toCompose(item){rec('low-confidence-owner','blocked',{side:item.pipe,score:null,runnerUp:null,reason:'placed-in-compose'});if(hooks)hooks.compose(item.pipe,item.text);cue('bong')}
  function heard(pipe,text,lang,alt){
   const item={pipe:pipe,text:text,lang:langCode(lang,alt),conf:alt&&typeof alt.confidence==='number'?alt.confidence:0.5,ts:now(),tts:tts.phase,gen:gen};
   rec('transcript-accepted','ok',{side:pipe,lang:item.lang||'?',conf:+item.conf.toFixed(2),tts:item.tts});
@@ -503,6 +525,7 @@ function speakText(text,lang){
   const running=SIDES.filter(s=>hooks&&hooks.mic[s]&&hooks.mic[s].on);
   if(running.length===1&&running[0]===pipe){
    if(isEcho(text)){rec('transcript-rejected','blocked',{side:pipe,reason:'echo'});return}
+   if(item.conf<cfg().minConf){if(!dropWeak(item))toCompose(item);return}
    deliver(pipe,item,'only-open-side');return;
   }
   /* The other listener hears the same sounds and often finishes a little later. A result from the other side that is no stronger AND whose first words came before the delivered turn ended
@@ -537,6 +560,7 @@ function speakText(text,lang){
    const w=wordSide(best[top].text);
    if(w){rec('owner-by-words','ok',{side:w.side,south:w.south,north:w.north});deliver(w.side,best[w.side],'words',{score:+score[w.side].toFixed(2),runnerUp:+score[w.side==='south'?'north':'south'].toFixed(2)});return}
   }
+  if(top&&best[top]&&best[top].conf<c.minConf&&(!second||score[top]-score[second]>=c.margin)){if(!dropWeak(best[top]))toCompose(best[top]);return}
   if(top&&score[top]>=c.threshold&&(!second||score[top]-score[second]>=c.margin)){deliver(top,best[top],'scored',{score:+score[top].toFixed(2),runnerUp:second?+score[second].toFixed(2):null});return}
   const side=top||p.items[0].pipe,item=best[side]||p.items[0];
   rec('low-confidence-owner','blocked',{side:side,score:top?+score[top].toFixed(2):null,runnerUp:second?+score[second].toFixed(2):null,reason:'placed-in-compose'});
@@ -594,14 +618,14 @@ function speakText(text,lang){
    up.onchange=()=>{const f=up.files&&up.files[0];if(!f)return;if(f.size>400*1024){st.textContent='File too large (max 400 KB)';rec('custom-tone','error',{cue:kind,reason:'too-large',bytes:f.size});return}
     const r=new FileReader();r.onload=()=>{try{W.localStorage.setItem(CUSTOM_KEY[kind],String(r.result));delete decoded[kind];sel.value='custom';st.textContent='Custom file saved';rec('custom-tone','ok',{cue:kind,bytes:f.size})}catch(_){st.textContent='Could not save: browser storage full';rec('custom-tone','error',{cue:kind,reason:'storage-full'})}};r.onerror=()=>{st.textContent='Could not read file';rec('custom-tone','error',{cue:kind,reason:'read-failed'})};r.readAsDataURL(f)};
    row.append(play,upb,up,st);f.appendChild(l);f.appendChild(row);return sel};
-  const startSel=toneRow('Start Speaking tone','speak',c.startTone),doneSel=toneRow('Done Speaking tone','wait',c.doneTone);
   const v=el('label','Tone volume','cl-field'),vin=el('input');vin.type='range';vin.min='0.02';vin.max='0.4';vin.step='0.02';vin.value=String(c.volume);v.appendChild(vin);f.appendChild(v);
+  const pt=el('label','Listening patience','cl-field'),psel=el('select');[['short','Short'],['normal','Normal'],['long','Long']].forEach(o=>{const x=el('option',o[1]);x.value=o[0];psel.appendChild(x)});psel.value=c.patience||'normal';pt.appendChild(psel);f.appendChild(pt);
   const d=el('label','Pause after read-aloud (ms)','cl-field'),din=el('input');din.type='number';din.min='0';din.max='2000';din.step='50';din.value=String(c.resumeMs);d.appendChild(din);f.appendChild(d);
-  return {mode:sel,tones:tsel,volume:vin,resume:din,startTone:startSel,doneTone:doneSel};
+  return {mode:sel,tones:tsel,patience:psel,volume:vin,resume:din};
  }
  function saveSettings(ui){
   if(!ui)return;
-  const c=saveCfg({mode:ui.mode.value==='ask'?'ask':'open',tones:ui.tones.value!=='off',volume:Math.max(0.02,Math.min(0.4,Number(ui.volume.value)||DEF.volume)),resumeMs:Math.max(0,Math.min(2000,Number(ui.resume.value)||0)),startTone:ui.startTone?ui.startTone.value:cfg().startTone,doneTone:ui.doneTone?ui.doneTone.value:cfg().doneTone});
+  const c=saveCfg({patience:ui.patience&&['short','normal','long'].includes(ui.patience.value)?ui.patience.value:'normal',mode:ui.mode.value==='ask'?'ask':'open',tones:ui.tones.value!=='off',volume:Math.max(0.02,Math.min(0.4,Number(ui.volume.value)||DEF.volume)),resumeMs:Math.max(0,Math.min(2000,Number(ui.resume.value)||0)),startTone:ui.startTone?ui.startTone.value:cfg().startTone,doneTone:ui.doneTone?ui.doneTone.value:cfg().doneTone});
   rec('settings-saved','ok',{mode:c.mode,tones:c.tones,resumeMs:c.resumeMs,startTone:c.startTone,doneTone:c.doneTone});
   if(hooks&&c.mode==='ask')SIDES.forEach(s=>{if(hooks.mic[s].on&&!hooks.ownsMic(s))hooks.mic[s].hardStop();hooks.paint(s,hooks.ownsMic(s))});
  }
@@ -1317,10 +1341,19 @@ function dgLangParam(room) {
                 P.lastMsg=Date.now();
                 try{
                     var d=JSON.parse(e.data);
-                    if(d.type==='UtteranceEnd'){flushUtt('utterance-end');return}
+                    if(d.type==='UtteranceEnd'){
+                        /* listening patience: a sentence that does not look finished (no . ? !) gets a little longer before it is committed; any new words restart the 4 s fallback and so cancel this wait */
+                        var pat=0;try{pat={short:0,normal:1000,long:2000}[window.audioTurn.cfg().patience]||0}catch(e3){}
+                        var lastT=P.utt.length?P.utt[P.utt.length-1].t:'';
+                        if(pat&&P.utt.length&&!/[.?!。？！]["')\]]*$/.test(lastT)){clearTimeout(P.uttTimer);P.uttTimer=setTimeout(function(){flushUtt('utterance-end')},pat);return}
+                        flushUtt('utterance-end');return}
                     var alt=d.channel&&d.channel.alternatives&&d.channel.alternatives[0];
                     var sepL=(room.myLang==='zh'||room.myLang==='ja')?'':' ';
-                    if(alt&&alt.transcript&&!d.is_final){if(window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),String(alt.transcript),alt.confidence);return}
+                    if(alt&&alt.transcript&&!d.is_final){
+                        if(window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),String(alt.transcript),alt.confidence);
+                        /* words are still arriving, so the speaker is still talking: the 4 s fallback counts from the LAST WORDS, not from the last final (it used to cut long speech in pieces) */
+                        if(P.utt.length&&P.uttTimer){clearTimeout(P.uttTimer);P.uttTimer=setTimeout(function(){flushUtt('fallback')},DG_UTT_FALLBACK_MS)}
+                        return}
                     if(alt&&alt.transcript&&d.is_final){
                         var t=String(alt.transcript).trim();
                         if(!t)return;

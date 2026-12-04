@@ -1,6 +1,6 @@
 # TalkBridge activity log
 
-Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-03T05:31:03Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
+Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-04T10:51:54Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
 
 ```
 2026-10-19 07:05:25  room wvshos  voice call from miko — answered by text
@@ -414,4 +414,7 @@ Who created, joined, called and chatted, one line per event, no message text (§
 2026-12-02 20:23:51  room pvo42n  moko chat
 2026-12-02 20:25:17  room pvo42n  moko chat
 2026-12-02 20:25:23  room pvo42n  moko chat
-2026-12-02 20:25:50  room pvo42n  moko chat```
+2026-12-02 20:25:50  room pvo42n  moko chat
+2026-12-03 07:44:28  room e44qvp  Mike chat
+2026-12-03 07:46:25  room e44qvp  Pam chat
+2026-12-03 07:46:39  room e44qvp  Pam chat```

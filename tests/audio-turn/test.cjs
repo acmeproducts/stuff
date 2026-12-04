@@ -19,9 +19,21 @@ function world(opts){
  const langs=Object.assign({south:'en',north:'th'},opts.langs);
  a.bind({mic,langOf:s=>langs[s],diag:(m,e)=>diags.push(m),toast(){},send:(s,t)=>sent.push([s,t]),ownsMic:()=>false,paint(){},compose:(s,t)=>composed.push([s,t])});
  const advance=ms=>{const end=now+ms;for(;;){timers.sort((x,y)=>x.at-y.at);const t=timers[0];if(!t||t.at>end)break;timers.shift();now=t.at;t.f()}now=end};
- return {a,mic,logs,diags,sent,composed,spoken,store,langs,advance,get cancels(){return cancels},tick:()=>new Promise(r=>setImmediate(r)),ev:n=>logs.filter(x=>x.ev==='audio:'+n)};
+ return {a,mic,logs,diags,sent,composed,spoken,store,langs,synth,advance,get cancels(){return cancels},tick:()=>new Promise(r=>setImmediate(r)),ev:n=>logs.filter(x=>x.ev==='audio:'+n)};
 }
 const tests=[];const test=(n,f)=>tests.push([n,f]);
+test('Read-aloud whose end event never fires is noticed by asking the engine, and listening resumes within about a second (not after the long safety timer)',()=>{
+ const t=world();t.synth.speaking=false;t.synth.pending=false;
+ t.a.speak('a fairly long sentence that takes a while to read aloud','en');t.synth.speaking=true;t.spoken[0].onstart();
+ t.advance(1500);assert.equal(t.a.state().phase,'playing','still speaking');
+ t.synth.speaking=false;                                   // the engine finished but never sent its end event
+ t.advance(500);assert.equal(t.ev('tts-completed').length,1,'the end is noticed within 500 ms');assert.equal(t.ev('tts-completed')[0].d.reason,'completed-by-poll');
+ t.advance(300);assert.equal(t.a.state().phase,'idle','and listening resumes after the usual short pause');
+ t.advance(20000);assert.equal(t.ev('tts-failed').length,0,'the safety timer never has to fire');
+});
+test('Read-aloud with an engine that cannot say whether it is speaking still relies on the end event and the safety timer',()=>{
+ const t=world();t.a.speak('hello there','en');t.advance(1000);assert.equal(t.a.state().phase,'playing');t.spoken[0].onend();t.advance(400);assert.equal(t.a.state().phase,'idle');
+});
 
 test('TTS start blocks both sides; resume exactly once after the decay pause, with no tone',async()=>{
  const t=world();t.a.speak('สวัสดี','th');
@@ -82,11 +94,21 @@ test('Open mode: unsure goes to compose with bong, not sent',async()=>{
  assert.equal(t.sent.length,0);assert.equal(t.composed.length,1);assert.equal(t.ev('low-confidence-owner')[0].d.outcome,'blocked');
  assert.equal(t.ev('cue-played').slice(-1)[0].d.cue,'bong');
 });
+test('The compose bong blocks the mic only for the length of the tone (no extra tail)',async()=>{
+ const t=world();t.a.sync();await t.tick();
+ t.a.heard('south','okay.','en',{confidence:.5});t.a.heard('north','โอเค.','th',{confidence:.48});
+ let n=0;while(!t.ev('cue-played').length&&n++<100)t.advance(10);
+ assert.ok(t.ev('cue-played').length,'bong played');
+ t.advance(100);assert.equal(t.a.admit('south'),false,'blocked while the tone plays');
+ t.advance(300);assert.equal(t.a.admit('south'),true,'open again once the tone has ended (about 0.4 s), no extra tail');
+});
 test('Script veto: Thai characters cannot be owned by the English side',()=>{
  const t=world();assert.equal(t.a.scriptSide('สวัสดีครับ'),'north');assert.equal(t.a.scriptSide('hello'),'south');
 });
 test('Only one side open: that side owns speech directly',async()=>{
- const t=world();t.a.sync();await t.tick();t.a.toggleMute('south');t.a.heard('north','ขอบคุณ.','th',{confidence:.3});assert.deepEqual(t.sent,[['north','ขอบคุณ.']]);
+ const t=world();t.a.sync();await t.tick();t.a.toggleMute('south');t.a.heard('north','ขอบคุณ.','th',{confidence:.9});assert.deepEqual(t.sent,[['north','ขอบคุณ.']]);
+ t.a.heard('north','สวัสดีครับ.','th',{confidence:.3});assert.equal(t.sent.length,1,'a weak result is not sent as a message even when only one side is open');assert.equal(t.composed.length,1,'it goes to the compose box instead');
+ t.a.heard('north','ก','th',{confidence:.05});assert.equal(t.sent.length,1);assert.equal(t.composed.length,1,'a one-character, near-zero-confidence result is dropped silently');
 });
 test('Same-language room falls back to ask mode',async()=>{
  const t=world({langs:{north:'en'}});t.a.sync();await t.tick();assert.equal(t.mic.south.on,false);assert.equal(t.a.toggleMute('south'),false);assert.equal(t.ev('mode-fallback').length,1);

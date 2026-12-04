@@ -1,5 +1,5 @@
 // Open-mode scenarios, appended to the Chatlink harness (uses its create/menu/send/settled helpers).
-async function openRoom(page,name){await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});await create(page,name);await page.waitForFunction(()=>mic.south.active&&mic.north.active);
+async function openRoom(page,name){await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});await create(page,name);await page.waitForFunction(()=>mic.south.active&&mic.north.active);
  const byLang=l=>page.testSockets.filter(w=>w.url().includes('language='+l)).slice(-1)[0];return {south:byLang('en-US'),north:byLang('th')};}
 const final=(ws,text,confidence)=>{ws.send(JSON.stringify({is_final:true,channel:{alternatives:[{transcript:text,confidence}]}}));ws.send(JSON.stringify({type:'UtteranceEnd'}))};
 const events=(page,name)=>page.evaluate(n=>debugLog.filter(e=>e.ev==='audio:'+n).map(e=>e.d),name);
@@ -21,7 +21,7 @@ assert.ok((await events(page,'transcript-rejected')).some(d=>d.reason==='echo'))
  assert.equal(await page.locator('#audio-test-controls').count(),0,'old experiment removed');
 });
 test('Filipino listens with the code Deepgram accepts (tl), never fil',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
  await create(page,'FilRoom','en','fil');await page.waitForFunction(()=>mic.south.active&&mic.north.active);
  assert.ok(page.testSockets.some(w=>w.url().includes('language=tl&')),'a speech connection uses tl');
  assert.equal(page.testSockets.filter(w=>w.url().includes('language=fil')).length,0,'no speech connection uses fil');
@@ -37,7 +37,7 @@ test('open mode: opening the North keyboard does not cut read-aloud that is play
  assert.equal(await page.locator('#strip-north .tts').getAttribute('data-on'),'true','speaker button stays on');
 });
 test('open mode: English and Filipino channels both hear the same speech; the words decide who spoke, ties still go to compose',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
  await page.route(/\/dict\/(en|fil)\.json/,route=>{const l=/\/dict\/(en|fil)\.json/.exec(route.request().url())[1];return route.fulfill({path:require('node:path').join(__dirname,'../../dict/'+l+'.json'),contentType:'application/json',headers:{'access-control-allow-origin':'*'}})});
  await create(page,'EnFil','en','fil');await page.waitForFunction(()=>mic.south.active&&mic.north.active);
  await page.waitForFunction(()=>{try{return JSON.parse(localStorage.getItem('duck_dict_fil')||'[]').length===10636&&JSON.parse(localStorage.getItem('duck_dict_en')||'[]').length===17523}catch(e){return false}},null,{timeout:15000});
@@ -52,7 +52,7 @@ test('open mode: English and Filipino channels both hear the same speech; the wo
  assert.ok((await events(page,'low-confidence-owner')).length>=1);
 });
 test('Malay room: speech heard on the Malay channel is never rewritten (voice trusts the channel language); Indonesian typed in a Malay room is kept too',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
  await create(page,'MsRoom','en','ms');await page.waitForFunction(()=>mic.south.active&&mic.north.active);
  const ms=page.testSockets.filter(w=>w.url().includes('language=ms')).slice(-1)[0];
  // the app's language guess is forced to Indonesian, as the real detector did on the device
@@ -66,7 +66,7 @@ test('Malay room: speech heard on the Malay channel is never rewritten (voice tr
  assert.equal(r2.text,'Ini adalah sistem yang mudah');assert.equal(r2.lang,'id');
 });
 test('Khmer uses the browser speech engine: no Deepgram connection, English side still listens, a spoken Khmer turn goes to North; an unsupported browser says so and stops',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}));window.srs=[];window.SpeechRecognition=class{constructor(){this.started=0;window.srs.push(this)}start(){this.started++}stop(){}abort(){}};window.webkitSpeechRecognition=window.SpeechRecognition});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}));window.srs=[];window.SpeechRecognition=class{constructor(){this.started=0;window.srs.push(this)}start(){this.started++}stop(){}abort(){}};window.webkitSpeechRecognition=window.SpeechRecognition});
  await create(page,'KmRoom','en','km');await page.waitForFunction(()=>mic.south.active&&window.srs.some(r=>r.started>0));
  assert.equal(page.testSockets.filter(w=>w.url().includes('language=km')).length,0,'no Deepgram connection for Khmer');
  assert.ok(page.testSockets.some(w=>w.url().includes('language=en-US')),'English side still listens');
@@ -81,7 +81,7 @@ test('Khmer uses the browser speech engine: no Deepgram connection, English side
  assert.match(await page.evaluate(()=>document.getElementById('toast').textContent),/not supported|type/i);
 });
 test('Lao has the same browser-engine path and Khmer/Lao have read-aloud voice codes',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}));window.srs=[];window.SpeechRecognition=class{constructor(){this.started=0;window.srs.push(this)}start(){this.started++}stop(){}abort(){}};window.webkitSpeechRecognition=window.SpeechRecognition});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}));window.srs=[];window.SpeechRecognition=class{constructor(){this.started=0;window.srs.push(this)}start(){this.started++}stop(){}abort(){}};window.webkitSpeechRecognition=window.SpeechRecognition});
  await create(page,'LoRoom','en','lo');await page.waitForFunction(()=>window.srs.some(r=>r.started>0));
  assert.equal(await page.evaluate(()=>window.srs[0].lang),'lo-LA');
  const rows=await page.evaluate(()=>window.langCheck());
@@ -90,7 +90,7 @@ test('Lao has the same browser-engine path and Khmer/Lao have read-aloud voice c
  assert.equal(rows.find(r=>r.code==='fil').stt,'tl');
 });
 test('Vietnamese tone keys compose with the vowel before them and replace an existing tone',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});await create(page,'ViRoom','en','vi');await page.waitForFunction(()=>mic.south.active&&mic.north.active);
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});await create(page,'ViRoom','en','vi');await page.waitForFunction(()=>mic.south.active&&mic.north.active);
  await page.evaluate(()=>{const s=document.getElementById('in-north');s.value='';s.setSelectionRange(0,0)});
  const typed=await page.evaluate(()=>{const out=[];const val=()=>document.getElementById('in-north').value;
   press('north','a');press('north','\u0301');out.push(val());            // a + acute -> á
@@ -103,7 +103,7 @@ test('Vietnamese tone keys compose with the vowel before them and replace an exi
 });
 test('Chinese pinyin: ranked candidates, partial picks, space/enter commit, backspace, learning and next-word suggestions',async({page})=>{
  await page.route(/\/dict\/zh(-pinyin)?\.json/,route=>{const f=/\/dict\/(zh(?:-pinyin)?)\.json/.exec(route.request().url())[1];return route.fulfill({path:require('node:path').join(__dirname,'../../dict/'+f+'.json'),contentType:'application/json',headers:{'access-control-allow-origin':'*'}})});
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}));localStorage.removeItem('duck_zh_learn')});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}));localStorage.removeItem('duck_zh_learn')});
  await create(page,'ZhRoom','en','zh');await page.waitForFunction(()=>mic.south.active&&mic.north.active);
  await page.waitForFunction(()=>window.zhReady&&window.zhReady(),null,{timeout:15000});
  await page.locator('#in-north').focus();await page.waitForFunction(()=>INPUT.owner==='north'&&INPUT.mode==='kb');
@@ -144,7 +144,7 @@ test('open mode: settings show microphone mode and switching to ask restores tap
  await page.waitForFunction(()=>!mic.south.on&&!mic.north.on);await page.locator('#strip-south .micbtn').click();await page.waitForFunction(()=>INPUT.owner==='south'&&INPUT.mode==='mic'&&mic.south.on&&!mic.north.on);
 });
 test('Vietnamese keyboard shows on the North side with tone marks',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});await create(page,'ViKb','en','vi');await page.waitForFunction(()=>mic.south.active&&mic.north.active);
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});await create(page,'ViKb','en','vi');await page.waitForFunction(()=>mic.south.active&&mic.north.active);
  for(const side of ['north']){
   await page.locator('#in-'+side).focus();await page.waitForFunction(s=>INPUT.owner===s&&INPUT.mode==='kb',side);
   const keys=await page.evaluate(s=>document.getElementById('kb-'+s).textContent,side);
@@ -153,7 +153,7 @@ test('Vietnamese keyboard shows on the North side with tone marks',async({page})
  }
 });
 for(const lang of ['km','lo','th','hi','vi'])test('No '+lang+' keyboard key is labelled with a bare combining mark (phones draw it as an empty box)',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
  await create(page,'MarkKb','en',lang);
  await page.locator('#in-north').focus();await page.waitForFunction(()=>INPUT.owner==='north'&&INPUT.mode==='kb');
  const bad=await page.evaluate(()=>[...document.querySelectorAll('#kb-north .key')].map(b=>b.textContent).filter(t=>/^\p{M}/u.test(t)));
@@ -401,7 +401,7 @@ test('translation calls: only the new part of a growing turn is translated, and 
  const tr=await page.evaluate(()=>HIST[0].tr);assert.match(tr,/EN:first sentence here/);assert.match(tr,/EN:and then the second one/);
 });
 test('open mode: a low-confidence guess from the other language that finishes first does not become a message while the real speaker is still being heard',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
  await create(page,'GhostFinal','en','ko');await page.waitForFunction(()=>mic.south.active&&mic.north.active);await page.waitForTimeout(300);
  const byLang=l=>page.testSockets.filter(w=>w.url().includes('language='+l)).slice(-1)[0],s={south:byLang('en-US'),north:byLang('ko')};
  s.south.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:'hello how are',confidence:.9}]}}));await page.waitForTimeout(200);   // English is being heard
@@ -413,7 +413,7 @@ test('open mode: a low-confidence guess from the other language that finishes fi
  assert.deepEqual(got,['south'],'only the English message exists, no Korean message from the weak guess');
 });
 test('open mode: when the other listener is silent the two listeners are not made to wait for each other (a message appears quickly after the turn ends)',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
  await create(page,'Quick','en','ko');await page.waitForFunction(()=>mic.south.active&&mic.north.active);await page.waitForTimeout(300);
  const byLang=l=>page.testSockets.filter(w=>w.url().includes('language='+l)).slice(-1)[0],s={south:byLang('en-US'),north:byLang('ko')};
  s.south.send(JSON.stringify({is_final:true,channel:{alternatives:[{transcript:'hello how are you doing today',confidence:.97}]}}));
@@ -423,7 +423,7 @@ test('open mode: when the other listener is silent the two listeners are not mad
  assert.ok(ms<550,'the message exists '+ms+' ms after the turn ended (was about 700 ms or more)');
 });
 test('open mode: a weak guess from the other listener that arrives just AFTER a delivery is dropped, not made into a message',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
  await create(page,'Straggler','en','ko');await page.waitForFunction(()=>mic.south.active&&mic.north.active);await page.waitForTimeout(300);
  const byLang=l=>page.testSockets.filter(w=>w.url().includes('language='+l)).slice(-1)[0],s={south:byLang('en-US'),north:byLang('ko')};
  s.south.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:'hello how are you',confidence:.95}]}}));await page.waitForTimeout(100);
@@ -435,7 +435,7 @@ test('open mode: a weak guess from the other listener that arrives just AFTER a 
  assert.deepEqual(await page.evaluate(()=>HIST.map(m=>m.side)),['south'],'only the English message exists');
 });
 test('open mode: a real quick reply from the other side (its words start after the turn ended) is kept, even if weaker than the message before it',async({page})=>{
- await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300}))});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
  await create(page,'Reply','en','ko');await page.waitForFunction(()=>mic.south.active&&mic.north.active);await page.waitForTimeout(300);
  const byLang=l=>page.testSockets.filter(w=>w.url().includes('language='+l)).slice(-1)[0],s={south:byLang('en-US'),north:byLang('ko')};
  final(s.south,'hello how are you doing today',.97);
@@ -462,4 +462,62 @@ test('a device with no speech key says so on screen, once, and says where to put
  const t=await page.evaluate(()=>document.getElementById('toast').textContent);
  assert.match(t,/Settings/);assert.match(t,/Deepgram|AI keys/);
  assert.ok(!/Calling & Sync Keys/.test(await page.evaluate(()=>document.getElementById('diag-lines').textContent)),'the old, wrong place name is gone from the log');
+});
+const openKo=async(page,name)=>{await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});await create(page,name,'en','ko');await page.waitForFunction(()=>mic.south.active&&mic.north.active);await page.waitForTimeout(300);const byLang=l=>page.testSockets.filter(w=>w.url().includes('language='+l)).slice(-1)[0];return{south:byLang('en-US'),north:byLang('ko')}};
+const cuesOf=page=>page.evaluate(()=>debugLog.filter(e=>e.ev==='audio:cue-played').length);
+test('ghosts: a weak few-character guess from the other listener while English is being spoken is dropped silently (not a message, no compose text, no bong)',async({page})=>{
+ const s=await openKo(page,'GhostWeak');
+ s.south.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:'we are going to turn left at',confidence:.95}]}}));await page.waitForTimeout(200);
+ s.north.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:'네네',confidence:.3}]}}));await page.waitForTimeout(300);
+ final(s.north,'네네',.28);await page.waitForTimeout(500);
+ s.south.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:'we are going to turn left at the corner',confidence:.95}]}}));
+ await page.waitForTimeout(2200);
+ assert.equal(await page.evaluate(()=>HIST.filter(m=>m.side==='north').length),0,'no North message from the guess');
+ assert.equal(await page.locator('#in-north').inputValue(),'','nothing is put in the North compose box');
+ assert.equal(await cuesOf(page),0,'no bong');
+});
+test('ghosts: a weak guess with nothing else being heard goes to the compose box with the bong, never straight into a message',async({page})=>{
+ const s=await openKo(page,'WeakAlone');
+ final(s.north,'안녕하세요 반갑습니다',.3);
+ await page.waitForTimeout(2200);
+ assert.equal(await page.evaluate(()=>HIST.length),0,'not sent as a message');
+ assert.ok((await page.locator('#in-north').inputValue()).length>0,'put in the compose box instead');
+});
+test('ghosts: when only one microphone is open, a one-character result at near-zero confidence is dropped; real speech still goes through',async({page})=>{
+ const s=await openKo(page,'OnlyOpen');
+ await page.locator('#strip-south .micbtn').click();await page.waitForTimeout(500);       // mute South: North is the only listener
+ final(s.north,'네',.05);await page.waitForTimeout(1500);
+ assert.equal(await page.evaluate(()=>HIST.length),0,'the 1-character guess is not a message');
+ final(s.north,'안녕하세요 반갑습니다 잘 지내세요',.9);
+ await page.waitForFunction(()=>HIST.length===1&&HIST[0].side==='north',null,{timeout:4000});
+});
+test('long speech: words still arriving keep the turn open; the 4 s fallback only fires after 4 s of real silence (one message, not chunks)',async({page})=>{
+ const s=await openKo(page,'LongTurn');
+ const send=(t,fin,conf)=>s.south.send(JSON.stringify({is_final:!!fin,channel:{alternatives:[{transcript:t,confidence:conf||.95}]}}));
+ send('we are going to turn left at the corner and then',true);
+ for(let i=1;i<=5;i++){await page.waitForTimeout(1000);send('go straight for '+i+' blocks',false)}          // the speaker carries on for 5 s without a pause long enough to finalise
+ await page.waitForTimeout(300);
+ send('go straight for five blocks until the station',true);s.south.send(JSON.stringify({type:'UtteranceEnd'}));
+ await page.waitForFunction(()=>HIST.length>=1,null,{timeout:4000});await page.waitForTimeout(1500);
+ const msgs=await page.evaluate(()=>HIST.map(m=>m.original||m.text));
+ assert.equal(msgs.length,1,'one message for the whole turn, got '+JSON.stringify(msgs));
+ assert.match(msgs[0],/turn left at the corner and then/);assert.match(msgs[0],/until the station/);
+});
+
+test('patience: an unfinished sentence followed by a short pause stays one message; a finished sentence commits promptly; Short adds no wait',async({page})=>{
+ const s=await openKo(page,'Patience');
+ await page.evaluate(()=>{const c=JSON.parse(localStorage.getItem('chat_test_audio')||'{}');c.patience='normal';localStorage.setItem('chat_test_audio',JSON.stringify(c))});
+ const fin=(t)=>s.south.send(JSON.stringify({is_final:true,channel:{alternatives:[{transcript:t,confidence:.95}]}}));
+ const ue=()=>s.south.send(JSON.stringify({type:'UtteranceEnd'}));
+ fin('go down this street and then');ue();
+ await page.waitForTimeout(700);
+ fin('turn left at the station');ue();
+ await page.waitForFunction(()=>HIST.length>=1,null,{timeout:4000});await page.waitForTimeout(1500);
+ let msgs=await page.evaluate(()=>HIST.map(m=>m.original||m.text));
+ assert.equal(msgs.length,1,'unfinished sentence + short pause = one message, got '+JSON.stringify(msgs));
+ fin('That is all.');ue();
+ await page.waitForFunction(()=>HIST.length>=2,null,{timeout:600});
+ await page.evaluate(()=>{const c=JSON.parse(localStorage.getItem('chat_test_audio')||'{}');c.patience='short';localStorage.setItem('chat_test_audio',JSON.stringify(c))});
+ fin('and then');ue();
+ await page.waitForFunction(()=>HIST.length>=3,null,{timeout:600});
 });

@@ -1,7 +1,7 @@
 <!-- v5.8.2.42 -->
 # TALKBRIDGE — THE GRAVEYARD (living; keep in project knowledge)
 ## Approaches PROVEN to fail. Scanned before every change and at every exit condition. Never resurrect.
-**Version: 2.39 | 2026-10-27 | G79 the video as a floating window over the chat (30·base c2/c3) | Maintained in GitHub by the build process (raw.githubusercontent.com/acmeproducts/stuff/main/talkbridge/TALKBRIDGE-GRAVEYARD.md). Updated on every exit-condition burial.**
+**Version: 2.40 | 2026-12-03 | G80 every Deepgram final its own message; G81 a background re-open counted as a key failure | Maintained in GitHub by the build process (raw.githubusercontent.com/acmeproducts/stuff/main/talkbridge/TALKBRIDGE-GRAVEYARD.md). Updated on every exit-condition burial.**
 
 
 Each entry: the approach, its failure signature, what replaces it. A change matching a signature is forbidden BEFORE it is attempted — not rediscovered as if new.
@@ -152,6 +152,8 @@ Each entry: the approach, its failure signature, what replaces it. A change matc
 | G77 | 2026-10-22 | 30·base c1, the video box: a FIXED 9:16 window showing whole pictures (contain), and the camera asked for 720×1280 |
 | G78 | 2026-10-23 | The room's name capped at `50vw − 79px`, derived for a centred cluster (the cluster is anchored on the microphone; 50 px unused, "m.." on an iPhone 13) |
 | G79 | 2026-10-27 | The call's video as a FLOATING, draggable window over the chat (30·base c2/c3, VB-1) — superseded by the strip you pull down |
+| G80 | 2026-12-03 | Every Deepgram final sent as its own message, with a 0.4 s pause ending a final (sentences chopped and translated in pieces) |
+| G81 | 2026-12-03 | Transcription re-opened while the app was hidden, each starved socket counted toward the KEY banner ("check your Deepgram key" with a working key) |
 | E134 | 2026-10-07 | Annotation · 2026-10-07: E076's corollary superseded by owner ruling (install optional) |
 
 </details>
@@ -2594,3 +2596,31 @@ park. The owner's need was to see more of the person when wanted, without losing
 down, VB-2); the whole picture shows at any height (contain); the chat keeps a floor.
 
 **Buried by.** 30·base candidate 4 (plan v21.117.0). The part file stays in the repository for the record; no assembly uses it.
+
+## G80 — 2026-12-03 — Every Deepgram final its own message (endpointing 400)
+
+**The approach.** Deepgram was asked for finals only (`interim_results=false`) with `endpointing=400`; each final was handed
+straight to the chat path (or the call's captions) and translated alone.
+
+**What happened.** Owner, chat mic, en→th (android-flz 2026-12-02 20:23 UTC): "it appears there's a timer instead of finding a
+pause … it chunks out what's being sent". One sentence arrived as "…the time that i drove down t…" / "was blue and the house on
+the right was" / "red"; a breath inside a sentence was a sentence end.
+
+**The rule.** A sentence ends after a second of silence (speech_final), backed by UtteranceEnd; its pieces go out as ONE line;
+a dual room's lanes end together; nothing gathered is lost at a stop (SG-1).
+
+**Buried by.** 30·ship candidate 5 (plan v21.132.0).
+
+## G81 — 2026-12-03 — A background re-open counted as a key failure
+
+**The approach.** When Deepgram closed a socket, the app retried every 2 s whether or not the page was on screen, and any socket
+that closed before audio flowed counted toward DG_MAX_FAILS; the third raised "Transcription stopped — check your Deepgram key".
+
+**What happened.** android-flz 2026-12-02 20:20–20:22 UTC: the key worked (`dg_open`); the app left the screen; Deepgram closed
+1011 for lack of audio; the hidden re-opens could not get audio, counted, and raised the KEY banner; back on screen nothing
+re-opened for 25 s and the first sentence was lost.
+
+**The rule.** A chat-mic start waits while the app is away and runs on return; on return transcription restarts at once; the key
+banner only when the socket never opened while on screen and online; other failures stop quietly within the same bound (TP-1).
+
+**Buried by.** 30·ship candidate 5 (plan v21.132.0).
