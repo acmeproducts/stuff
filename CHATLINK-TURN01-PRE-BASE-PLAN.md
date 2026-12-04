@@ -1081,3 +1081,9 @@ From the latest-log diagnosis: simple directions were cut into three chunks beca
 
 ### 2026-12-04 — go: dead tone settings removed
 Start/Done Speaking tone rows (and custom .mp3 upload) removed from Settings; they no longer did anything since the owner asked for no tone around read-aloud. The compose bong is unaffected. Old tone scenario replaced by a check that the rows are gone. All suites pass (controller 23, open 89, ask 34, keyboard 32). Lab only.
+
+### 2026-12-04 — owner: "ghost conversations from the North are back" (device logs 2026-12-04T08/11/12)
+**Cause (measured).** Build r17 was running (fixes in place). The ghosts were *confident*: the Thai listener returned a single character at 0.81 and, in another case, 12 characters at 0.81 while English speech scored 46 (against 9.7). My earlier rule only dropped results below 0.4 confidence, so these passed. Also, when the Thai listener finished, the preview cleanup erased the English listener's live evidence before the message was judged.
+**Change.** A result is now dropped silently when it is one character (two for letter scripts), or when the other listener was still hearing words during this utterance with at least 3 times the evidence (confidence × characters). A real reply that starts after the other speaker finished is kept.
+**Checks.** Three new scenarios (confident guess during English; one-character result; a real reply still delivered); the older "real quick reply" scenario guards against over-dropping. All suites pass (controller 23, open 92, ask 34, keyboard 32).
+**Not verified.** Lab only; the next device log should show `weak-guess` / `noise` rejections and no North one-character or 12-character guesses.

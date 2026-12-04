@@ -515,9 +515,19 @@ function speakText(text,lang){
   return false;
  }
  function toCompose(item){rec('low-confidence-owner','blocked',{side:item.pipe,score:null,runnerUp:null,reason:'placed-in-compose'});if(hooks)hooks.compose(item.pipe,item.text);cue('bong')}
+ /* A listener that hears English speech often guesses a few confident-looking characters (a single character at 0.81, or a dozen at 0.81).
+    Drop it when it is one character (two for scripts that use letters), or when the other listener is hearing at least 3 times as much evidence (confidence x characters) right now. */
+ function ghost(item){
+  const t=norm(item.text),cjk=/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(t);
+  if(t.length<=(cjk?1:2)){rec('transcript-rejected','blocked',{side:item.pipe,reason:'noise',conf:+item.conf.toFixed(2)});return true}
+  const other=item.pipe==='south'?'north':'south',mine=item.conf*t.length,theirs=hooks&&hooks.liveEv?hooks.liveEv(other,hooks.turnStart?hooks.turnStart(item.pipe):0):0;
+  if(theirs>=3*mine){rec('transcript-rejected','blocked',{side:item.pipe,reason:'weak-guess',conf:+item.conf.toFixed(2)});return true}
+  return false;
+ }
  function heard(pipe,text,lang,alt){
   const item={pipe:pipe,text:text,lang:langCode(lang,alt),conf:alt&&typeof alt.confidence==='number'?alt.confidence:0.5,ts:now(),tts:tts.phase,gen:gen};
   rec('transcript-accepted','ok',{side:pipe,lang:item.lang||'?',conf:+item.conf.toFixed(2),tts:item.tts});
+  if(openMode()&&ghost(item))return;
   if(!openMode()){
    if(isEcho(text)){rec('transcript-rejected','blocked',{side:pipe,reason:'echo'});return}
    deliver(pipe,item,'owner');return;
@@ -1846,7 +1856,7 @@ function dgLangParam(room) {
     /* r13: live bubble. While someone talks, their words show at once in a faded bubble on both panes,
        with a rough translation of what is already settled. The settled text is translated in the
        background, so the real message usually finds its translation cached when the turn ends. */
-    var LIVE={},liveShown=null,liveSpec={},liveHold=null,lastLiveTr=null,livePaintLogged=0,liveTrDone={};      // liveHold: when the turn ends the bubble stays until the finished message's own bubble is drawn in its place; lastLiveTr: the translation last shown for the words being spoken
+    var LIVE={},liveEvSeen={},liveShown=null,liveSpec={},liveHold=null,lastLiveTr=null,livePaintLogged=0,liveTrDone={};      // liveHold: when the turn ends the bubble stays until the finished message's own bubble is drawn in its place; lastLiveTr: the translation last shown for the words being spoken
     function scriptName(t){return /[\uAC00-\uD7AF]/.test(t)?'hangul':/[\u0E00-\u0E7F]/.test(t)?'thai':/[\u3040-\u30FF]/.test(t)?'kana':/[\u4E00-\u9FFF]/.test(t)?'han':/[\u0600-\u06FF]/.test(t)?'arabic':/[\u0400-\u04FF]/.test(t)?'cyrillic':/[A-Za-z]/.test(t)?'latin':'other'}
     var liveLogAt={},liveLastPick='',liveSeen={},liveFirst={};
     window.clLive=function(pipe,committed,interim,conf){
@@ -1860,7 +1870,7 @@ function dgLangParam(room) {
             delete LIVE[pipe];delete liveSpec[pipe];delete liveTrDone[pipe];
             if(other&&(!other.committed||(mine&&other.ts>=mine.since&&liveEv(oth,other)<=liveEv(pipe,mine)))){delete LIVE[oth];delete liveSpec[oth]}
             pickLive();return}
-        LIVE[pipe]={text:text,committed:committed,conf:typeof conf==='number'?conf:0.5,ts:Date.now(),since:LIVE[pipe]?LIVE[pipe].since:Date.now()};pickLive();
+        LIVE[pipe]={text:text,committed:committed,conf:typeof conf==='number'?conf:0.5,ts:Date.now(),since:LIVE[pipe]?LIVE[pipe].since:Date.now()};liveEvSeen[pipe]={ev:liveEv(pipe,LIVE[pipe]),ts:Date.now()};pickLive();
     };
     /* ===== which listener's words does the preview show? (proven on the owner's log: the listener for the OTHER language keeps guessing at the same sounds) =====
        Rules: (1) evidence = confidence x characters, and text in the wrong script for its own listener counts a quarter; nothing is shown until it reaches LIVE_MIN_EV;
@@ -2930,6 +2940,7 @@ function dgLangParam(room) {
         window.audioTurn.bind({mic:mic,langOf:langOf,diag:diag,toast:toastMsg,
             words:function(lang){var d=getDict(lang);if(!d||!d.length)return null;if(!wordSets[lang]||wordSets[lang].n!==d.length)wordSets[lang]={n:d.length,set:new Set(d.map(function(w){return String(w).toLowerCase()}))};return wordSets[lang].set},
             turnStart:function(side){return liveFirst[side]||0},      // when this listener's current utterance first reported words
+            liveEv:function(side,since){var l=liveEvSeen[side];return l&&Date.now()-l.ts<=LIVE_FRESH*2&&l.ts>=(since||0)?l.ev:0},      // strength of what this listener is hearing right now (0 if nothing fresh)
             liveAge:function(side){return liveSeen[side]?Date.now()-liveSeen[side]:Infinity},      // ms since this listener last reported words
             send:function(side,text,via){window.__clVia=via||null;try{sendFrom(side,text,true)}finally{window.__clVia=null}},
             ownsMic:function(side){return INPUT.owner===side&&INPUT.mode==='mic'},
