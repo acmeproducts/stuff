@@ -35,19 +35,9 @@ test('r3: settings drop import/export, open diagnostics; per-room export under t
  assert.match(d.suggestedFilename(),/^chatlink-Export-me-\d{4}-\d\d-\d\d\.json$/);const data=JSON.parse(require('node:fs').readFileSync(await d.path(),'utf8'));
  assert.equal(data.rooms.length,1);assert.equal(data.rooms[0].messages[0].text,'hello friend');
 });
-test('r3: tone presets, custom upload, louder tones',async({page})=>{
+test('r3: tone rows are gone from settings; tones stay louder',async({page})=>{
  await create(page,'Tones');await menu(page);await page.locator('#cl-settings').click();
- await page.getByLabel('Start Speaking tone').selectOption('chime');await page.getByLabel('Done Speaking tone').selectOption('bell');
- await page.getByRole('button',{name:'Save device settings',exact:true}).click();
- assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.startTone,c.doneTone]}),['chime','bell']);
- await page.locator('#cl-settings').click();
- const sr=8000,n=800,buf=Buffer.alloc(44+n*2);buf.write('RIFF',0);buf.writeUInt32LE(36+n*2,4);buf.write('WAVEfmt ',8);buf.writeUInt32LE(16,16);buf.writeUInt16LE(1,20);buf.writeUInt16LE(1,22);buf.writeUInt32LE(sr,24);buf.writeUInt32LE(sr*2,28);buf.writeUInt16LE(2,32);buf.writeUInt16LE(16,34);buf.write('data',36);buf.writeUInt32LE(n*2,40);for(let i=0;i<n;i++)buf.writeInt16LE(Math.round(8000*Math.sin(i/5)),44+i*2);
- await page.locator('#cl-body input[type=file]').first().setInputFiles({name:'start.wav',mimeType:'audio/wav',buffer:buf});
- await page.getByText('Custom file saved').first().waitFor();assert.equal(await page.getByLabel('Start Speaking tone').inputValue(),'custom');
- await page.getByRole('button',{name:'Save device settings',exact:true}).click();
- assert.ok(await page.evaluate(()=>!!localStorage.getItem('chat_test_tone_start')));assert.equal(await page.evaluate(()=>audioTurn.cfg().startTone),'custom');
- await page.locator('#cl-settings').click();await page.getByRole('button',{name:'Play',exact:true}).first().click();
- await page.waitForFunction(()=>debugLog.some(e=>e.ev==='audio:cue-played'&&e.d.tone==='custom'&&e.d.outcome==='ok'));
+ assert.equal(await page.getByText('Start Speaking tone').count(),0);assert.equal(await page.getByText('Done Speaking tone').count(),0);assert.equal(await page.getByRole('button',{name:'Upload .mp3'}).count(),0);
  assert.ok(await page.evaluate(()=>/GAIN=1\.5/.test(document.documentElement.innerHTML)),'tone gain raised 50%');
 });
 test('r3: Deepgram punctuation on, Korean waits 1 s before ending a sentence, connections logged',async({page})=>{
