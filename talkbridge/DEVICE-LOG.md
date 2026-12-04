@@ -1,6 +1,6 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-04T10:50:19Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-04T10:50:50Z, every 30s. Newest at the bottom.
 
 ```
 05:49:31.950 [iphone-ne1] cr3_lane_open {"room":"55bb1e2b-mx5p3xcutu5xjz","explicit":false}
