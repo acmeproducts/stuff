@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Watch Radio</title>
+<style>
+  :root{--bg:#000;--ink:#f2e6cf;--dim:#8a8278;--accent:#ffb84d;--btn:#3a3632;--btn2:#57524d;--row:#1b1917;--edge:#3a352f}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%}
+  body{overflow-y:auto;overflow-x:hidden;scroll-snap-type:y proximity;scroll-behavior:smooth}
+  section{min-height:100vh;min-height:100dvh;padding:13vmin 10vmin;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center}
+  h2{margin:0 0 3vmin;font-size:5.4vmin;letter-spacing:.35em;color:var(--dim);text-transform:uppercase;font-weight:700;text-align:center}
+  /* now playing */
+  #np{justify-content:center;gap:3vmin;text-align:center;padding-top:9vmin;padding-bottom:6vmin}
+  #reel{width:12vmin;height:12vmin;border-radius:50%;border:1.4vmin solid #555;
+    background:repeating-conic-gradient(#cfc9bf 0 12deg,#6f6a62 12deg 24deg);position:relative;flex:none}
+  #reel::after{content:"";position:absolute;inset:30%;border-radius:50%;background:#111;border:.8vmin solid #666}
+  body.playing #reel{animation:spin 2.2s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #title{font-size:9vmin;line-height:1.12;font-weight:700;max-height:3.4em;overflow:hidden;word-break:break-word;color:var(--ink)}
+  #sub{font-size:5.4vmin;color:var(--dim);min-height:1.2em}
+  #ctl{display:flex;align-items:center;justify-content:center;gap:2.6vmin}
+  .big{width:21vmin;height:21vmin;border-radius:50%;border:none;color:#f6efe2;font-size:10vmin;line-height:1;cursor:pointer;
+    background:repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 2px,transparent 2px 5px),linear-gradient(180deg,#6b6560,var(--btn2) 45%,var(--btn));
+    box-shadow:0 1.6vmin 0 #1c1a16,0 2.6vmin 3vmin rgba(0,0,0,.6),inset 0 .4vmin 0 rgba(255,255,255,.22);transition:transform .05s,box-shadow .05s}
+  .big:active{transform:translateY(1.4vmin);box-shadow:0 .2vmin 0 #1c1a16,inset 0 .6vmin 1.4vmin rgba(0,0,0,.5)}
+  #bPlay{width:26vmin;height:26vmin;font-size:12vmin;color:var(--accent)}
+  #more{background:none;border:1px solid var(--edge);color:var(--dim);border-radius:99px;padding:2.4vmin 7vmin;font-size:5vmin;letter-spacing:.2em}
+  /* lists */
+  .list{width:100%}
+  .row{display:block;width:100%;min-height:19vmin;margin:2.4vmin 0;padding:3vmin 5vmin;border:1px solid var(--edge);border-radius:7vmin;
+    background:var(--row);color:var(--ink);font-size:7.6vmin;font-weight:600;text-align:left;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
+  .row small{display:block;font-size:4.6vmin;color:var(--dim);font-weight:400;margin-top:.6vmin}
+  .row:active{background:#2a2622}
+  .row.on{border-color:var(--accent);color:var(--accent)}
+  .hint{width:100%;text-align:center;color:var(--dim);font-size:5.2vmin;line-height:1.3;margin:2vmin 0}
+  .act{background:#2a2622;text-align:center;color:var(--accent)}
+  #about{font-size:4.6vmin;color:var(--dim);line-height:1.35;word-break:break-all;width:100%}
+  #toast{position:fixed;left:50%;bottom:9vmin;transform:translateX(-50%);max-width:78vmin;text-align:center;z-index:9;
+    background:#000e;border:1px solid var(--edge);border-radius:6vmin;padding:2.6vmin 5vmin;font-size:5.4vmin;opacity:0;transition:opacity .25s;pointer-events:none}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<section id="np">
+  <div id="reel"></div>
+  <div id="title">Pick a station</div>
+  <div id="sub"></div>
+  <div id="ctl">
+    <button class="big" id="bPrev" aria-label="Previous">◂◂</button>
+    <button class="big" id="bPlay" aria-label="Play or pause">▶</button>
+    <button class="big" id="bNext" aria-label="Next">▸▸</button>
+  </div>
+  <button id="more" onclick="document.getElementById('stations').scrollIntoView()">STATIONS ▾</button>
+</section>
+
+<section id="stations"><h2>Stations</h2><div class="list" id="stList"></div></section>
+<section id="lists"><h2>Spotify</h2><div class="list" id="plList"></div></section>
+<section id="recent"><h2>Recent</h2><div class="list" id="rcList"></div></section>
+<section id="aboutS"><h2>About</h2><div id="about"></div><div class="list" id="abAct"></div></section>
+
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+<script>
+(function(){
+  "use strict";
+  const $=id=>document.getElementById(id);
+  const lsj=(k,d)=>{ try{ const v=JSON.parse(localStorage.getItem(k)||"null"); return v==null?d:v; }catch(e){ return d; } };
+  const lss=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const audio=new Audio(); audio.preload="none";
+  let src="", nowName="", playing=false, hls=null, liveIdx=-1, toastT=0;
+
+  // ---- stations: the same ones cassette.html uses (if this watch has them saved), else the defaults ----
+  const DEFAULTS=[
+    {name:"KOCI",urls:["https://devstream-runner.myacctfortracking.workers.dev/radio/koci"]},
+    {name:"NPR",urls:["https://npr-ice.streamguys1.com/live.mp3"]},
+    {name:"KROQ",urls:["https://live.amperwave.net/direct/audacy-kroqfmaac-imc","https://playerservices.streamtheworld.com/api/livestream-redirect/KROQFMAAC.aac","https://playerservices.streamtheworld.com/api/livestream-redirect/KROQFM.mp3"]},
+    {name:"BBC",urls:["https://stream.live.vc.bbcmedia.co.uk/bbc_world_service","https://lstn.lv/bbc.m3u8?station=bbc_world_service&bitrate=96000"]},
+    {name:"Radio Paradise",urls:["https://stream.radioparadise.com/mp3-192"]}
+  ];
+  const okUrl=u=>typeof u==="string"&&/^https:\/\//i.test(u)&&u.length<700;
+  function loadStations(){
+    const saved=lsj("cassette_chips_v2",null), out=[];
+    if(Array.isArray(saved)) saved.forEach(c=>{ if(!c||typeof c.name!=="string") return; const urls=(Array.isArray(c.urls)&&c.urls.length?c.urls:[c.url]).filter(okUrl); if(urls.length) out.push({name:c.name.slice(0,24),urls}); });
+    return out.length?out:DEFAULTS;
+  }
+  const STATIONS=loadStations();
+
+  function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),2600); }
+  function ui(){ $("title").textContent=nowName||"Pick a station"; $("bPlay").textContent=playing?"❚❚":"▶"; document.body.classList.toggle("playing",playing);
+    $("sub").textContent=src==="spotify"?"Spotify":src==="radio"?"Radio":""; mediaSession(); marks(); }
+  function marks(){ document.querySelectorAll("#stList .row").forEach((r,i)=>r.classList.toggle("on",src==="radio"&&i===liveIdx)); }
+
+  // ---- watch / phone media controls ----
+  function mediaSession(){
+    if(!("mediaSession" in navigator)) return;
+    try{ navigator.mediaSession.metadata=new MediaMetadata({title:nowName||"Watch Radio",artist:src==="spotify"?"Spotify":"Radio"});
+      navigator.mediaSession.playbackState=playing?"playing":"paused";
+      [["play",togglePlay],["pause",togglePlay],["previoustrack",()=>step(-1)],["nexttrack",()=>step(1)]].forEach(([a,f])=>{ try{ navigator.mediaSession.setActionHandler(a,f); }catch(e){} }); }catch(e){}
+  }
+
+  // ---- radio ----
+  function dropHls(){ if(hls){ try{ hls.destroy(); }catch(e){} hls=null; } }
+  function playStation(i,k){
+    const st=STATIONS[i]; if(!st) return; k=k||0; if(!st.urls[k]){ toast(st.name+" is unavailable"); playing=false; ui(); return; }
+    stopSpotify(); src="radio"; liveIdx=i; nowName=st.name; dropHls(); const url=st.urls[k];
+    if(/\.m3u8(\?|$)/.test(url)&&window.Hls&&Hls.isSupported()){ hls=new Hls(); hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal){ dropHls(); playStation(i,k+1); } }); hls.loadSource(url); hls.attachMedia(audio); }
+    else audio.src=url;
+    audio.onerror=()=>{ if(src==="radio"&&liveIdx===i) playStation(i,k+1); };
+    audio.play().then(()=>{ playing=true; ui(); }).catch(e=>{ if(e&&e.name==="AbortError") return; playing=false; ui(); toast("Tap play"); });
+    playing=true; ui(); addRecent({k:"radio",name:st.name,i}); $("np").scrollIntoView();
+  }
+  function stopRadio(){ try{ audio.pause(); }catch(e){} dropHls(); audio.removeAttribute("src"); try{ audio.load(); }catch(e){} }
+
+  // ---- spotify (controls the Spotify app / watch app; no typing needed once paired) ----
+  const SP_ID="061da0d2063a4985a6cf0da751222537", SP_SCOPE="user-modify-playback-state user-read-playback-state playlist-read-private playlist-read-collaborative";
+  const TK="wradio_sp_tok", VER="wradio_sp_ver", TK2="cassette_sp_tok";
+  const redirect=()=>location.origin+location.pathname;
+  const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  let tokKey=localStorage.getItem(TK)?TK:(localStorage.getItem(TK2)?TK2:TK);
+  const tokGet=()=>lsj(tokKey,null);
+  async function login(){
+    const ver=b64u(crypto.getRandomValues(new Uint8Array(48))), ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
+    try{ localStorage.setItem(VER,ver); }catch(e){}
+    location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:redirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch});
+  }
+  async function tokenCall(params){
+    const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(Object.assign({client_id:SP_ID},params))});
+    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error_description||j.error||("HTTP "+r.status));
+    const old=tokGet()||{}; const t={access:j.access_token,refresh:j.refresh_token||old.refresh,exp:Date.now()+(j.expires_in-60)*1000,scope:j.scope||old.scope||""};
+    lss(tokKey,t); return t;
+  }
+  async function access(){ let t=tokGet(); if(!t) return null; if(Date.now()<t.exp) return t.access;
+    try{ t=await tokenCall({grant_type:"refresh_token",refresh_token:t.refresh}); return t.access; }catch(e){ try{ localStorage.removeItem(tokKey); }catch(x){} paint(); return null; } }
+  async function api(method,path,body){
+    const a=await access(); if(!a) return {ok:false,status:401,j:null};
+    try{ const r=await fetch("https://api.spotify.com/v1"+path,{method,headers:{Authorization:"Bearer "+a,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+      const txt=await r.text(); let j=null; try{ j=txt?JSON.parse(txt):null; }catch(e){} return {ok:r.ok,status:r.status,j}; }catch(e){ return {ok:false,status:0,j:null}; }
+  }
+  async function pickDevice(waitMs){ const end=Date.now()+waitMs;
+    for(;;){ const d=await api("GET","/me/player/devices"), l=(d.j&&d.j.devices)||[];
+      const dev=l.find(x=>x.is_active)||l.find(x=>/watch|smartphone/i.test(x.type+" "+x.name))||l[0]; if(dev||Date.now()>=end) return dev||null; await sleep(1500); } }
+  let poll=0, spCtx=null;
+  async function playSpotify(uri,name,isTrack){
+    stopRadio(); src="spotify"; nowName=name; playing=false; spCtx=uri; ui(); $("np").scrollIntoView(); toast("Starting on Spotify…");
+    const body=isTrack?{uris:[uri]}:{context_uri:uri}; const dev=await pickDevice(12000);
+    if(src!=="spotify") return;
+    if(!dev){ toast("Open Spotify on the watch, then tap again"); return; }
+    await api("PUT","/me/player",{device_ids:[dev.id],play:false}); await sleep(700);
+    let r; for(let i=0;i<4;i++){ r=await api("PUT","/me/player/play?device_id="+dev.id,body); if(r.ok||r.status!==404) break; await sleep(1500); }
+    if(r.status===403){ toast("Spotify Premium is needed"); return; }
+    if(!r.ok){ toast("Spotify would not start ("+r.status+")"); return; }
+    playing=true; ui(); addRecent({k:"sp",name,uri,track:!!isTrack}); clearInterval(poll); poll=setInterval(tick,3000); tick();
+  }
+  async function tick(){ if(src!=="spotify") return; const r=await api("GET","/me/player"); if(r.status!==200||!r.j) return; const d=r.j;
+    if(d.item){ nowName=d.item.name+(d.item.artists&&d.item.artists[0]?" — "+d.item.artists[0].name:""); } playing=!!d.is_playing; ui(); }
+  function stopSpotify(){ clearInterval(poll); if(src==="spotify"){ api("PUT","/me/player/pause"); } }
+
+  // ---- controls ----
+  function togglePlay(){
+    if(src==="spotify"){ if(playing){ api("PUT","/me/player/pause"); playing=false; } else { api("PUT","/me/player/play"); playing=true; } ui(); setTimeout(tick,900); return; }
+    if(src==="radio"){ if(playing){ audio.pause(); playing=false; ui(); } else { audio.play().then(()=>{ playing=true; ui(); }).catch(()=>toast("Tap play again")); } return; }
+    playStation(Math.max(0,liveIdx));
+  }
+  function step(dir){
+    if(src==="spotify"){ api("POST",dir>0?"/me/player/next":"/me/player/previous"); toast(dir>0?"Next song":"Previous song"); setTimeout(tick,1000); return; }
+    const n=STATIONS.length; if(!n) return; const i=liveIdx<0?(dir>0?0:n-1):(liveIdx+dir+n)%n; playStation(i);
+  }
+  $("bPlay").addEventListener("click",togglePlay); $("bPrev").addEventListener("click",()=>step(-1)); $("bNext").addEventListener("click",()=>step(1));
+  window.addEventListener("pagehide",()=>{ try{ if(src==="spotify"){ const t=tokGet(); if(t) fetch("https://api.spotify.com/v1/me/player/pause",{method:"PUT",keepalive:true,headers:{Authorization:"Bearer "+t.access}}); } }catch(e){} });
+
+  // ---- recent ----
+  const HK="wradio_recent";
+  function addRecent(e){ e.at=Date.now(); let h=lsj(HK,[]).filter(x=>!(x.k===e.k&&x.name===e.name)); h.unshift(e); lss(HK,h.slice(0,30)); drawRecent(); }
+  function row(parent,html,fn,cls){ const b=document.createElement("button"); b.className="row"+(cls?" "+cls:""); b.innerHTML=html; b.addEventListener("click",fn); parent.appendChild(b); return b; }
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  function drawStations(){ const box=$("stList"); box.innerHTML=""; STATIONS.forEach((s,i)=>row(box,esc(s.name),()=>playStation(i))); marks(); }
+  function drawRecent(){ const box=$("rcList"); box.innerHTML=""; const h=lsj(HK,[]);
+    if(!h.length){ box.innerHTML='<div class="hint">Nothing played yet</div>'; return; }
+    h.forEach(e=>row(box,(e.k==="sp"?"♫ ":"")+esc(e.name),()=>{ if(e.k==="sp") playSpotify(e.uri,e.name,e.track); else { const i=STATIONS.findIndex(s=>s.name===e.name); if(i>=0) playStation(i); } })); }
+
+  // ---- spotify lists ----
+  async function drawPlaylists(){
+    const box=$("plList"); box.innerHTML=""; const t=tokGet();
+    if(!t){ box.innerHTML='<div class="hint">Sign in once to see your playlists here — no typing after that.</div>'; row(box,"Sign in to Spotify",login,"act"); return; }
+    box.innerHTML='<div class="hint">Loading your playlists…</div>'; const r=await api("GET","/me/playlists?limit=40");
+    box.innerHTML="";
+    if(r.status===403||r.status===401){ box.innerHTML='<div class="hint">Spotify needs one more permission for playlists.</div>'; row(box,"Sign in again",login,"act"); return; }
+    if(!r.ok){ box.innerHTML='<div class="hint">Could not load playlists ('+r.status+')</div>'; row(box,"Try again",drawPlaylists,"act"); return; }
+    const items=((r.j&&r.j.items)||[]).filter(Boolean);
+    if(!items.length) box.innerHTML='<div class="hint">No playlists found</div>';
+    items.forEach(p=>row(box,esc(p.name)+(p.tracks&&p.tracks.total?"<small>"+p.tracks.total+" songs</small>":""),()=>playSpotify("spotify:playlist:"+p.id,p.name,false)));
+    row(box,"Refresh",drawPlaylists,"act");
+  }
+
+  // ---- about / sign-out ----
+  function paint(){
+    const t=tokGet();
+    $("about").textContent=innerWidth+"×"+innerHeight+" css px · ×"+(window.devicePixelRatio||1)+" · "+(t?"Spotify: signed in":"Spotify: not signed in")+" · "+redirect()+" · "+navigator.userAgent.slice(0,80);
+    const a=$("abAct"); a.innerHTML=""; if(t) row(a,"Sign out of Spotify",()=>{ try{ localStorage.removeItem(tokKey); }catch(e){} stopSpotify(); paint(); drawPlaylists(); toast("Signed out"); },"act");
+  }
+
+  // ---- returning from Spotify's login page ----
+  (async()=>{
+    const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error"); if(!code&&!err) return;
+    history.replaceState(null,"",redirect()); if(err){ toast("Spotify sign-in cancelled"); return; }
+    try{ tokKey=TK; await tokenCall({grant_type:"authorization_code",code,redirect_uri:redirect(),code_verifier:localStorage.getItem(VER)||""}); toast("Signed in to Spotify"); paint(); drawPlaylists(); }
+    catch(e){ toast("Sign-in failed: "+e.message); }
+  })();
+
+  drawStations(); drawRecent(); paint(); drawPlaylists(); ui();
+  window.__w={STATIONS,get state(){ return {src,playing,nowName,liveIdx}; }};
+})();
+</script>
+</body>
+</html>
