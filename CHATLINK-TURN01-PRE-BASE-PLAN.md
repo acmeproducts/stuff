@@ -1078,3 +1078,6 @@ From the latest-log diagnosis: simple directions were cut into three chunks beca
 **Checks.** New controller scenario (failed on the old code, passes now): blocked while the tone plays, open right after. All suites pass (controller 23, open 89, ask 34, keyboard 32).
 **Not verified.** Lab only. With fix 1 the bong should rarely sound at all.
 **Series complete.** Open recommendation: remove the now-dead tone settings rows (Start/Done Speaking tone, custom uploads), awaiting the owner.
+
+### 2026-12-04 — go: dead tone settings removed
+Start/Done Speaking tone rows (and custom .mp3 upload) removed from Settings; they no longer did anything since the owner asked for no tone around read-aloud. The compose bong is unaffected. Old tone scenario replaced by a check that the rows are gone. All suites pass (controller 23, open 89, ask 34, keyboard 32). Lab only.
