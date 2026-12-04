@@ -1065,3 +1065,10 @@ From the latest-log diagnosis: the 4 s fallback timer started at the last final 
 **Checks.** New browser scenario: a long run of speech with words arriving every second stays one message (failed first as two chunks, now passes). All suites pass (controller 22, open 88, keyboard 32, guest 15, ask 34).
 **Not verified.** Lab only; the next device log should show no `fallback` commits in the middle of speech.
 **Next.** Fix 4: listening-patience setting.
+
+### 2026-12-04 — go, fix 4 of 5: listening patience (Short / Normal / Long)
+From the latest-log diagnosis: simple directions were cut into three chunks because the app committed after 1 s of quiet.
+**Change.** New setting "Listening patience", default Normal. When the speaker pauses and the last words do not end with . ? or !, the app waits a little longer before committing (Normal +1 s, Long +2 s, Short none); any new words cancel the wait and keep it one message. A finished sentence still commits after the usual 1 s.
+**Checks.** New scenario: an unfinished sentence, 0.7 s pause, continuation = one message; a finished sentence commits promptly; Short commits at once. Older scenarios that assumed the old timing now run on Short. All suites pass (controller 22, open 89, ask 34, keyboard 32).
+**Not verified.** Lab only; real-phone feel of the 2 s total wait is for the owner to judge.
+**Next.** Fix 5: shorten the bong's mic block.
