@@ -521,3 +521,26 @@ test('patience: an unfinished sentence followed by a short pause stays one messa
  fin('and then');ue();
  await page.waitForFunction(()=>HIST.length>=3,null,{timeout:600});
 });
+
+test('ghosts: a CONFIDENT guess by the other listener while English is clearly being spoken is dropped (log 4 Dec: Thai 12 characters at 0.81 against English strength 46)',async({page})=>{
+ const s=await openKo(page,'GhostConfident');
+ const sIn=t=>s.south.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:t,confidence:.97}]}}));
+ sIn('we are going to turn left at');await page.waitForTimeout(300);
+ s.north.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:'네네네네',confidence:.8}]}}));await page.waitForTimeout(200);
+ sIn('we are going to turn left at the corner and then');await page.waitForTimeout(200);
+ final(s.north,'네네네네네네네네네네네네',.81);
+ await page.waitForTimeout(2500);
+ assert.equal(await page.evaluate(()=>HIST.filter(m=>m.side==='north').length),0,'no North message from the guess');
+ assert.equal(await cuesOf(page),0,'no bong');
+});
+test('ghosts: a one-character result is noise even at high confidence (log 4 Dec: one Thai character at 0.81)',async({page})=>{
+ const s=await openKo(page,'GhostOneChar');
+ final(s.north,'ก',.81);
+ await page.waitForTimeout(2500);
+ assert.equal(await page.evaluate(()=>HIST.length),0,'no message');
+});
+test('ghosts: a real reply from the other side after the English turn is still delivered',async({page})=>{
+ const s=await openKo(page,'RealReply');
+ final(s.north,'네 알겠습니다 감사합니다',.9);
+ await page.waitForFunction(()=>HIST.filter(m=>m.side==='north').length===1,null,{timeout:6000});
+});
