@@ -1072,3 +1072,9 @@ From the latest-log diagnosis: simple directions were cut into three chunks beca
 **Checks.** New scenario: an unfinished sentence, 0.7 s pause, continuation = one message; a finished sentence commits promptly; Short commits at once. Older scenarios that assumed the old timing now run on Short. All suites pass (controller 22, open 89, ask 34, keyboard 32).
 **Not verified.** Lab only; real-phone feel of the 2 s total wait is for the owner to judge.
 **Next.** Fix 5: shorten the bong's mic block.
+
+### 2026-12-04 — go, fix 5 of 5: the compose bong no longer holds the microphone past the tone
+**Change.** The low-confidence bong used to keep both microphones closed for its length plus an extra 0.2 s; the extra tail is removed, so listening resumes as soon as the tone (about 0.4 s) ends.
+**Checks.** New controller scenario (failed on the old code, passes now): blocked while the tone plays, open right after. All suites pass (controller 23, open 89, ask 34, keyboard 32).
+**Not verified.** Lab only. With fix 1 the bong should rarely sound at all.
+**Series complete.** Open recommendation: remove the now-dead tone settings rows (Start/Done Speaking tone, custom uploads), awaiting the owner.

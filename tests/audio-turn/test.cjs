@@ -94,6 +94,14 @@ test('Open mode: unsure goes to compose with bong, not sent',async()=>{
  assert.equal(t.sent.length,0);assert.equal(t.composed.length,1);assert.equal(t.ev('low-confidence-owner')[0].d.outcome,'blocked');
  assert.equal(t.ev('cue-played').slice(-1)[0].d.cue,'bong');
 });
+test('The compose bong blocks the mic only for the length of the tone (no extra tail)',async()=>{
+ const t=world();t.a.sync();await t.tick();
+ t.a.heard('south','okay.','en',{confidence:.5});t.a.heard('north','โอเค.','th',{confidence:.48});
+ let n=0;while(!t.ev('cue-played').length&&n++<100)t.advance(10);
+ assert.ok(t.ev('cue-played').length,'bong played');
+ t.advance(100);assert.equal(t.a.admit('south'),false,'blocked while the tone plays');
+ t.advance(300);assert.equal(t.a.admit('south'),true,'open again once the tone has ended (about 0.4 s), no extra tail');
+});
 test('Script veto: Thai characters cannot be owned by the English side',()=>{
  const t=world();assert.equal(t.a.scriptSide('สวัสดีครับ'),'north');assert.equal(t.a.scriptSide('hello'),'south');
 });
