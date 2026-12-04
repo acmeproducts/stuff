@@ -44,6 +44,14 @@
   .hint{width:100%;text-align:center;color:var(--dim);font-size:5.2vmin;line-height:1.3;margin:2vmin 0}
   .act{background:#2a2622;text-align:center;color:var(--accent)}
   #about{font-size:4.6vmin;color:var(--dim);line-height:1.35;word-break:break-all;width:100%}
+  .code{font:700 11vmin/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-align:center;color:var(--accent);margin:3vmin 0;word-break:keep-all}
+  #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:1.8vmin;width:62vmin;margin:0 auto}
+  #pairS{padding-top:9vmin;padding-bottom:6vmin}
+  #pairS h2{margin-bottom:1.5vmin}
+  #pad button{height:13.2vmin;border-radius:5vmin;border:1px solid var(--edge);background:#2a2622;color:var(--ink);font-size:8.4vmin;font-weight:700}
+  #pad button:active{background:#3a342e}
+  #pad .go{background:#6b4a14;color:#fff}
+  #entry{font:700 9vmin/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-align:center;color:var(--accent);min-height:1.2em;margin:.5vmin 0 2vmin}
   #toast{position:fixed;left:50%;bottom:9vmin;transform:translateX(-50%);max-width:78vmin;text-align:center;z-index:9;
     background:#000e;border:1px solid var(--edge);border-radius:6vmin;padding:2.6vmin 5vmin;font-size:5.4vmin;opacity:0;transition:opacity .25s;pointer-events:none}
   #toast.show{opacity:1}
@@ -66,6 +74,7 @@
 
 <section id="stations"><h2>Stations</h2><div class="list" id="stList"></div></section>
 <section id="lists"><h2>Spotify</h2><div class="list" id="plList"></div></section>
+<section id="pairS"><h2>Pair</h2><div class="list" id="pairBox"></div></section>
 <section id="recent"><h2>Recent</h2><div class="list" id="rcList"></div></section>
 <section id="aboutS"><h2>About</h2><div id="about"></div><div id="crown" style="font-size:4.2vmin;color:var(--dim);width:100%;margin-top:2vmin;word-break:break-all"></div><div class="list" id="abAct"></div></section>
 
@@ -130,16 +139,16 @@
   const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   let tokKey=TK; // this page has its own Spotify app, so it keeps its own sign-in
   const tokGet=()=>lsj(tokKey,null);
-  async function login(){
+  async function login(state){
     const ver=b64u(crypto.getRandomValues(new Uint8Array(48))), ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
     try{ localStorage.setItem(VER,ver); }catch(e){}
-    location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:redirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch});
+    location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:redirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch,state:state||"signin"});
   }
-  async function tokenCall(params){
+  async function tokenCall(params,store){
     const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(Object.assign({client_id:SP_ID},params))});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error_description||j.error||("HTTP "+r.status));
     const old=tokGet()||{}; const t={access:j.access_token,refresh:j.refresh_token||old.refresh,exp:Date.now()+(j.expires_in-60)*1000,scope:j.scope||old.scope||""};
-    lss(tokKey,t); return t;
+    if(store!==false) lss(tokKey,t); return t;
   }
   async function access(){ let t=tokGet(); if(!t) return null; if(Date.now()<t.exp) return t.access;
     try{ t=await tokenCall({grant_type:"refresh_token",refresh_token:t.refresh}); return t.access; }catch(e){ try{ localStorage.removeItem(tokKey); }catch(x){} paint(); return null; } }
@@ -216,6 +225,61 @@
     row(box,"Refresh",drawPlaylists,"act");
   }
 
+
+  // ---- pairing: sign in once on the phone, type a number on the watch ----
+  const PAIR="https://wradio-pair.myacctfortracking.workers.dev";
+  const te=new TextEncoder(), td=new TextDecoder();
+  const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))), unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+  const base=code=>crypto.subtle.importKey("raw",te.encode(code),"PBKDF2",false,["deriveBits","deriveKey"]);
+  async function pairId(code){ return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:te.encode("wradio-pair-id-v1"),iterations:100000,hash:"SHA-256"},await base(code),256)); }
+  async function pairKey(code,salt){ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},await base(code),{name:"AES-GCM",length:256},false,["encrypt","decrypt"]); }
+  async function seal(code,obj){ const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await pairKey(code,salt),te.encode(JSON.stringify(obj))); return b64(salt)+"."+b64(iv)+"."+b64(ct); }
+  async function unseal(code,blob){ const [a,b,c]=String(blob).split("."); const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(b)},await pairKey(code,unb64(a)),unb64(c)); return JSON.parse(td.decode(pt)); }
+  function newCode(){ let n; do{ n=crypto.getRandomValues(new Uint32Array(1))[0]; }while(n>=4294000000); return String(n%100000000).padStart(8,"0"); }
+  let pairTimer=0;
+  function drawPair(){
+    const box=$("pairBox"); box.innerHTML=""; clearInterval(pairTimer);
+    row(box,"Show a code (on the phone)",()=>login("pair"),"act"); row(box,"Enter a code (on the watch)",keypad,"act");
+    const h=document.createElement("div"); h.className="hint"; h.textContent="Phone: tap Show, approve Spotify once, read the code. Watch: tap Enter and tap the numbers."; box.appendChild(h);
+  }
+  async function offerPairing(authCode){ // phone: swap the approval for a token, lock it with a code, hand it to the relay, forget it
+    const box=$("pairBox"); box.innerHTML='<div class="hint">Preparing…</div>'; $("pairS").scrollIntoView();
+    try{
+      const t=await tokenCall({grant_type:"authorization_code",code:authCode,redirect_uri:redirect(),code_verifier:localStorage.getItem(VER)||""},false);
+      if(!t.refresh) throw new Error("no refresh token");
+      const code=newCode(), id=await pairId(code), blob=await seal(code,{v:1,refresh:t.refresh,scope:t.scope||""});
+      const r=await fetch(PAIR+"/offer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,blob})});
+      if(!r.ok) throw new Error("relay "+r.status);
+      const end=Date.now()+115000; box.innerHTML=""; const c=document.createElement("div"); c.className="code"; c.id="pcode"; c.textContent=code.slice(0,4)+" "+code.slice(4); box.appendChild(c);
+      const left=document.createElement("div"); left.className="hint"; left.id="pleft"; box.appendChild(left); row(box,"Done",drawPair,"act");
+      const tick=()=>{ const s=Math.max(0,Math.round((end-Date.now())/1000)); left.textContent=s>0?"Type this on the watch · "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):"Expired — start again"; if(s<=0) clearInterval(pairTimer); };
+      tick(); pairTimer=setInterval(tick,1000);
+    }catch(e){ box.innerHTML=""; const h=document.createElement("div"); h.className="hint"; h.textContent="Pairing failed: "+e.message; box.appendChild(h); row(box,"Try again",drawPair,"act"); }
+  }
+  function keypad(){ // watch: big number buttons, no system keyboard
+    const box=$("pairBox"); box.innerHTML=""; let digits=""; const disp=document.createElement("div"); disp.id="entry"; box.appendChild(disp);
+    const pad=document.createElement("div"); pad.id="pad"; box.appendChild(pad); const msg=document.createElement("div"); msg.className="hint"; msg.id="pmsg"; box.appendChild(msg);
+    const show=()=>{ disp.textContent=(digits.slice(0,4)+(digits.length>4?" ":"")+digits.slice(4)).padEnd(9,"·").replace(/(·)(?=.)/g,"$1"); };
+    const key=(label,fn,cls)=>{ const b=document.createElement("button"); b.textContent=label; if(cls) b.className=cls; b.addEventListener("click",fn); pad.appendChild(b); };
+    [1,2,3,4,5,6,7,8,9].forEach(n=>key(String(n),()=>add(String(n)))); key("⌫",()=>{ digits=digits.slice(0,-1); show(); }); key("0",()=>add("0")); key("✕",drawPair);
+    async function add(d){ if(digits.length>=8) return; digits+=d; show(); if(digits.length===8) await claim(digits); }
+    async function claim(code){
+      msg.textContent="Checking…";
+      try{
+        const r=await fetch(PAIR+"/claim?id="+(await pairId(code)));
+        if(r.status===429){ msg.textContent="Too many tries — wait a minute"; digits=""; show(); return; }
+        if(!r.ok){ msg.textContent="Wrong or expired code"; digits=""; show(); return; }
+        const j=await r.json(); let data; try{ data=await unseal(code,j.blob); }catch(e){ msg.textContent="That code did not match"; digits=""; show(); return; }
+        tokKey=TK; lss(TK,{access:"",refresh:data.refresh,exp:0,scope:data.scope||""});
+        const a=await access(); if(!a){ msg.textContent="Spotify refused the pairing"; digits=""; show(); return; }
+        toast("Paired with Spotify"); paint(); drawPlaylists(); drawPair(); $("lists").scrollIntoView();
+      }catch(e){ msg.textContent="Could not reach the pairing server"; digits=""; show(); }
+    }
+    show(); $("pairS").scrollIntoView();
+  }
+
   // ---- about / sign-out ----
   function paint(){
     const t=tokGet();
@@ -226,13 +290,14 @@
 
   // ---- returning from Spotify's login page ----
   (async()=>{
-    const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error"); if(!code&&!err) return;
+    const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error"), st=q.get("state"); if(!code&&!err) return;
     history.replaceState(null,"",redirect()); if(err){ toast("Spotify sign-in cancelled"); return; }
+    if(st==="pair"){ await offerPairing(code); return; }
     try{ tokKey=TK; await tokenCall({grant_type:"authorization_code",code,redirect_uri:redirect(),code_verifier:localStorage.getItem(VER)||""}); toast("Signed in to Spotify"); paint(); drawPlaylists(); }
     catch(e){ toast("Sign-in failed: "+e.message); }
   })();
 
-  drawStations(); drawRecent(); paint(); drawPlaylists(); ui();
+  drawStations(); drawRecent(); paint(); drawPlaylists(); drawPair(); ui();
   window.__w={STATIONS,vol:()=>audio.volume,get state(){ return {src,playing,nowName,liveIdx}; }};
 })();
 </script>
