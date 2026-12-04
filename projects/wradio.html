@@ -59,9 +59,8 @@
 </section>
 
 <section id="stations"><h2>Stations</h2><div class="list" id="stList"></div></section>
-<section id="lists"><h2>Spotify</h2><div class="list" id="plList"></div></section>
 <section id="recent"><h2>Recent</h2><div class="list" id="rcList"></div></section>
-<section id="aboutS"><h2>About</h2><div id="about"></div><div class="list" id="abAct"></div></section>
+<section id="aboutS"><h2>About</h2><div id="about"></div></section>
 
 <div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
@@ -71,9 +70,8 @@
   const $=id=>document.getElementById(id);
   const lsj=(k,d)=>{ try{ const v=JSON.parse(localStorage.getItem(k)||"null"); return v==null?d:v; }catch(e){ return d; } };
   const lss=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
-  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const audio=new Audio(); audio.preload="none";
-  let src="", nowName="", playing=false, hls=null, liveIdx=-1, toastT=0;
+  let nowName="", playing=false, hls=null, liveIdx=-1, toastT=0;
 
   // ---- stations: the same ones cassette.html uses (if this watch has them saved), else the defaults ----
   const DEFAULTS=[
@@ -93,13 +91,13 @@
 
   function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),2600); }
   function ui(){ $("title").textContent=nowName||"Pick a station"; $("bPlay").textContent=playing?"❚❚":"▶"; document.body.classList.toggle("playing",playing);
-    $("sub").textContent=src==="spotify"?"Spotify":src==="radio"?"Radio":""; mediaSession(); marks(); }
-  function marks(){ document.querySelectorAll("#stList .row").forEach((r,i)=>r.classList.toggle("on",src==="radio"&&i===liveIdx)); }
+    $("sub").textContent=nowName?"Radio":""; mediaSession(); marks(); }
+  function marks(){ document.querySelectorAll("#stList .row").forEach((r,i)=>r.classList.toggle("on",i===liveIdx)); }
 
   // ---- watch / phone media controls ----
   function mediaSession(){
     if(!("mediaSession" in navigator)) return;
-    try{ navigator.mediaSession.metadata=new MediaMetadata({title:nowName||"Watch Radio",artist:src==="spotify"?"Spotify":"Radio"});
+    try{ navigator.mediaSession.metadata=new MediaMetadata({title:nowName||"Watch Radio",artist:"Radio"});
       navigator.mediaSession.playbackState=playing?"playing":"paused";
       [["play",togglePlay],["pause",togglePlay],["previoustrack",()=>step(-1)],["nexttrack",()=>step(1)]].forEach(([a,f])=>{ try{ navigator.mediaSession.setActionHandler(a,f); }catch(e){} }); }catch(e){}
   }
@@ -108,113 +106,35 @@
   function dropHls(){ if(hls){ try{ hls.destroy(); }catch(e){} hls=null; } }
   function playStation(i,k){
     const st=STATIONS[i]; if(!st) return; k=k||0; if(!st.urls[k]){ toast(st.name+" is unavailable"); playing=false; ui(); return; }
-    stopSpotify(); src="radio"; liveIdx=i; nowName=st.name; dropHls(); const url=st.urls[k];
+    liveIdx=i; nowName=st.name; dropHls(); const url=st.urls[k];
     if(/\.m3u8(\?|$)/.test(url)&&window.Hls&&Hls.isSupported()){ hls=new Hls(); hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal){ dropHls(); playStation(i,k+1); } }); hls.loadSource(url); hls.attachMedia(audio); }
     else audio.src=url;
-    audio.onerror=()=>{ if(src==="radio"&&liveIdx===i) playStation(i,k+1); };
+    audio.onerror=()=>{ if(liveIdx===i) playStation(i,k+1); };
     audio.play().then(()=>{ playing=true; ui(); }).catch(e=>{ if(e&&e.name==="AbortError") return; playing=false; ui(); toast("Tap play"); });
-    playing=true; ui(); addRecent({k:"radio",name:st.name,i}); $("np").scrollIntoView();
+    playing=true; ui(); addRecent(st.name); $("np").scrollIntoView();
   }
-  function stopRadio(){ try{ audio.pause(); }catch(e){} dropHls(); audio.removeAttribute("src"); try{ audio.load(); }catch(e){} }
-
-  // ---- spotify (controls the Spotify app / watch app; no typing needed once paired) ----
-  const SP_ID="061da0d2063a4985a6cf0da751222537", SP_SCOPE="user-modify-playback-state user-read-playback-state playlist-read-private playlist-read-collaborative";
-  const TK="wradio_sp_tok", VER="wradio_sp_ver", TK2="cassette_sp_tok";
-  const redirect=()=>location.origin+location.pathname;
-  const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-  let tokKey=localStorage.getItem(TK)?TK:(localStorage.getItem(TK2)?TK2:TK);
-  const tokGet=()=>lsj(tokKey,null);
-  async function login(){
-    const ver=b64u(crypto.getRandomValues(new Uint8Array(48))), ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
-    try{ localStorage.setItem(VER,ver); }catch(e){}
-    location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:redirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch});
-  }
-  async function tokenCall(params){
-    const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(Object.assign({client_id:SP_ID},params))});
-    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error_description||j.error||("HTTP "+r.status));
-    const old=tokGet()||{}; const t={access:j.access_token,refresh:j.refresh_token||old.refresh,exp:Date.now()+(j.expires_in-60)*1000,scope:j.scope||old.scope||""};
-    lss(tokKey,t); return t;
-  }
-  async function access(){ let t=tokGet(); if(!t) return null; if(Date.now()<t.exp) return t.access;
-    try{ t=await tokenCall({grant_type:"refresh_token",refresh_token:t.refresh}); return t.access; }catch(e){ try{ localStorage.removeItem(tokKey); }catch(x){} paint(); return null; } }
-  async function api(method,path,body){
-    const a=await access(); if(!a) return {ok:false,status:401,j:null};
-    try{ const r=await fetch("https://api.spotify.com/v1"+path,{method,headers:{Authorization:"Bearer "+a,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
-      const txt=await r.text(); let j=null; try{ j=txt?JSON.parse(txt):null; }catch(e){} return {ok:r.ok,status:r.status,j}; }catch(e){ return {ok:false,status:0,j:null}; }
-  }
-  async function pickDevice(waitMs){ const end=Date.now()+waitMs;
-    for(;;){ const d=await api("GET","/me/player/devices"), l=(d.j&&d.j.devices)||[];
-      const dev=l.find(x=>x.is_active)||l.find(x=>/watch|smartphone/i.test(x.type+" "+x.name))||l[0]; if(dev||Date.now()>=end) return dev||null; await sleep(1500); } }
-  let poll=0, spCtx=null;
-  async function playSpotify(uri,name,isTrack){
-    stopRadio(); src="spotify"; nowName=name; playing=false; spCtx=uri; ui(); $("np").scrollIntoView(); toast("Starting on Spotify…");
-    const body=isTrack?{uris:[uri]}:{context_uri:uri}; const dev=await pickDevice(12000);
-    if(src!=="spotify") return;
-    if(!dev){ toast("Open Spotify on the watch, then tap again"); return; }
-    await api("PUT","/me/player",{device_ids:[dev.id],play:false}); await sleep(700);
-    let r; for(let i=0;i<4;i++){ r=await api("PUT","/me/player/play?device_id="+dev.id,body); if(r.ok||r.status!==404) break; await sleep(1500); }
-    if(r.status===403){ toast("Spotify Premium is needed"); return; }
-    if(!r.ok){ toast("Spotify would not start ("+r.status+")"); return; }
-    playing=true; ui(); addRecent({k:"sp",name,uri,track:!!isTrack}); clearInterval(poll); poll=setInterval(tick,3000); tick();
-  }
-  async function tick(){ if(src!=="spotify") return; const r=await api("GET","/me/player"); if(r.status!==200||!r.j) return; const d=r.j;
-    if(d.item){ nowName=d.item.name+(d.item.artists&&d.item.artists[0]?" — "+d.item.artists[0].name:""); } playing=!!d.is_playing; ui(); }
-  function stopSpotify(){ clearInterval(poll); if(src==="spotify"){ api("PUT","/me/player/pause"); } }
 
   // ---- controls ----
   function togglePlay(){
-    if(src==="spotify"){ if(playing){ api("PUT","/me/player/pause"); playing=false; } else { api("PUT","/me/player/play"); playing=true; } ui(); setTimeout(tick,900); return; }
-    if(src==="radio"){ if(playing){ audio.pause(); playing=false; ui(); } else { audio.play().then(()=>{ playing=true; ui(); }).catch(()=>toast("Tap play again")); } return; }
-    playStation(Math.max(0,liveIdx));
+    if(liveIdx<0){ playStation(0); return; }
+    if(playing){ audio.pause(); playing=false; ui(); } else { audio.play().then(()=>{ playing=true; ui(); }).catch(()=>toast("Tap play again")); }
   }
-  function step(dir){
-    if(src==="spotify"){ api("POST",dir>0?"/me/player/next":"/me/player/previous"); toast(dir>0?"Next song":"Previous song"); setTimeout(tick,1000); return; }
-    const n=STATIONS.length; if(!n) return; const i=liveIdx<0?(dir>0?0:n-1):(liveIdx+dir+n)%n; playStation(i);
-  }
+  function step(dir){ const n=STATIONS.length; if(!n) return; const i=liveIdx<0?(dir>0?0:n-1):(liveIdx+dir+n)%n; playStation(i); }
   $("bPlay").addEventListener("click",togglePlay); $("bPrev").addEventListener("click",()=>step(-1)); $("bNext").addEventListener("click",()=>step(1));
-  window.addEventListener("pagehide",()=>{ try{ if(src==="spotify"){ const t=tokGet(); if(t) fetch("https://api.spotify.com/v1/me/player/pause",{method:"PUT",keepalive:true,headers:{Authorization:"Bearer "+t.access}}); } }catch(e){} });
 
   // ---- recent ----
   const HK="wradio_recent";
-  function addRecent(e){ e.at=Date.now(); let h=lsj(HK,[]).filter(x=>!(x.k===e.k&&x.name===e.name)); h.unshift(e); lss(HK,h.slice(0,30)); drawRecent(); }
-  function row(parent,html,fn,cls){ const b=document.createElement("button"); b.className="row"+(cls?" "+cls:""); b.innerHTML=html; b.addEventListener("click",fn); parent.appendChild(b); return b; }
+  function addRecent(name){ let h=lsj(HK,[]).filter(x=>x!==name); h.unshift(name); lss(HK,h.slice(0,20)); drawRecent(); }
+  function row(parent,html,fn){ const b=document.createElement("button"); b.className="row"; b.innerHTML=html; b.addEventListener("click",fn); parent.appendChild(b); return b; }
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   function drawStations(){ const box=$("stList"); box.innerHTML=""; STATIONS.forEach((s,i)=>row(box,esc(s.name),()=>playStation(i))); marks(); }
-  function drawRecent(){ const box=$("rcList"); box.innerHTML=""; const h=lsj(HK,[]);
+  function drawRecent(){ const box=$("rcList"); box.innerHTML=""; const h=lsj(HK,[]).filter(n=>STATIONS.some(s=>s.name===n));
     if(!h.length){ box.innerHTML='<div class="hint">Nothing played yet</div>'; return; }
-    h.forEach(e=>row(box,(e.k==="sp"?"♫ ":"")+esc(e.name),()=>{ if(e.k==="sp") playSpotify(e.uri,e.name,e.track); else { const i=STATIONS.findIndex(s=>s.name===e.name); if(i>=0) playStation(i); } })); }
+    h.forEach(n=>row(box,esc(n),()=>playStation(STATIONS.findIndex(s=>s.name===n)))); }
+  $("about").textContent=innerWidth+"×"+innerHeight+" css px · ×"+(window.devicePixelRatio||1)+" · "+navigator.userAgent.slice(0,80);
 
-  // ---- spotify lists ----
-  async function drawPlaylists(){
-    const box=$("plList"); box.innerHTML=""; const t=tokGet();
-    if(!t){ box.innerHTML='<div class="hint">Sign in once to see your playlists here — no typing after that.</div>'; row(box,"Sign in to Spotify",login,"act"); return; }
-    box.innerHTML='<div class="hint">Loading your playlists…</div>'; const r=await api("GET","/me/playlists?limit=40");
-    box.innerHTML="";
-    if(r.status===403||r.status===401){ box.innerHTML='<div class="hint">Spotify needs one more permission for playlists.</div>'; row(box,"Sign in again",login,"act"); return; }
-    if(!r.ok){ box.innerHTML='<div class="hint">Could not load playlists ('+r.status+')</div>'; row(box,"Try again",drawPlaylists,"act"); return; }
-    const items=((r.j&&r.j.items)||[]).filter(Boolean);
-    if(!items.length) box.innerHTML='<div class="hint">No playlists found</div>';
-    items.forEach(p=>row(box,esc(p.name)+(p.tracks&&p.tracks.total?"<small>"+p.tracks.total+" songs</small>":""),()=>playSpotify("spotify:playlist:"+p.id,p.name,false)));
-    row(box,"Refresh",drawPlaylists,"act");
-  }
-
-  // ---- about / sign-out ----
-  function paint(){
-    const t=tokGet();
-    $("about").textContent=innerWidth+"×"+innerHeight+" css px · ×"+(window.devicePixelRatio||1)+" · "+(t?"Spotify: signed in":"Spotify: not signed in")+" · "+redirect()+" · "+navigator.userAgent.slice(0,80);
-    const a=$("abAct"); a.innerHTML=""; if(t) row(a,"Sign out of Spotify",()=>{ try{ localStorage.removeItem(tokKey); }catch(e){} stopSpotify(); paint(); drawPlaylists(); toast("Signed out"); },"act");
-  }
-
-  // ---- returning from Spotify's login page ----
-  (async()=>{
-    const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error"); if(!code&&!err) return;
-    history.replaceState(null,"",redirect()); if(err){ toast("Spotify sign-in cancelled"); return; }
-    try{ tokKey=TK; await tokenCall({grant_type:"authorization_code",code,redirect_uri:redirect(),code_verifier:localStorage.getItem(VER)||""}); toast("Signed in to Spotify"); paint(); drawPlaylists(); }
-    catch(e){ toast("Sign-in failed: "+e.message); }
-  })();
-
-  drawStations(); drawRecent(); paint(); drawPlaylists(); ui();
-  window.__w={STATIONS,get state(){ return {src,playing,nowName,liveIdx}; }};
+  drawStations(); drawRecent(); ui();
+  window.__w={STATIONS,get state(){ return {src:"radio",playing,nowName,liveIdx}; }};
 })();
 </script>
 </body>
