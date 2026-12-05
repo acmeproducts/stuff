@@ -618,16 +618,16 @@
     if(!spHas()){ setRes([{title:"Sign in to Spotify to search",sub:"one tap, then come back",go:()=>spLogin()}]); return; }
     if(!q){ setRes([],"Type a "+kind+" name after #"+kind); return; }
     setRes([],"Searching Spotify…");
-    const type=kind==="playlist"?"playlist":kind==="album"?"album":"track";
+    const type=kind==="playlist"?"playlist":kind==="artist"?"artist":"track";
     const r=await spApi("GET","/search?q="+encodeURIComponent(q)+"&type="+type+"&limit=8",null,true);
     if(seq!==omniSeq) return;
     if(!r.ok){ setRes([],"Spotify search failed ("+r.status+")"); return; }
     const items=((r.j&&r.j[type+"s"]&&r.j[type+"s"].items)||[]).filter(Boolean);
-    setRes(items.map(it=>({title:it.name,sub:type==="track"?(it.artists||[]).map(a=>a.name).join(", "):type==="album"?(it.artists||[]).map(a=>a.name).join(", "):("playlist · "+((it.owner&&it.owner.display_name)||"")),
+    setRes(items.map(it=>({title:it.name,sub:type==="track"?(it.artists||[]).map(a=>a.name).join(", "):type==="artist"?"artist":("playlist · "+((it.owner&&it.owner.display_name)||"")),
       go:()=>{ playSpotify({type,id:it.id},it.name+(type==="track"&&it.artists?" — "+it.artists[0].name:"")); $("omni").value=""; setRes([]); }})),
       items.length?"":"No matches");
   }
-  const TAGS=[["#song","Find a song on Spotify"],["#playlist","Find a playlist on Spotify"],["#album","Find an album on Spotify"],["#recent","Search what you played before"]];
+  const TAGS=[["#song","Find a song on Spotify"],["#playlist","Find a playlist on Spotify"],["#artist","Find an artist on Spotify"],["#recent","Search what you played before"]];
   function pickTag(tag){ const o=$("omni"); o.value=tag+" "; o.focus(); omniRun(); }
   function showTags(prefix){
     const rows=TAGS.filter(x=>x[0].startsWith((prefix||"#").toLowerCase())).map(x=>({title:x[0],sub:x[1],go:()=>pickTag(x[0])}));
@@ -646,7 +646,7 @@
     { const mr=v.match(/^#recent\b\s*(.*)$/i); if(mr){ searchRecent(mr[1].trim()); return; } }
     const sp=spotEmbed(v);
     if(sp){ setRes([{title:"Play this Spotify "+sp.type,sub:v.slice(0,60),go:()=>{ playSpotify(sp); $("omni").value=""; setRes([]); }}]); return; }
-    const m=v.match(/^#(song|track|playlist|album)\b\s*(.*)$/i);
+    const m=v.match(/^#(song|track|playlist|artist)\b\s*(.*)$/i);
     if(m){ searchSpotify(m[1].toLowerCase()==="song"?"track":m[1].toLowerCase(),m[2].trim(),seq); return; }
     if(v.startsWith("#")){ setRes([],"Try #song … or #playlist …"); return; }
     if(v.length<2){ setRes([]); return; }
@@ -1366,8 +1366,8 @@
   async function spQueue(s){
     const key=s.type+":"+s.id; if(spQ.key===key&&spQ.uris.length) return spQ; let uris=[];
     if(s.type==="track") uris=["spotify:track:"+s.id];
-    else{ const path=s.type==="playlist"?"/playlists/"+s.id+"/tracks?limit=100&fields=items(track(uri))":"/albums/"+s.id+"/tracks?limit=50";
-      const r=await spApi("GET",path,null,true); uris=((r.j&&r.j.items)||[]).map(x=>(x.track||x).uri).filter(Boolean); }
+    else{ const path=s.type==="playlist"?"/playlists/"+s.id+"/tracks?limit=100&fields=items(track(uri))":(s.type==="artist"?"/artists/"+s.id+"/top-tracks?market=from_token":"/albums/"+s.id+"/tracks?limit=50");
+      const r=await spApi("GET",path,null,true); uris=((r.j&&(r.j.items||r.j.tracks))||[]).map(x=>(x.track||x).uri).filter(Boolean); }
     spQ={key,uris,i:0}; return spQ;
   }
   async function embedStep(dir){
