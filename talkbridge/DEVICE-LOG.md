@@ -1,6 +1,6 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-05T02:01:41Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-05T02:02:14Z, every 30s. Newest at the bottom.
 
 ```
 06:18:31.152 [desktop-4bk] trans_fallback {"provider":"google","from":"en","to":"fr","ms":513,"e":"Load failed"}
