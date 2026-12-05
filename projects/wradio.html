@@ -29,10 +29,12 @@
   .big:active{transform:translateY(1.4vmin);box-shadow:0 .2vmin 0 #1c1a16,inset 0 .6vmin 1.4vmin rgba(0,0,0,.5)}
   #bPlay{width:26vmin;height:26vmin;font-size:12vmin;color:var(--accent)}
   #vol{display:flex;align-items:center;justify-content:center;gap:3vmin;width:100%}
-  .vb{width:15vmin;height:15vmin;border-radius:50%;border:1px solid var(--edge);background:#2a2622;color:var(--accent);font-size:9vmin;line-height:1}
+  .vb{width:19vmin;height:19vmin;border-radius:50%;border:1px solid var(--edge);background:#2a2622;color:var(--accent);font-size:10vmin;line-height:1;touch-action:manipulation}
   .vb:active{background:#3a342e}
-  #vbar{flex:1;max-width:34vmin;height:5vmin;border-radius:3vmin;background:#2a2622;border:1px solid var(--edge);overflow:hidden}
+  #vMute{font-size:8vmin}
+  #vbar{position:relative;width:64vmin;height:10vmin;border-radius:5vmin;background:#2a2622;border:1px solid var(--edge);overflow:hidden;touch-action:none}
   #vfill{height:100%;width:80%;background:var(--accent)}
+  #vpct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:5.6vmin;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
   #more{background:none;border:1px solid var(--edge);color:var(--dim);border-radius:99px;padding:2.4vmin 7vmin;font-size:5vmin;letter-spacing:.2em}
   /* lists */
   .list{width:100%}
@@ -60,15 +62,14 @@
 <body>
 
 <section id="np">
-  <div id="reel"></div>
   <div id="title">Pick a station</div>
-  <div id="sub"></div>
   <div id="ctl">
     <button class="big" id="bPrev" aria-label="Previous">◂◂</button>
     <button class="big" id="bPlay" aria-label="Play or pause">▶</button>
     <button class="big" id="bNext" aria-label="Next">▸▸</button>
   </div>
-  <div id="vol"><button class="vb" id="vDown" aria-label="Volume down">−</button><div id="vbar"><div id="vfill"></div></div><button class="vb" id="vUp" aria-label="Volume up">+</button></div>
+  <div id="vol"><button class="vb" id="vDown" aria-label="Volume down">−</button><button class="vb" id="vMute" aria-label="Mute">🔊</button><button class="vb" id="vUp" aria-label="Volume up">+</button></div>
+  <div id="vbar" role="slider" aria-label="Volume"><div id="vfill"></div><div id="vpct"></div></div>
   <button id="more" onclick="document.getElementById('stations').scrollIntoView()">STATIONS ▾</button>
 </section>
 
@@ -108,7 +109,7 @@
 
   function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),2600); }
   function ui(){ $("title").textContent=nowName||"Pick a station"; $("bPlay").textContent=playing?"❚❚":"▶"; document.body.classList.toggle("playing",playing);
-    $("sub").textContent=src==="spotify"?"Spotify":src==="radio"?"Radio":""; mediaSession(); marks(); }
+    mediaSession(); marks(); }
   function marks(){ document.querySelectorAll("#stList .row").forEach((r,i)=>r.classList.toggle("on",src==="radio"&&i===liveIdx)); }
 
   // ---- watch / phone media controls ----
@@ -139,9 +140,14 @@
   const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   let tokKey=TK; // this page has its own Spotify app, so it keeps its own sign-in
   const tokGet=()=>lsj(tokKey,null);
+  // the one-time sign-in note is kept in three places, because some watch browsers drop one of them on the way to Spotify and back
+  function putVer(v){ try{ localStorage.setItem(VER,v); }catch(e){} try{ sessionStorage.setItem(VER,v); }catch(e){} try{ document.cookie=VER+"="+v+";path=/;max-age=900;SameSite=Lax;Secure"; }catch(e){} }
+  function getVer(){ let v=""; try{ v=localStorage.getItem(VER)||""; }catch(e){} if(!v){ try{ v=sessionStorage.getItem(VER)||""; }catch(e){} } if(!v){ const m=document.cookie.match(new RegExp(VER+"=([^;]+)")); v=m?m[1]:""; } return v; }
+  let loginBusy=false;
   async function login(state){
+    if(loginBusy) return; loginBusy=true;
     const ver=b64u(crypto.getRandomValues(new Uint8Array(48))), ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
-    try{ localStorage.setItem(VER,ver); }catch(e){}
+    putVer(ver);
     location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:redirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch,state:state||"signin"});
   }
   async function tokenCall(params,store){
@@ -170,7 +176,7 @@
     let r; for(let i=0;i<4;i++){ r=await api("PUT","/me/player/play?device_id="+dev.id,body); if(r.ok||r.status!==404) break; await sleep(1500); }
     if(r.status===403){ toast("Spotify Premium is needed"); return; }
     if(!r.ok){ toast("Spotify would not start ("+r.status+")"); return; }
-    playing=true; ui(); api("PUT","/me/player/volume?volume_percent="+Math.round(vol*100)); addRecent({k:"sp",name,uri,track:!!isTrack}); clearInterval(poll); poll=setInterval(tick,3000); tick();
+    playing=true; ui(); api("PUT","/me/player/volume?volume_percent="+(muted?0:Math.round(vol*100))); addRecent({k:"sp",name,uri,track:!!isTrack}); clearInterval(poll); poll=setInterval(tick,3000); tick();
   }
   async function tick(){ if(src!=="spotify") return; const r=await api("GET","/me/player"); if(r.status!==200||!r.j) return; const d=r.j;
     if(d.item){ nowName=d.item.name+(d.item.artists&&d.item.artists[0]?" — "+d.item.artists[0].name:""); } playing=!!d.is_playing; ui(); }
@@ -178,13 +184,23 @@
 
   // ---- volume: radio uses the player volume, Spotify uses its volume command ----
   let vol=+lsj("wradio_vol",0.8); if(!(vol>=0&&vol<=1)) vol=0.8; let volT=0;
-  function showVol(){ $("vfill").style.width=Math.round(vol*100)+"%"; }
-  function setVol(v,quiet){ vol=Math.max(0,Math.min(1,Math.round(v*20)/20)); lss("wradio_vol",vol); audio.volume=vol; showVol(); if(!quiet) toast("Volume "+Math.round(vol*100)+"%");
-    if(src==="spotify"){ clearTimeout(volT); volT=setTimeout(()=>api("PUT","/me/player/volume?volume_percent="+Math.round(vol*100)),250); } }
-  $("vUp").addEventListener("click",()=>setVol(vol+0.1)); $("vDown").addEventListener("click",()=>setVol(vol-0.1));
+  let muted=false, volSend=0;
+  function showVol(){ $("vfill").style.width=(muted?0:Math.round(vol*100))+"%"; $("vpct").textContent=muted?"muted":Math.round(vol*100)+"%"; $("vMute").textContent=muted?"🔇":"🔊"; }
+  function pushVol(){ if(src==="spotify"){ clearTimeout(volSend); volSend=setTimeout(()=>api("PUT","/me/player/volume?volume_percent="+(muted?0:Math.round(vol*100))),200); } }
+  function setMute(m){ muted=m; audio.muted=m; showVol(); pushVol(); }
+  function setVol(v){ vol=Math.max(0,Math.min(1,Math.round(v*100)/100)); lss("wradio_vol",vol); audio.volume=vol; if(muted&&vol>0){ muted=false; audio.muted=false; } showVol(); pushVol(); }
+  function hold(el,delta){ // tap = 2 percent; hold to repeat, faster the longer you hold
+    let t0=0,timer=0,to=0; const stop=()=>{ clearTimeout(to); clearInterval(timer); };
+    el.addEventListener("pointerdown",e=>{ e.preventDefault(); stop(); t0=Date.now(); setVol(vol+delta); to=setTimeout(()=>{ timer=setInterval(()=>setVol(vol+delta*(Date.now()-t0>1500?3:1.5)),110); },380); });
+    ["pointerup","pointercancel","pointerleave"].forEach(n=>el.addEventListener(n,stop)); }
+  hold($("vUp"),0.02); hold($("vDown"),-0.02);
+  $("vMute").addEventListener("click",()=>setMute(!muted));
+  (function(){ const bar=$("vbar"); let drag=false; const at=e=>{ const r=bar.getBoundingClientRect(); setVol((e.clientX-r.left)/r.width); };
+    bar.addEventListener("pointerdown",e=>{ e.preventDefault(); drag=true; try{ bar.setPointerCapture(e.pointerId); }catch(x){} at(e); });
+    bar.addEventListener("pointermove",e=>{ if(drag) at(e); }); ["pointerup","pointercancel"].forEach(n=>bar.addEventListener(n,()=>{ drag=false; })); })();
   // crown: if the watch browser sends it as a zoom (ctrl + wheel) take it over and use it for volume
   window.addEventListener("wheel",e=>{ $("crown").textContent="crown: wheel ctrl="+e.ctrlKey+" dY="+Math.round(e.deltaY)+" dX="+Math.round(e.deltaX);
-    if(e.ctrlKey){ e.preventDefault(); setVol(vol+(e.deltaY<0?0.05:-0.05),false); } },{passive:false});
+    if(e.ctrlKey){ e.preventDefault(); setVol(vol+(e.deltaY<0?0.03:-0.03)); } },{passive:false});
   ["gesturestart","gesturechange"].forEach(n=>window.addEventListener(n,e=>e.preventDefault(),{passive:false}));
   audio.volume=vol; showVol();
 
@@ -214,10 +230,10 @@
   // ---- spotify lists ----
   async function drawPlaylists(){
     const box=$("plList"); box.innerHTML=""; const t=tokGet();
-    if(!t){ box.innerHTML='<div class="hint">Sign in once to see your playlists here — no typing after that.</div>'; row(box,"Sign in to Spotify",login,"act"); return; }
+    if(!t){ box.innerHTML='<div class="hint">Easiest: pair with your phone (no typing on the watch).</div>'; row(box,"Pair with my phone",()=>$("pairS").scrollIntoView(),"act"); row(box,"Sign in here (typing)",()=>login(),"act"); return; }
     box.innerHTML='<div class="hint">Loading your playlists…</div>'; const r=await api("GET","/me/playlists?limit=40");
     box.innerHTML="";
-    if(r.status===403||r.status===401){ box.innerHTML='<div class="hint">Spotify needs one more permission for playlists.</div>'; row(box,"Sign in again",login,"act"); return; }
+    if(r.status===403||r.status===401){ box.innerHTML='<div class="hint">Spotify needs one more permission for playlists.</div>'; row(box,"Sign in again",()=>login(),"act"); return; }
     if(!r.ok){ box.innerHTML='<div class="hint">Could not load playlists ('+r.status+')</div>'; row(box,"Try again",drawPlaylists,"act"); return; }
     const items=((r.j&&r.j.items)||[]).filter(Boolean);
     if(!items.length) box.innerHTML='<div class="hint">No playlists found</div>';
@@ -247,7 +263,7 @@
   async function offerPairing(authCode){ // phone: swap the approval for a token, lock it with a code, hand it to the relay, forget it
     const box=$("pairBox"); box.innerHTML='<div class="hint">Preparing…</div>'; $("pairS").scrollIntoView();
     try{
-      const t=await tokenCall({grant_type:"authorization_code",code:authCode,redirect_uri:redirect(),code_verifier:localStorage.getItem(VER)||""},false);
+      const t=await tokenCall({grant_type:"authorization_code",code:authCode,redirect_uri:redirect(),code_verifier:getVer()},false);
       if(!t.refresh) throw new Error("no refresh token");
       const code=newCode(), id=await pairId(code), blob=await seal(code,{v:1,refresh:t.refresh,scope:t.scope||""});
       const r=await fetch(PAIR+"/offer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,blob})});
@@ -293,8 +309,8 @@
     const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error"), st=q.get("state"); if(!code&&!err) return;
     history.replaceState(null,"",redirect()); if(err){ toast("Spotify sign-in cancelled"); return; }
     if(st==="pair"){ await offerPairing(code); return; }
-    try{ tokKey=TK; await tokenCall({grant_type:"authorization_code",code,redirect_uri:redirect(),code_verifier:localStorage.getItem(VER)||""}); toast("Signed in to Spotify"); paint(); drawPlaylists(); }
-    catch(e){ toast("Sign-in failed: "+e.message); }
+    try{ tokKey=TK; await tokenCall({grant_type:"authorization_code",code,redirect_uri:redirect(),code_verifier:getVer()}); toast("Signed in to Spotify"); paint(); drawPlaylists(); }
+    catch(e){ toast(getVer()?"Sign-in failed: "+e.message:"This browser lost its sign-in note — use Pair with your phone instead"); }
   })();
 
   drawStations(); drawRecent(); paint(); drawPlaylists(); drawPair(); ui();
