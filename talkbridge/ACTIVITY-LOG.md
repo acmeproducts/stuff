@@ -1,6 +1,6 @@
 # TalkBridge activity log
 
-Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-04T19:34:18Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
+Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-05T02:07:03Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
 
 ```
 2026-10-19 07:05:25  room wvshos  voice call from miko — answered by text
@@ -417,4 +417,20 @@ Who created, joined, called and chatted, one line per event, no message text (§
 2026-12-02 20:25:50  room pvo42n  moko chat
 2026-12-03 07:44:28  room e44qvp  Mike chat
 2026-12-03 07:46:25  room e44qvp  Pam chat
-2026-12-03 07:46:39  room e44qvp  Pam chat```
+2026-12-03 07:46:39  room e44qvp  Pam chat
+2026-12-05 01:49:38  room 6wyjxz  video call from Lolo — missed
+2026-12-05 01:51:32  room ebglqb EN  Moko created  en → th
+2026-12-05 01:51:59  room ebglqb EN  mike joined  th → en
+2026-12-05 01:52:20  room ebglqb  Moko chat
+2026-12-05 01:53:18  room ebglqb  video call from mike — answered by Moko  started 01:52:35  ended 01:53:18  lasted 43s
+2026-12-05 01:53:28  room ebglqb  mike chat
+2026-12-05 01:53:40  room ebglqb  mike chat
+2026-12-05 01:53:56  room ebglqb  mike chat
+2026-12-05 01:54:34  room ebglqb  mike chat
+2026-12-05 01:54:34  room ebglqb  mike chat
+2026-12-05 01:54:42  room ebglqb  mike chat
+2026-12-05 01:54:43  room ebglqb  mike chat
+2026-12-05 01:54:44  room ebglqb  Moko chat
+2026-12-05 01:55:32  room ebglqb  mike chat
+2026-12-05 01:55:41  room ebglqb  voice call from mike — missed
+2026-12-05 01:55:46  room ebglqb  video call from mike — missed```
