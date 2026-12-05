@@ -214,7 +214,8 @@
     location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:redirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch,state:state||"signin"});
   }
   async function tokenCall(params,store){
-    const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(Object.assign({client_id:SP_ID},params))});
+    let r; try{ r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(Object.assign({client_id:SP_ID},params))}); }
+    catch(e){ dbg("token "+params.grant_type+" network error "+e.message); throw new Error("network error reaching Spotify"); }
     const j=await r.json().catch(()=>({})); if(!r.ok){ const m=(j.error||("HTTP "+r.status))+(j.error_description?": "+j.error_description:""); dbg("token "+params.grant_type+" failed "+r.status+" "+m); throw new Error(m); }
     const old=tokGet()||{}; const t={access:j.access_token,refresh:j.refresh_token||old.refresh,exp:Date.now()+(j.expires_in-60)*1000,scope:j.scope||old.scope||""};
     dbg("token "+params.grant_type+" ok"+(j.refresh_token?" (new refresh)":"")); if(store!==false) lss(tokKey,t); return t;
@@ -349,7 +350,7 @@
     try{
       const t=await tokenCall({grant_type:"authorization_code",code:authCode,redirect_uri:redirect(),code_verifier:getVer()},false);
       if(!t.refresh) throw new Error("Spotify sent no refresh token");
-      const code=newCode(), id=await pairId(code), blob=await seal(code,{v:1,refresh:t.refresh,scope:t.scope||""});
+      const code=newCode(), id=await pairId(code), blob=await seal(code,{v:2,refresh:t.refresh,access:t.access,exp:t.exp,scope:t.scope||""});
       const r=await fetch(PAIR+"/offer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,blob})}); dbg("pair offer -> "+r.status);
       if(!r.ok) throw new Error("relay "+r.status);
       const end=Date.now()+115000; box.innerHTML=""; const c=document.createElement("div"); c.className="code"; c.id="pcode"; c.textContent=code.slice(0,4)+" "+code.slice(4); box.appendChild(c);
@@ -372,8 +373,10 @@
         const r=await fetch(PAIR+"/claim?id="+(await pairId(code))); dbg("pair claim -> "+r.status);
         if(r.status===429) return fail("Too many tries — wait a minute"); if(!r.ok) return fail("Wrong or expired code");
         const j=await r.json(); let data; try{ data=await unseal(code,j.blob); }catch(e){ dbg("pair unseal failed"); return fail("That code did not match"); }
-        tokKey=TK; lss(TK,{access:"",refresh:data.refresh,exp:0,scope:data.scope||""}); dbg("pair stored token (scope "+(data.scope||"?").slice(0,50)+")");
+        const fresh=!!(data.access&&data.exp&&Date.now()<data.exp-120000);
+        tokKey=TK; lss(TK,{access:fresh?data.access:"",refresh:data.refresh,exp:fresh?data.exp:0,scope:data.scope||""}); dbg("pair stored token"+(fresh?" with access":" refresh only"));
         const a=await access(); if(!a) return fail("Spotify refused the pairing"+(authErr?": "+authErr:""));
+        const me=await api("GET","/me/player/devices"); dbg("pair check devices -> "+me.status+(me.msg?" "+me.msg:"")); if(me.status===401||me.status===403) return fail("Spotify said "+me.status+(me.msg?": "+me.msg:""));
         toast("Paired with Spotify"); paint(); home(); setTimeout(()=>go("sPlaylists"),50);
       }catch(e){ dbg("pair error "+e.message); fail("Could not reach the pairing server"); }
     }
@@ -385,7 +388,7 @@
     const t=tokGet(); audio.volume=0.5; const volOk=Math.abs(audio.volume-0.5)<0.01; audio.volume=vol;
     $("about").textContent=innerWidth+"×"+innerHeight+" css px · ×"+(window.devicePixelRatio||1)+" · "+(t?"Spotify: signed in":"Spotify: not signed in")+" · player volume "+(volOk?"works":"ignored by this browser")+" · "+redirect()+" · "+navigator.userAgent.slice(0,80);
     const a=$("abAct"); a.innerHTML=""; if(t) row(a,"Sign out of Spotify",()=>{ try{ localStorage.removeItem(tokKey); }catch(e){} stopSpotify(); paint(); toast("Signed out"); },"act");
-    row(a,"Clear log",()=>{ LOG=[]; lss(LOGK,LOG); paint(); },"act"); $("logv").textContent=LOG.slice(-30).join("\n");
+    row(a,"Clear log",()=>{ LOG=[]; lss(LOGK,LOG); paint(); },"act"); $("logv").textContent=LOG.slice(-30).reverse().join("\n");
   }
 
   // ---- returning from Spotify's login page ----
