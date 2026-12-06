@@ -602,6 +602,7 @@ function speakText(text,lang){
   });
   SIDES.filter(s=>!(ready&&!muted[s])).forEach(s=>hooks.paint(s,false));
   SIDES.filter(s=>ready&&!muted[s]).forEach(s=>hooks.paint(s,true));
+  lockScreen();
  }
  function toggleMute(side){
   if(!openMode())return false;
@@ -641,12 +642,44 @@ function speakText(text,lang){
  }
  function note(stage,outcome,d){rec(stage,outcome,d)}
 
- W.audioTurn={bind(h){hooks=h;sync()},speak,cancel,admit,heard,decide,sync,toggleMute,wantsMic,keepsMic,afterTeardown,settingsUI,saveSettings,note,isEcho,scriptSide,cfg,
+ /* ---------- keeping the microphones alive (field log 6 Dec: after the screen slept both listeners reconnected forever with no audio; at the start the audio engine stayed suspended until a tap) ---------- */
+ let wl=null,lastRecover={};
+ function wantLock(){return openMode()&&roomReady()&&SIDES.some(s=>!muted[s])}
+ function lockScreen(){
+  const n=W.navigator;if(!n||!n.wakeLock||!n.wakeLock.request)return;
+  if(!wantLock()){if(wl){const x=wl;wl=null;try{x.release()}catch(_){}}return}
+  if(wl)return;
+  wl=true;n.wakeLock.request('screen').then(x=>{if(!wantLock()){try{x.release()}catch(_){}wl=null;return}wl=x;rec('screen-lock','ok',{state:'held'});x.addEventListener&&x.addEventListener('release',()=>{if(wl===x)wl=null})}).catch(e=>{wl=null;rec('screen-lock','error',{reason:String(e&&e.name||'failed')})});
+ }
+ function micDead(P){
+  const tr=P.stream&&P.stream.getAudioTracks?P.stream.getAudioTracks():[];
+  return !tr.length||tr.some(t=>t.readyState!=='live'||t.muted);
+ }
+ function recover(side,why,onlyIfDead){
+  const P=hooks&&hooks.mic[side];if(!P||!P.on||!wantsMic(side))return false;
+  if(onlyIfDead&&!micDead(P))return false;
+  if(now()-(lastRecover[side]||-1e9)<4000)return false;
+  lastRecover[side]=now();
+  rec('mic-open','blocked',{side:side,reason:'restart-'+why});
+  P.hardStop();sync();return true;
+ }
+ function keep(why){
+  if(!hooks||!openMode())return;
+  SIDES.forEach(s=>{
+   const P=hooks.mic[s];if(!P||!P.on||!wantsMic(s))return;
+   if(micDead(P)){recover(s,why);return}
+   const c=P.audioCtx;if(c&&c.state!=='running'&&c.resume)c.resume().then(()=>rec('mic-open','ok',{side:s,reason:'audio-resumed-'+why})).catch(()=>{});
+  });
+  lockScreen();
+ }
+ W.audioTurn={bind(h){hooks=h;sync()},recover,keep,speak,cancel,admit,heard,decide,sync,toggleMute,wantsMic,keepsMic,afterTeardown,settingsUI,saveSettings,note,isEcho,scriptSide,cfg,
   state:()=>({phase:tts.phase,gen:gen,muted:Object.assign({},muted),pending:pend?pend.items.length:0,open:openMode(),last:Object.assign({},last)})};
  if(document&&document.addEventListener){
   const wake=()=>{const a=ctx();if(a&&a.state==='suspended'&&a.resume)a.resume();if(hooks)SIDES.forEach(s=>{const c=hooks.mic[s]&&hooks.mic[s].audioCtx;if(c&&c.state==='suspended'&&c.resume)c.resume().then(()=>rec('mic-open','ok',{side:s,reason:'audio-resumed-on-tap'})).catch(()=>rec('mic-open','error',{side:s,reason:'audio-resume-failed'}))})};
   document.addEventListener('pointerdown',wake,{capture:true,passive:true});
-  document.addEventListener('visibilitychange',()=>sync());
+  document.addEventListener('visibilitychange',()=>{sync();if(!document.hidden)keep('visible')});
+  if(W.addEventListener){W.addEventListener('pageshow',()=>keep('pageshow'));W.addEventListener('focus',()=>keep('focus'))}
+  if(W.setInterval)W.setInterval(()=>{if(!document.hidden)keep('check')},5000);
   document.addEventListener('DOMContentLoaded',()=>{if(W.MutationObserver)new MutationObserver(()=>sync()).observe(document.body,{attributes:true,attributeFilter:['class']})});
  }
 })();
@@ -1312,6 +1345,7 @@ function dgLangParam(room) {
                     var tracks=(stream?stream.getAudioTracks():[]).filter(function(t){return t.readyState==='live'});
                     if(!tracks.length){diag(side+': no live audio track',true);P.ws.close();return}
                     P.audioCtx=new(window.AudioContext||window.webkitAudioContext)({sampleRate:16000});
+                    if(P.audioCtx.state!=='running'&&P.audioCtx.resume)P.audioCtx.resume().catch(function(){});      // created without a tap it starts suspended and sends no audio
                     P.src=P.audioCtx.createMediaStreamSource(new MediaStream(tracks));
                     var silent=P.audioCtx.createGain();silent.gain.value=0;silent.connect(P.audioCtx.destination);
                     MicMeter.attach(side,stream);
@@ -1402,6 +1436,7 @@ function dgLangParam(room) {
                 var neverOpened=!P.active;
                 P.active=false;stopAudio();stopWatchdog();
                 if(!P.on)return;
+                if(ev&&(ev.code===1011||ev.code===1006)&&window.audioTurn.recover&&window.audioTurn.recover(side,'no-audio-'+ev.code,ev.code===1006))return;      // the microphone itself went quiet (screen slept): start it afresh
                 if(neverOpened){
                     P.failCount++;
                     if(P.failCount>=DG_MAX_FAILS){diag(side+': Deepgram rejected the key 3× — check it in Settings',true);return}
@@ -2012,7 +2047,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r18';
+    var CHAT_BUILD='chat-test-audio-r19';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;

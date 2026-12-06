@@ -544,3 +544,18 @@ test('ghosts: a real reply from the other side after the English turn is still d
  final(s.north,'네 알겠습니다 감사합니다',.9);
  await page.waitForFunction(()=>HIST.filter(m=>m.side==='north').length===1,null,{timeout:6000});
 });
+
+test('keep alive: the screen is held awake while a conversation is open (6 Dec log: screen slept after 5 minutes and nothing listened afterwards)',async({page})=>{
+ await page.evaluate(()=>{window.wlReq=0;window.wlRel=0;Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{window.wlReq++;return {release(){window.wlRel++},addEventListener(){}}}}})});
+ await openRoom(page,'WakeLock');
+ await page.waitForFunction(()=>window.wlReq>=1,null,{timeout:3000});
+ assert.equal(await page.evaluate(()=>window.wlReq),1,'one lock requested, not one per tick');
+});
+test('keep alive: after the screen wakes and the microphone has gone dead, both listeners are started afresh',async({page})=>{
+ await openRoom(page,'DeadMic');
+ const before=await page.evaluate(()=>debugLog.filter(e=>e.ev==='dg_connect').length);
+ await page.evaluate(()=>{['south','north'].forEach(s=>mic[s].stream.getAudioTracks().forEach(t=>t.stop()));document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('focus'))});
+ await page.waitForFunction(b=>debugLog.filter(e=>e.ev==='dg_connect').length>=b+2,before,{timeout:6000});
+ const ev=await events(page,'mic-open');assert.ok(ev.some(d=>/restart-/.test(d.reason||'')),'restart recorded');
+ assert.ok(await page.evaluate(()=>mic.south.on&&mic.north.on&&mic.south.stream.getAudioTracks().every(t=>t.readyState==='live')),'listening again with a live microphone');
+});
