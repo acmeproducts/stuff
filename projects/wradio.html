@@ -146,8 +146,14 @@
 
   // ---- on-watch log (About screen) so problems can be read without a computer ----
   const LOGK="wradio_log"; let LOG=lsj(LOGK,[]);
-  function dbg(m){ const d=new Date(); LOG.push(d.toTimeString().slice(0,8)+" "+String(m).slice(0,160)); while(LOG.length>60) LOG.shift(); lss(LOGK,LOG); }
+  // diagnostics also go to the owner's relay so they can be read without photographing the watch (no tokens, no search words)
+  const DEV=(Math.min(innerWidth,innerHeight)<520&&Math.abs(innerWidth-innerHeight)<40?"W":"P")+Math.random().toString(36).slice(2,5); let outQ=[], outT=0;
+  function flushLog(){ outT=0; if(!outQ.length) return; const lines=outQ.splice(0,40); try{ fetch("https://wradio-pair.myacctfortracking.workers.dev/log",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({lines})}).catch(()=>{}); }catch(e){} if(outQ.length) outT=setTimeout(flushLog,1500); }
+  function dbg(m){ const d=new Date(), line=d.toTimeString().slice(0,8)+" "+String(m).slice(0,160); LOG.push(line); while(LOG.length>60) LOG.shift(); lss(LOGK,LOG);
+    outQ.push(d.toISOString().slice(5,19)+" "+DEV+" "+String(m).slice(0,180)); if(outQ.length>200) outQ.shift(); if(!outT) outT=setTimeout(flushLog,1500); }
   window.addEventListener("error",e=>dbg("JS-ERROR "+(e.message||"")));
+  window.addEventListener("unhandledrejection",e=>dbg("PROMISE-ERROR "+String(e.reason&&e.reason.message||e.reason).slice(0,120)));
+  window.addEventListener("pagehide",()=>{ try{ if(outQ.length) navigator.sendBeacon("https://wradio-pair.myacctfortracking.workers.dev/log",new Blob([JSON.stringify({lines:outQ.splice(0,40)})],{type:"text/plain"})); }catch(e){} });
   lss("wradio_probe",Date.now()); dbg("page load "+innerWidth+"x"+innerHeight+" storage "+storeMode);
 
   // ---- screens ----
@@ -256,21 +262,23 @@
       const dev=l.find(x=>x.is_active)||l.find(x=>/watch|smartphone/i.test(x.type+" "+x.name))||l[0]; if(dev||Date.now()>=end) return dev||null; await sleep(1500); } }
   let poll=0;
   async function playSpotify(uri,name,isTrack){
-    stopRadio(); src="spotify"; nowName=name; playing=false; ui(); home(); toast("Starting on Spotify…");
+    stopRadio(); src="spotify"; nowName=name; playing=false; tickN=0; ui(); home(); toast("Starting on Spotify…"); dbg("spotify play "+uri.split(":")[1]);
     const body=isTrack?{uris:[uri]}:{context_uri:uri}; let dev=await pickDevice(2500);
     if(src!=="spotify") return;
     if(!dev){ // no Spotify app awake anywhere: wake it with a link (as cassette does), then keep looking
       toast("Waking Spotify…"); try{ const a=document.createElement("a"); a.href=uri; document.body.appendChild(a); a.click(); a.remove(); dbg("spotify app launch "+uri); }catch(e){ dbg("app launch failed"); }
       dev=await pickDevice(25000); if(src!=="spotify") return; }
     if(!dev){ dbg("no spotify device after wake"); toast("No Spotify device found — is Spotify open and signed in?"); return; }
-    dbg("device "+dev.name+" ("+dev.type+")");
-    await api("PUT","/me/player",{device_ids:[dev.id],play:false}); await sleep(700);
+    dbg("device "+dev.name+" ("+dev.type+") vol="+dev.volume_percent+" restricted="+dev.is_restricted+" supports_volume="+dev.supports_volume);
+    const tr=await api("PUT","/me/player",{device_ids:[dev.id],play:false}); dbg("transfer -> "+tr.status+(tr.msg?" "+tr.msg:"")); await sleep(700);
     let r; for(let i=0;i<4;i++){ r=await api("PUT","/me/player/play?device_id="+dev.id,body); if(r.ok||r.status!==404) break; await sleep(1500); }
+    dbg("play -> "+r.status+(r.msg?" "+r.msg:"")+(r.j&&r.j.error&&r.j.error.reason?" reason="+r.j.error.reason:""));
     if(r.status===403){ toast("Spotify says no ("+(r.msg||"403")+")"); return; }
     if(!r.ok){ toast("Spotify would not start ("+r.status+(r.msg?": "+r.msg:"")+")"); return; }
     playing=true; ui(); api("PUT","/me/player/volume?volume_percent="+(muted?0:Math.round(vol*100))); addRecent({k:"sp",name,uri,track:!!isTrack}); clearInterval(poll); poll=setInterval(tick,3000); tick();
   }
-  async function tick(){ if(src!=="spotify") return; const r=await api("GET","/me/player"); if(r.status!==200||!r.j) return; const d=r.j;
+  let tickN=0;
+  async function tick(){ if(src!=="spotify") return; const r=await api("GET","/me/player"); if(tickN++<3) dbg("player state -> "+r.status+(r.j?" playing="+r.j.is_playing+" device="+(r.j.device&&r.j.device.name)+" item="+(r.j.item?"yes":"none"):"")); if(r.status!==200||!r.j) return; const d=r.j;
     if(d.item){ nowName=d.item.name+(d.item.artists&&d.item.artists[0]?" — "+d.item.artists[0].name:""); } playing=!!d.is_playing; ui(); }
   function stopSpotify(){ clearInterval(poll); if(src==="spotify"){ api("PUT","/me/player/pause"); } }
 
@@ -336,7 +344,7 @@
   $("dYes").addEventListener("click",()=>{ const q=$("dIn").value.trim(); if(!q) return; closeDlg(); runSearch(pendingTag,q); });
   $("dIn").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("dYes").click(); } });
   async function runSearch(tag,q){
-    go("sResults"); $("rTitle").textContent=tag; const box=$("rcRes"); box.innerHTML=""; hint(box,"Searching “"+q+"”…"); dbg("search "+tag+" "+q);
+    go("sResults"); $("rTitle").textContent=tag; const box=$("rcRes"); box.innerHTML=""; hint(box,"Searching “"+q+"”…"); dbg("search "+tag);
     if(tag==="station"){ box.innerHTML=""; const rows=await searchStations(q); if(!rows){ hint(box,"Could not reach the station directory",true); return; } if(!rows.length){ hint(box,"No https stations found"); return; }
       rows.forEach(s=>row(box,esc(s.name)+"<small>"+esc(s.sub)+"</small>",()=>{ const i=addStation({name:s.name.slice(0,24),urls:[s.url]}); playStation(i); })); return; }
     if(!tokGet()){ box.innerHTML=""; hint(box,"Pair with your phone first to search Spotify."); row(box,"Pair now",()=>go("sPair"),"act"); return; }

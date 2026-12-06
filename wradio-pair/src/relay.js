@@ -21,3 +21,21 @@ export class RelayCore {
     this.s.delete(id); return { status: 200, body: { blob: v.blob } };
   }
 }
+
+// Diagnostics log: the page posts short lines so problems on the watch can be read without photos.
+// Public and unauthenticated by design, so everything is capped and treated as plain text.
+export const LOG_MAX_LINES = 600, LOG_LINE_MAX = 240, LOG_BATCH_MAX = 40, LOG_POSTS_PER_MIN = 60;
+export class LogCore {
+  constructor(lines = [], now = Date.now) { this.lines = lines; this.now = now; this.posts = []; }
+  add(batch) {
+    const t = this.now(); this.posts = this.posts.filter(x => t - x < 60000);
+    if (this.posts.length >= LOG_POSTS_PER_MIN) return { status: 429, body: { error: "slow down" } };
+    if (!Array.isArray(batch) || !batch.length || batch.length > LOG_BATCH_MAX) return { status: 400, body: { error: "bad batch" } };
+    this.posts.push(t);
+    for (const l of batch) { if (typeof l !== "string") continue; this.lines.push(l.replace(/[\r\n\t]+/g, " ").replace(/[^\x20-\x7e]/g, "?").slice(0, LOG_LINE_MAX)); }
+    if (this.lines.length > LOG_MAX_LINES) this.lines.splice(0, this.lines.length - LOG_MAX_LINES);
+    return { status: 200, body: { ok: true } };
+  }
+  text() { return this.lines.join("\n"); }
+  clear() { this.lines.length = 0; }
+}

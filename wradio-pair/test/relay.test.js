@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RelayCore, TTL_MS, FAIL_LIMIT } from "../src/relay.js";
+import { RelayCore, TTL_MS, FAIL_LIMIT, LogCore, LOG_MAX_LINES, LOG_LINE_MAX, LOG_POSTS_PER_MIN } from "../src/relay.js";
 
 const id = (n) => n.toString(16).padStart(64, "0"), blob = "x".repeat(64);
 const mk = () => { let t = 1000; const c = new RelayCore(new Map(), () => t); return { c, adv: (ms) => (t += ms) }; };
@@ -31,4 +31,15 @@ test("a good claim does not count as a failure", () => {
 test("caps how many offers are held", () => {
   const { c } = mk(); for (let i = 0; i < 200; i++) assert.equal(c.offer(id(300 + i), blob).status, 200);
   assert.equal(c.offer(id(900), blob).status, 429);
+});
+
+test("log keeps lines, strips control characters, caps length and count", () => {
+  const l = new LogCore(); assert.equal(l.add(["a\nb\tc", "x".repeat(1000), 5]).status, 200);
+  assert.equal(l.lines[0], "a b c"); assert.equal(l.lines[1].length, LOG_LINE_MAX); assert.equal(l.lines.length, 2);
+  let t = 0; const big = new LogCore([], () => (t += 2000)); for (let i = 0; i < 40; i++) big.add(Array.from({ length: 40 }, (_, k) => "l" + i + "-" + k));
+  assert.equal(big.lines.length, LOG_MAX_LINES); assert.ok(big.text().endsWith("l39-39"));
+});
+test("log rejects bad batches and rate-limits", () => {
+  const l = new LogCore(); assert.equal(l.add("nope").status, 400); assert.equal(l.add([]).status, 400); assert.equal(l.add(Array(50).fill("x")).status, 400);
+  for (let i = 0; i < LOG_POSTS_PER_MIN; i++) assert.equal(l.add(["x"]).status, 200); assert.equal(l.add(["x"]).status, 429);
 });
