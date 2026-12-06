@@ -1,6 +1,6 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-06T23:37:43Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-06T23:38:15Z, every 30s. Newest at the bottom.
 
 ```
 07:02:38.736 [desktop-4bk] rc_home_rendered {"cards":0,"wired":0}
