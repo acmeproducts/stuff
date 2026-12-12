@@ -559,3 +559,9 @@ test('keep alive: after the screen wakes and the microphone has gone dead, both 
  const ev=await events(page,'mic-open');assert.ok(ev.some(d=>/restart-/.test(d.reason||'')),'restart recorded');
  assert.ok(await page.evaluate(()=>mic.south.on&&mic.north.on&&mic.south.stream.getAudioTracks().every(t=>t.readyState==='live')),'listening again with a live microphone');
 });
+
+test('mic indicator: the meter\'s own audio engine starts suspended on phones; it is resumed so the indicator moves while words are heard (owner 12 Dec)',async({page})=>{
+ await page.addInitScript(()=>{const Real=window.AudioContext;window.AudioContext=class extends Real{constructor(o){super(o);this._sus=true;const get=Object.getOwnPropertyDescriptor(Real.prototype,'state').get;Object.defineProperty(this,'state',{get:()=>this._sus?'suspended':get.call(this)})}resume(){this._sus=false;return super.resume()}}});
+ await openRoom(page,'Meter');
+ await page.waitForFunction(()=>['south','north'].every(s=>__micMeter.m[s].ctx&&__micMeter.m[s].ctx.state==='running'),null,{timeout:4000});
+});
