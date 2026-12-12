@@ -365,7 +365,7 @@
   audio.addEventListener("error",()=>lg("audio:ERROR",{code:audio.error&&audio.error.code,msg:audio.error&&audio.error.message,src:(audio.src||"").slice(0,120)}));
 
   let tracks=[],current=-1,isLive=false,liveName="",state="IDLE",actx=null;
-  let vizHook=null, vizNewSource=()=>{}, labelHook=()=>{}, vizClose=()=>{}; let spot=null,spotPos=0,embedOn="",toastTimer=null,hissNode=null,hissGain=null;
+  let vizHook=null, vizNewSource=()=>{}, labelHook=()=>{}, vizClose=()=>{}; let spot=null,spotPos=0,embedOn="",toastTimer=null;
   let lookMode=(()=>{ try{ return localStorage.getItem("cassette_layout")||"auto"; }catch(e){ return "auto"; } })(),effectiveLook="walkman";
   const mqTablet=window.matchMedia("(min-width: 768px)");
 
@@ -422,32 +422,12 @@
     nz(t,0.05,"bandpass",1000,3,0.07,0.1);
     if(navigator.vibrate) navigator.vibrate(20);
   }
-  function setHiss(on){
-    ensureCtx(); if(!actx) return;
-    if(on && !hissNode){
-      const len=actx.sampleRate*2;
-      const buf=actx.createBuffer(1,len,actx.sampleRate);
-      const d=buf.getChannelData(0);
-      for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
-      hissNode=actx.createBufferSource(); hissNode.buffer=buf; hissNode.loop=true;
-      const f=actx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=5500; f.Q.value=0.4;
-      hissGain=actx.createGain(); hissGain.gain.value=0;
-      hissNode.connect(f); f.connect(hissGain); hissGain.connect(actx.destination);
-      hissNode.start();
-      hissGain.gain.setTargetAtTime(0.012,actx.currentTime,0.4);
-    }else if(!on && hissGain){
-      hissGain.gain.setTargetAtTime(0,actx.currentTime,0.15);
-      const n=hissNode; hissNode=null; hissGain=null;
-      setTimeout(()=>{ try{ n.stop(); }catch(e){} },700);
-    }
-  }
   function setState(s){
     lg("state",state+" -> "+s); state=s;
     $("cassette").classList.toggle("spinning",s==="PLAYING");
     document.body.classList.toggle("playing",s==="PLAYING");
     $("btnPlay").classList.toggle("active",s==="PLAYING");
     $("btnPause").classList.toggle("active",s==="PAUSED");
-    setHiss(s==="PLAYING"&&embedOn!=="Spotify");
     if(vizHook) vizHook(s);
   }
   audio.addEventListener("ended",()=>{ if(!isLive) setState("STOPPED"); });
@@ -661,7 +641,7 @@
     lg("radio-tap",{name:p.name,url:(p.url||"").slice(0,100),embed:!!p.embed,tried:!!p.tried});
     if(p.embed){ // station only offers a web player: show it in the library panel
       try{ audio.pause(); }catch(e){}
-      isLive=false; setHiss&&setHiss(false);
+      isLive=false;
       (async()=>{ // a live stream from the open directory beats a web player when one exists
         if(p.tryStream&&!p.tried){ p.tried=true; const u=await fetchStationUrl(p.search,p.match).catch(()=>null);
           if(u){ const q=Object.assign({},p,{url:u,embed:""}); loadRadio(q); return; } }
