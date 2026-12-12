@@ -1235,6 +1235,8 @@ function dgLangParam(room) {
         tick:function(){
             var self=this;
             if(!this.analyser)return;
+            /* the meter's own audio engine is created without a tap and starts suspended (it then reads pure silence: words are heard but the indicator stays flat); keep asking it to run */
+            if(this.ctx&&this.ctx.state!=='running'&&this.ctx.resume&&Date.now()-(this._rt||0)>500){this._rt=Date.now();this.ctx.resume().catch(function(){})}
             this.analyser.getByteTimeDomainData(this.data);
             var sum=0;for(var i=0;i<this.data.length;i++){var v=(this.data[i]-128)/128;sum+=v*v}
             var rms=Math.sqrt(sum/this.data.length);
@@ -1251,7 +1253,7 @@ function dgLangParam(room) {
         }
     };}
     /* r3: one meter per side. A single shared meter let North's attach detach South's. */
-    var MicMeter={m:{south:makeMicMeter(),north:makeMicMeter()},
+    var MicMeter=window.__micMeter={m:{south:makeMicMeter(),north:makeMicMeter()},
         attach:function(side,stream){this.m[side].attach(side,stream)},
         detach:function(side){if(side&&this.m[side])this.m[side].detach();else{this.m.south.detach();this.m.north.detach()}}};
     function createMicPipeline(side,onFinal){
@@ -2047,7 +2049,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r19';
+    var CHAT_BUILD='chat-test-audio-r20';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
