@@ -155,7 +155,7 @@
   window.addEventListener("error",e=>dbg("JS-ERROR "+(e.message||"")));
   window.addEventListener("unhandledrejection",e=>dbg("PROMISE-ERROR "+String(e.reason&&e.reason.message||e.reason).slice(0,120)));
   window.addEventListener("pagehide",()=>{ try{ if(outQ.length) navigator.sendBeacon("https://wradio-pair.myacctfortracking.workers.dev/log",new Blob([JSON.stringify({lines:outQ.splice(0,40)})],{type:"text/plain"})); }catch(e){} });
-  lss("wradio_probe",Date.now()); const BUILD="w8"; $("ver").textContent=BUILD;
+  lss("wradio_probe",Date.now()); const BUILD="w9"; $("ver").textContent=BUILD;
   dbg("page load "+BUILD+" "+innerWidth+"x"+innerHeight+" storage "+storeMode);
   // pick up a newer build without relying on the browser's cache
   (async()=>{ try{ if(!/^https?:/.test(location.protocol)||new URLSearchParams(location.search).get("code")) return; const t=await (await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"})).text(); const m=t.match(/const BUILD="(w\d+)"/);
@@ -200,7 +200,17 @@
   function addStation(st){ let i=STATIONS.findIndex(s=>s.name===st.name); if(i>=0) return i; STATIONS.push(st); const ex=lsj("wradio_extra",[]); ex.push(st); lss("wradio_extra",ex.slice(-30)); drawStations(); return STATIONS.length-1; }
 
   function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),2800); }
-  function ui(){ $("title").textContent=nowName||"Pick a station"; $("bPlay").textContent=playing?"❚❚":"▶"; mediaSession(); marks(); }
+  // keep the screen awake while the radio plays: this watch stops the browser's audio when the screen sleeps
+  let wake=null, wakeState="not tried";
+  async function syncWake(){
+    const want=playing&&src==="radio"&&!document.hidden;
+    if(want&&!wake){ if(!("wakeLock" in navigator)){ if(wakeState!=="unsupported"){ wakeState="unsupported"; dbg("wake lock unsupported"); } return; }
+      try{ wake=await navigator.wakeLock.request("screen"); wakeState="held"; dbg("wake lock held"); wake.addEventListener("release",()=>{ wake=null; if(wakeState==="held"){ wakeState="released"; dbg("wake lock released by the system"); } }); }
+      catch(e){ wakeState="refused: "+(e&&e.name); dbg("wake lock "+wakeState); } }
+    else if(!want&&wake){ const w=wake; wake=null; wakeState="off"; try{ await w.release(); }catch(e){} }
+  }
+  document.addEventListener("visibilitychange",()=>{ syncWake(); });
+  function ui(){ $("title").textContent=nowName||"Pick a station"; $("bPlay").textContent=playing?"❚❚":"▶"; mediaSession(); marks(); syncWake(); }
   function marks(){ document.querySelectorAll("#stList .row").forEach((r,i)=>r.classList.toggle("on",src==="radio"&&i===liveIdx)); }
   function mediaSession(){
     if(!("mediaSession" in navigator)) return;
@@ -426,7 +436,7 @@
   // ---- about ----
   function paint(){
     const t=tokGet(); audio.volume=0.5; const volOk=Math.abs(audio.volume-0.5)<0.01; audio.volume=vol;
-    $("about").textContent=innerWidth+"×"+innerHeight+" css px · ×"+(window.devicePixelRatio||1)+" · "+(t?"Spotify: signed in":"Spotify: not signed in")+" · storage: "+storeMode+" · player volume "+(volOk?"works":"ignored by this browser")+" · "+redirect()+" · "+navigator.userAgent.slice(0,80);
+    $("about").textContent=innerWidth+"×"+innerHeight+" css px · ×"+(window.devicePixelRatio||1)+" · "+(t?"Spotify: signed in":"Spotify: not signed in")+" · storage: "+storeMode+" · screen awake: "+wakeState+" · player volume "+(volOk?"works":"ignored by this browser")+" · "+redirect()+" · "+navigator.userAgent.slice(0,80);
     const a=$("abAct"); a.innerHTML=""; if(t) row(a,"Sign out of Spotify",()=>{ lsdel(tokKey); stopSpotify(); paint(); toast("Signed out"); },"act");
     row(a,"Clear log",()=>{ LOG=[]; lss(LOGK,LOG); paint(); },"act"); $("logv").textContent=LOG.slice(-30).reverse().join("\n");
   }
