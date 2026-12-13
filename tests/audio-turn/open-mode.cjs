@@ -560,8 +560,40 @@ test('keep alive: after the screen wakes and the microphone has gone dead, both 
  assert.ok(await page.evaluate(()=>mic.south.on&&mic.north.on&&mic.south.stream.getAudioTracks().every(t=>t.readyState==='live')),'listening again with a live microphone');
 });
 
-test('mic indicator: the meter\'s own audio engine starts suspended on phones; it is resumed so the indicator moves while words are heard (owner 12 Dec)',async({page})=>{
- await page.addInitScript(()=>{const Real=window.AudioContext;window.AudioContext=class extends Real{constructor(o){super(o);this._sus=true;const get=Object.getOwnPropertyDescriptor(Real.prototype,'state').get;Object.defineProperty(this,'state',{get:()=>this._sus?'suspended':get.call(this)})}resume(){this._sus=false;return super.resume()}}});
- await openRoom(page,'Meter');
- await page.waitForFunction(()=>['south','north'].every(s=>__micMeter.m[s].ctx&&__micMeter.m[s].ctx.state==='running'),null,{timeout:4000});
+test('one path: the level bar reads the same analyser that feeds the speech service, and the engine is built once',async({page})=>{
+ await openRoom(page,'OnePath');
+ await page.waitForFunction(()=>mic.south.analyser&&__micMeter.m.south.analyser===mic.south.analyser&&__micMeter.m.north.analyser===mic.north.analyser,null,{timeout:4000});
+ assert.ok(await page.evaluate(()=>mic.south.audioCtx.state==='running'&&!!mic.south.gain&&!!mic.south.comp),'engine running with gain and limiter');
+ const ctxBefore=await page.evaluate(()=>{window.__c0=mic.south.audioCtx;return 1});
+ await page.evaluate(()=>{const w=mic.south.ws;w.close()});            // a dropped connection reconnects on the same audio engine
+ await page.waitForFunction(()=>mic.south.active,null,{timeout:6000});
+ assert.ok(await page.evaluate(()=>window.__c0===mic.south.audioCtx),'engine kept across reconnect');
+});
+test('one path: the speech service is connected only after audio is really running (owner 12 Dec: 12 s of nothing, then it worked)',async({page})=>{
+ await page.evaluate(()=>{window.__tapped=false;const Real=window.AudioContext;window.AudioContext=class extends Real{constructor(o){super(o);this._sus=true;const get=Object.getOwnPropertyDescriptor(BaseAudioContext.prototype,'state').get;Object.defineProperty(this,'state',{get:()=>this._sus?'suspended':get.call(this)})}resume(){if(window.__tapped&&this._sus){this._sus=false;try{this.onstatechange&&this.onstatechange()}catch(e){}}return window.__tapped?super.resume():new Promise(()=>{})}}});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
+ await create(page,'Asleep');
+ await page.waitForTimeout(3500);
+ assert.equal(await page.evaluate(()=>debugLog.filter(e=>e.ev==='dg_connect').length),0,'no connection while the audio engine is still asleep');
+ await page.evaluate(()=>{window.__tapped=true});await page.mouse.click(5,5);
+ await page.waitForFunction(()=>mic.south.active&&mic.north.active,null,{timeout:5000});
+ assert.equal(await page.evaluate(()=>debugLog.filter(e=>e.ev==='dg_close').length),0,'no hang-up for lack of audio');
+});
+test('sensitivity: long-press a microphone opens a slider; it sets the gain, persists, and the release is not a mute toggle',async({page})=>{
+ await openRoom(page,'Sens');
+ const b=await page.locator('#strip-south .micbtn').boundingBox();
+ await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(800);await page.mouse.up();
+ await page.locator('#sens-panel').waitFor();
+ assert.equal(await page.evaluate(()=>audioTurn.state().muted.south),false,'still listening after the long press');
+ await page.locator('#sp-range').fill('100');
+ assert.equal(await page.evaluate(()=>mic.south.gain.gain.value),4,'far end = 4x');
+ assert.equal(await page.evaluate(()=>mic.north.gain.gain.value),1,'the other side is untouched');
+ await page.locator('#sp-range').fill('0');
+ assert.equal(await page.evaluate(()=>mic.south.gain.gain.value),1,'Normal = 1x');
+ await page.locator('#sp-range').fill('50');
+ await page.locator('#sp-done').click();
+ assert.equal(await page.locator('#sens-panel').count(),0,'closed');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('chat_test_sens')).south),50,'saved on this device');
+ await page.locator('#strip-south .micbtn').click();                    // an ordinary tap still mutes
+ assert.equal(await page.evaluate(()=>audioTurn.state().muted.south),true);
 });
