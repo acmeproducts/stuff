@@ -360,7 +360,7 @@
   }
   window.addEventListener("error",e=>lg("JS-ERROR",(e.message||"")+" @"+(e.lineno||"")));
   window.addEventListener("unhandledrejection",e=>lg("PROMISE-ERROR",String(e.reason&&e.reason.message||e.reason)));
-  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v3"});
+  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v4"});
   ["loadstart","loadedmetadata","canplay","playing","pause","waiting","stalled","suspend","emptied","abort"].forEach(n=>audio.addEventListener(n,()=>lg("audio:"+n,{src:(audio.currentSrc||audio.src||"").slice(0,90)})));
   audio.addEventListener("error",()=>lg("audio:ERROR",{code:audio.error&&audio.error.code,msg:audio.error&&audio.error.message,src:(audio.src||"").slice(0,120)}));
 
@@ -994,7 +994,7 @@
     $m("mnClose").onclick=()=>{ clack(); openMenu(false); };
     $m("mnAuto").onchange=e=>{ VC.auto=e.target.checked; save(); };
     $m("mnGear").onclick=()=>{ clack(); openCfg(); };
-    $m("mnRun").onclick=()=>{ clack(); openMenu(false); dismissed=false; micDenied=false; openOverlay(); };
+    $m("mnRun").onclick=()=>{ clack(); openMenu(false); dismissed=false; micDenied=false; manual=true; if(bt) toast("Bluetooth is connected: the microphone lowers earbud volume while this runs"); openOverlay(); };
     $m("mnExp").onclick=()=>{ clack(); try{ const blob=new Blob([JSON.stringify(Object.assign({app:"cassette",v:2,viz:VC,look:CFG,layout:lookMode},backupData()),null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="cassette-backup.json"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); toast("Backup saved: stations, recent list, look and visualizer"); }catch(e){ toast("Export failed"); } };
     $m("mnImp").onclick=()=>{ clack(); $m("mnFile").click(); };
     $m("mnFile").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
@@ -1029,17 +1029,25 @@
     function stopEngine(){ on=false; cancelAnimationFrame(raf); try{ stream&&stream.getTracks().forEach(t=>t.stop()); }catch(e){} stream=null; try{ ac&&ac.close(); }catch(e){} ac=null; an=null; cur.fill(0); drawLabel(); lg("viz","engine off"); }
     async function acquire(u){ users.add(u); const ok=await startEngine(); if(!ok) users.delete(u); return ok; }
     function release(u){ users.delete(u); if(!users.size&&on) stopEngine(); }
+    // Opening the microphone makes Android switch Bluetooth earbuds to phone-call mode: quiet, thin sound.
+    // So while Bluetooth audio is connected the visualizer and label meter do not start by themselves.
+    let bt=false, manual=false, btTold=false;
+    async function checkBt(){ try{ const d=await navigator.mediaDevices.enumerateDevices(); const was=bt; bt=d.some(x=>/audio/.test(x.kind)&&/bluetooth|headset|buds|airpods|earbud|hands.?free/i.test(x.label||"")&&!/earpiece/i.test(x.label||""));
+        if(bt!==was) lg("viz","bluetooth audio "+(bt?"connected":"gone")+": "+d.filter(x=>/audio/.test(x.kind)).map(x=>x.label||"?").join(" | ").slice(0,160));
+        if(bt&&!manual){ if(ovOn){ closeOverlay(false); if(!btTold){ btTold=true; toast("Visualizer paused to keep Bluetooth volume up"); } } if(users.has("label")) release("label"); } }catch(e){} return bt; }
+    try{ navigator.mediaDevices.addEventListener("devicechange",()=>{ checkBt().then(()=>syncLabel()); }); }catch(e){}
     async function openOverlay(){
       if(ovOn) return; const ok=await acquire("overlay"); if(!ok){ dismissed=true; return; }
       ovOn=true; ov.style.display="block"; document.body.classList.add("vizlive"); size(); follow=true; zoom=1; resetModes(); renderMenu(); syncFollow(); lg("viz","overlay "+VC.mode); }
     function closeOverlay(dismiss){ if(!ovOn) return; ovOn=false; ov.style.display="none"; document.body.classList.remove("vizlive"); mn.classList.remove("open"); cf.classList.remove("open"); if(dismiss) dismissed=true; release("overlay"); }
     vizClose=closeOverlay;
     vizNewSource=()=>{ dismissed=false; };
-    function syncLabel(){ setTimeout(drawLabel,0); const want=CFG.lbl==="elec"&&state==="PLAYING"&&!micDenied; if(want&&!users.has("label")) acquire("label"); else if(!want&&users.has("label")) release("label"); }
+    function syncLabel(){ setTimeout(drawLabel,0); const want=CFG.lbl==="elec"&&state==="PLAYING"&&!micDenied&&!bt; if(want&&!users.has("label")) checkBt().then(b=>{ if(!b&&CFG.lbl==="elec"&&state==="PLAYING"&&!users.has("label")) acquire("label").then(()=>checkBt()); }); else if(!want&&users.has("label")) release("label"); }
     labelHook=syncLabel;
     vizHook=s=>{ const was=prevSt; prevSt=s; syncLabel();
       ov.querySelectorAll(".tbtn").forEach(b=>{ b.classList.toggle("active",(b.dataset.k==="play"&&s==="PLAYING")||(b.dataset.k==="pause"&&s==="PAUSED")); });
-      if(s==="PLAYING"&&was!=="PLAYING"&&VC.auto&&!ovOn&&!dismissed&&!micDenied) openOverlay(); };
+      if(s!=="PLAYING") manual=false;
+      if(s==="PLAYING"&&was!=="PLAYING"&&VC.auto&&!ovOn&&!dismissed&&!micDenied) checkBt().then(b=>{ if(b){ if(!btTold){ btTold=true; toast("Visualizer off while Bluetooth is connected (keeps the volume up)"); } return; } openOverlay().then(()=>checkBt()); }); };
     // ---- analysis ----
     function analyse(dt){
       an.getByteFrequencyData(fq); an.getByteTimeDomainData(td);
