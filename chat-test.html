@@ -1261,14 +1261,17 @@ function dgLangParam(room) {
         };
 
         /* ---- the one audio path: microphone -> sensitivity gain -> limiter -> (level bar | speech service). Built once per microphone and kept across reconnects. ---- */
-        function sensOf(){try{var o=JSON.parse(localStorage.getItem('chat_test_sens')||'{}'),v=Number(o[side]);return isFinite(v)?Math.max(0,Math.min(100,v)):0}catch(e){return 0}}
+        /* side by side (SBS) there is one microphone setting for the whole table; in the two-screen layout each side keeps its own */
+        function sensKey(){return(typeof isSbs==='function'&&isSbs())?'all':side}
+        function sensOf(){try{var o=JSON.parse(localStorage.getItem('chat_test_sens')||'{}'),v=Number(o[sensKey()]);if(!isFinite(v)||o[sensKey()]==null)v=Number(o[side]);return isFinite(v)?Math.max(0,Math.min(100,v)):0}catch(e){return 0}}
         function applySens(){
             var v=sensOf();
             if(P.gain)P.gain.gain.value=1+3*v/100;      // Normal = 1x ... far end = 4x
             var far=v>=80;                                // the far end also stops the phone from trimming faint sounds
             if(P.stream&&P.far!==far){P.far=far;P.stream.getAudioTracks().forEach(function(t){try{var r=t.applyConstraints({noiseSuppression:!far});if(r&&r.catch)r.catch(function(){})}catch(e){}})}
         }
-        P.setSens=function(v){v=Math.max(0,Math.min(100,Number(v)||0));try{var o=JSON.parse(localStorage.getItem('chat_test_sens')||'{}');o[side]=v;localStorage.setItem('chat_test_sens',JSON.stringify(o))}catch(e){}applySens()};
+        P.setSens=function(v){v=Math.max(0,Math.min(100,Number(v)||0));try{var o=JSON.parse(localStorage.getItem('chat_test_sens')||'{}');o[sensKey()]=v;localStorage.setItem('chat_test_sens',JSON.stringify(o))}catch(e){}applySens();if(sensKey()==='all'){var other=mic[side==='south'?'north':'south'];if(other&&other.applySens)other.applySens()}};
+        P.applySens=applySens;
         P.getSens=sensOf;
         function ensureEngine(){
             if(P.audioCtx)return true;
@@ -2076,7 +2079,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r21';
+    var CHAT_BUILD='chat-test-audio-r22';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -2933,7 +2936,7 @@ function dgLangParam(room) {
         var r=d.querySelector('#sp-range'),note=d.querySelector('#sp-note'),fill=d.querySelector('#sp-fill');
         function words(v){return v>=80?'Far or soft voice: louder, and the phone stops trimming faint sounds (more room noise)':v>=15?'Boost: quieter voices are louder':'Normal'}
         r.value=String(P.getSens());note.textContent=words(+r.value);
-        r.addEventListener('input',function(){P.setSens(+r.value);note.textContent=words(+r.value);remoteLog('mic_sens',{side:side,v:+r.value})});
+        var onSens=function(){P.setSens(+r.value);note.textContent=words(+r.value);remoteLog('mic_sens',{side:side,v:+r.value,shared:!!isSbs()})};r.addEventListener('input',onSens);r.addEventListener('change',onSens);
         d.querySelector('#sp-done').addEventListener('click',closeSensPanel);
         var br=anchor.getBoundingClientRect(),w=d.offsetWidth,h=d.offsetHeight;
         var left=Math.max(12,Math.min(window.innerWidth-w-12,br.left+br.width/2-w/2));
