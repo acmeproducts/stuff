@@ -138,7 +138,7 @@ body{display:flex;flex-direction:column}
 #diag-lines{flex:1;overflow:auto;padding:10px 12px;font:11px/1.5 ui-monospace,Menlo,monospace}
 #diag-lines .err{color:#fca5a5}
 
-#sens-panel{position:fixed;z-index:96;width:min(300px,calc(100vw - 24px));background:#fff;color:#1c2b2b;border:1px solid #deded5;border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.18);font:14px/1.35 -apple-system,system-ui,sans-serif}
+#sens-panel{position:fixed;z-index:10000;width:min(300px,calc(100vw - 24px));background:#fff;color:#1c2b2b;border:1px solid #deded5;border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.18);font:14px/1.35 -apple-system,system-ui,sans-serif}
 #sens-panel .sp-t{font-weight:600;margin-bottom:8px}#sens-panel .sp-bar{height:8px;border-radius:4px;background:#e6efed;overflow:hidden;margin-bottom:10px}#sens-panel .sp-bar i{display:block;height:100%;width:0;background:#2E8B8B}
 #sens-panel input[type=range]{width:100%}#sens-panel .sp-l{display:flex;justify-content:space-between;font-size:11px;color:#5d7a75;margin-top:2px}#sens-panel .sp-n{font-size:12px;color:#5d7a75;min-height:16px;margin:8px 0}
 #sens-panel button{border:1px solid #2E8B8B;background:#2E8B8B;color:#fff;border-radius:10px;padding:7px 16px;font:inherit;font-weight:600}
@@ -219,6 +219,7 @@ body.sbs .kb .krow{flex:1 1 0;min-height:44px}
 body.sbs .kb .key{height:auto}
 .klang{position:relative}.ktoggle{position:absolute;left:50%;top:0;transform:translateX(-50%);width:min(320px,62%);min-height:42px;padding:6px 12px;border-radius:999px;border:1px solid rgba(59,130,246,.55);background:#fff;color:#1d4ed8;font-weight:700;font-size:16px;z-index:2}.ktoggle:active{background:#dbeafe}
 body.sbs .klang{min-height:46px}
+#cl-rail .cl-mic{flex:0 0 auto;min-width:52px;min-height:38px;border-radius:10px;font-weight:700;font-size:12px}
 #cl-rail .cl-layout{flex:0 0 auto;min-width:52px;min-height:38px;border-radius:10px;font-weight:700;font-size:12px}
 .cl-jump.show{display:flex}
 .bsaid{font-size:11px;color:#64748b;margin-top:4px;font-style:italic}
@@ -1261,18 +1262,15 @@ function dgLangParam(room) {
         };
 
         /* ---- the one audio path: microphone -> sensitivity gain -> limiter -> (level bar | speech service). Built once per microphone and kept across reconnects. ---- */
-        /* side by side (SBS) there is one microphone setting for the whole table; in the two-screen layout each side keeps its own */
-        function sensKey(){return(typeof isSbs==='function'&&isSbs())?'all':side}
-        function sensOf(){try{var o=JSON.parse(localStorage.getItem('chat_test_sens')||'{}'),v=Number(o[sensKey()]);if(!isFinite(v)||o[sensKey()]==null)v=Number(o[side]);return isFinite(v)?Math.max(0,Math.min(100,v)):0}catch(e){return 0}}
+        /* sensitivity belongs to the conversation (room): it is saved on the room card and used by both listeners */
+        function sensOf(){var r=window.ROOM,v=r&&Number(r.micSens);return isFinite(v)?Math.max(0,Math.min(100,v)):0}
         function applySens(){
             var v=sensOf();
             if(P.gain)P.gain.gain.value=1+3*v/100;      // Normal = 1x ... far end = 4x
             var far=v>=80;                                // the far end also stops the phone from trimming faint sounds
             if(P.stream&&P.far!==far){P.far=far;P.stream.getAudioTracks().forEach(function(t){try{var r=t.applyConstraints({noiseSuppression:!far});if(r&&r.catch)r.catch(function(){})}catch(e){}})}
         }
-        P.setSens=function(v){v=Math.max(0,Math.min(100,Number(v)||0));try{var o=JSON.parse(localStorage.getItem('chat_test_sens')||'{}');o[sensKey()]=v;localStorage.setItem('chat_test_sens',JSON.stringify(o))}catch(e){}applySens();if(sensKey()==='all'){var other=mic[side==='south'?'north':'south'];if(other&&other.applySens)other.applySens()}};
         P.applySens=applySens;
-        P.getSens=sensOf;
         function ensureEngine(){
             if(P.audioCtx)return true;
             var tracks=(P.stream?P.stream.getAudioTracks():[]).filter(function(t){return t.readyState==='live'});
@@ -2079,7 +2077,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r22';
+    var CHAT_BUILD='chat-test-audio-r23';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -2916,7 +2914,8 @@ function dgLangParam(room) {
     var GEAR_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
     var SEND_BIG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>';
 
-    /* ---- mic sensitivity: long-press a microphone to open a slider; the bar above it is the live level from the same audio path that feeds the speech service ---- */
+    /* ---- mic sensitivity: a button on the conversation card opens a slider; the bar is the live level from the same audio path that feeds the speech service.
+       The value is saved on the conversation itself, so it persists for that conversation and never leaks into another. ---- */
     var sensRaf=null;
     function closeSensPanel(){
         if(sensRaf)cancelAnimationFrame(sensRaf);sensRaf=null;
@@ -2925,34 +2924,39 @@ function dgLangParam(room) {
     }
     function sensOutside(e){var d=document.getElementById('sens-panel');if(d&&!d.contains(e.target))closeSensPanel()}
     function sensKey(e){if(e.key==='Escape')closeSensPanel()}
-    function openSensPanel(side,anchor){
+    window.clApplySens=function(){['south','north'].forEach(function(s2){var P=mic[s2];if(P&&P.applySens)P.applySens()})};
+    /* opts: value (0-100), anchor (element), live (this conversation is the open one), onInput(v) while dragging, onSave(v) on release */
+    window.clSensPanel=function(opts){
         closeSensPanel();
-        var P=mic[side];if(!P)return;
-        var d=document.createElement('div');d.id='sens-panel';d.setAttribute('role','dialog');d.setAttribute('aria-label','Mic sensitivity, '+side);
-        d.innerHTML='<div class="sp-t">Mic sensitivity</div><div class="sp-bar"><i id="sp-fill"></i></div>'+
+        var d=document.createElement('div');d.id='sens-panel';d.setAttribute('role','dialog');d.setAttribute('aria-label','Mic sensitivity');
+        d.innerHTML='<div class="sp-t">Mic sensitivity for this conversation</div><div class="sp-bar"><i id="sp-fill"></i></div>'+
             '<input id="sp-range" type="range" min="0" max="100" step="1" aria-label="Mic sensitivity">'+
             '<div class="sp-l"><span>Normal</span><span>Boost</span><span>Far or soft voice</span></div><div class="sp-n" id="sp-note"></div><button type="button" id="sp-done">Done</button>';
         document.body.appendChild(d);
         var r=d.querySelector('#sp-range'),note=d.querySelector('#sp-note'),fill=d.querySelector('#sp-fill');
         function words(v){return v>=80?'Far or soft voice: louder, and the phone stops trimming faint sounds (more room noise)':v>=15?'Boost: quieter voices are louder':'Normal'}
-        r.value=String(P.getSens());note.textContent=words(+r.value);
-        var onSens=function(){P.setSens(+r.value);note.textContent=words(+r.value);remoteLog('mic_sens',{side:side,v:+r.value,shared:!!isSbs()})};r.addEventListener('input',onSens);r.addEventListener('change',onSens);
-        d.querySelector('#sp-done').addEventListener('click',closeSensPanel);
-        var br=anchor.getBoundingClientRect(),w=d.offsetWidth,h=d.offsetHeight;
+        r.value=String(Math.max(0,Math.min(100,Number(opts.value)||0)));note.textContent=words(+r.value);
+        var timer=null;
+        function save(){clearTimeout(timer);timer=null;Promise.resolve(opts.onSave&&opts.onSave(+r.value)).catch(function(e){diag('mic sensitivity not saved: '+(e&&e.message||e),true)});remoteLog('mic_sens',{v:+r.value,room:true})}
+        r.addEventListener('input',function(){note.textContent=words(+r.value);if(opts.onInput)opts.onInput(+r.value);clearTimeout(timer);timer=setTimeout(save,400)});
+        r.addEventListener('change',save);
+        d.querySelector('#sp-done').addEventListener('click',function(){if(timer)save();closeSensPanel()});
+        d._flush=function(){if(timer)save()};
+        var br=opts.anchor.getBoundingClientRect(),w=d.offsetWidth,h=d.offsetHeight;
         var left=Math.max(12,Math.min(window.innerWidth-w-12,br.left+br.width/2-w/2));
         var top=br.top-h-10;if(top<8)top=Math.min(window.innerHeight-h-8,br.bottom+10);
         d.style.left=left+'px';d.style.top=top+'px';
         var lvl=0;
         (function tick(){
             if(!document.getElementById('sens-panel'))return;
-            var a=P.analyser;
+            var a=opts.live&&mic.south&&mic.south.analyser;
             if(a){var buf=new Uint8Array(a.fftSize);a.getByteTimeDomainData(buf);var sum=0;for(var i=0;i<buf.length;i++){var v=(buf[i]-128)/128;sum+=v*v}var rms=Math.sqrt(sum/buf.length),t=Math.min(1,Math.log10(1+rms*9));lvl+=(t-lvl)*(t>lvl?0.9:0.18);fill.style.width=Math.round(lvl*100)+'%'}
-            else{fill.style.width='0';if(!note.dataset.off){note.dataset.off=1;note.textContent=words(+r.value)+' · turn the microphone on to see the level'}}
+            else{fill.style.width='0';if(!note.dataset.off){note.dataset.off=1;note.textContent=words(+r.value)+' · applies when you are back in the conversation'}}
             sensRaf=requestAnimationFrame(tick);
         })();
         document.addEventListener('pointerdown',sensOutside,true);document.addEventListener('keydown',sensKey,true);
         r.focus();
-    }
+    };
     function buildStrip(side){
         var strip=document.getElementById('strip-'+side);
         strip.innerHTML=
@@ -2964,14 +2968,6 @@ function dgLangParam(room) {
               '<button type="button" class="clearbtn" aria-label="Clear">✕</button></span>'+
             '<button type="button" class="ctl sendbtn" aria-label="Send">'+SEND_BIG+'</button>';
 
-        (function(btn){
-            var timer=null;
-            function cancel(){clearTimeout(timer);timer=null}
-            btn.addEventListener('pointerdown',function(){cancel();timer=setTimeout(function(){timer=null;btn._lp=true;openSensPanel(side,btn)},550)});
-            ['pointerup','pointercancel','pointerleave'].forEach(function(ev){btn.addEventListener(ev,cancel)});
-            btn.addEventListener('contextmenu',function(e){e.preventDefault()});
-            btn.addEventListener('click',function(e){if(btn._lp){btn._lp=false;e.stopImmediatePropagation();e.preventDefault()}},true);      // the release after a long press is not a mute toggle
-        })(strip.querySelector('.micbtn'));
         strip.querySelector('.micbtn').addEventListener('click',function(){
             if(INPUT.owner===side&&INPUT.mode==='mic')teardown('mic-toggle-off');
             else if(!window.audioTurn.toggleMute(side))requestInput(side,'mic');
@@ -3133,6 +3129,11 @@ var portal=(function(){
  function defaults(){return {layout:'h2h',southLang:'en',northLang:'th',southBg:'#eff6ff',northBg:'#f0fdf4',fontColor:'#0f172a',fontSize:15,chatWidth:82}}
  function title(r){return r.label||(LANG_NAMES[r.southLang]||r.southLang)+' ↔ '+(LANG_NAMES[r.northLang]||r.northLang)}
  function pair(r){return 'South: '+(LANG_NAMES[r.southLang]||r.southLang)+' · North: '+(LANG_NAMES[r.northLang]||r.northLang)}
+ function openMicSens(r,btn){
+  var isActive=!!(active&&active.id===r.id);
+  window.clSensPanel({value:typeof r.micSens==='number'?r.micSens:0,anchor:btn,live:isActive,
+   onInput:function(v){if(isActive){active.micSens=v;ROOM.micSens=v;window.ROOM=ROOM;window.clApplySens()}},
+   onSave:async function(v){await change('rooms',r.id,function(old){if(!old||old.trashedAt)return;old.micSens=v;old.updatedAt=Date.now();old.revision++;return old});r.micSens=v;btn.textContent='Mic'+(v>0?' '+Math.round(v)+'%':'');if(isActive){active.micSens=v;ROOM.micSens=v;window.ROOM=ROOM;window.clApplySens()}}})}
  async function toggleLayout(r){teardown('layout');var next=r.layout==='sbs'?'h2h':'sbs';await change('rooms',r.id,function(old){if(!old||old.trashedAt)return;old.layout=next;old.updatedAt=Date.now();old.revision++;return old});await refresh(r.id)}
  function fresh(fields){return Object.assign(defaults(),fields,{id:crypto.randomUUID(),createdAt:Date.now(),updatedAt:Date.now(),messages:[],drafts:{},scroll:{},revision:1})}
  function setActive(r){active=r;ROOM=r||Object.assign(defaults(),{id:'',label:'Chatlink'});HIST=r?r.messages:[];window.ROOM=ROOM;document.body.classList.toggle('cl-empty-room',!r);$('cl-welcome').hidden=!!r;$('cl-room-title').textContent=r?title(r):'Chatlink';$('cl-room-pair').textContent=r?pair(r):'Device owner · South';applyRoomStyle();sessionTts={south:false,north:false};['south','north'].forEach(function(s){paintTts(s);resetComposition(s);shifted[s]=false;numMode[s]=false;var d=r&&r.drafts&&r.drafts[s];var i=inputEl(s);i.value=d?d.text:'';var a=Math.min(d?d.start:0,i.value.length),b=Math.min(d?d.end:0,i.value.length);i.setSelectionRange(a,b);updateClear(s);});pages={south:100,north:100};renderAll();if(r){['south','north'].forEach(function(s){if(r.scroll&&r.scroll[s]!=null)$('tx-'+s).scrollTop=r.scroll[s]});loadAssets(r);}freeze();}
@@ -3147,7 +3148,7 @@ var portal=(function(){
  async function refresh(id){var r=await read('rooms',id);if(r&&active&&active.id===id&&!r.trashedAt){active=r;ROOM=r;window.ROOM=r;HIST=r.messages;renderAll();}if(opened&&view==='list')await list();}
  async function list(trash){view=trash?'trash':'list';$('cl-heading').textContent=trash?'Trash':'Conversations';$('cl-body').replaceChildren();rooms=await read('rooms');var visible=rooms.filter(function(r){return !!r.trashedAt===!!trash}).sort(function(a,b){return (b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt)});var host=$('cl-body');if(!writer)host.appendChild(node('p','This page is read-only while another Chatlink tab is open. Close the other tab and reload.','cl-banner'));
   if(!visible.length){var empty=node('div',null,'cl-empty');empty.append(node('h2',trash?'Nothing in Trash':'A place for every conversation'),node('p',trash?'Removed conversations can be restored here.':'Tap + to start. Choose a language for each side.'));host.appendChild(empty);}
-  visible.forEach(function(r){var row=node('div',null,'cl-room'+(active&&r.id===active.id?' active':''));var go=button('',function(){return trash?restore(r):select(r.id)},'cl-room-open');go.dataset.roomId=r.id;go.disabled=!writer;go.append(node('span',title(r),'cl-room-name'),node('span',pair(r)+'\n'+(r.messages||[]).length+' messages','cl-room-sub'));if(active&&r.id===active.id)go.setAttribute('aria-current','true');row.appendChild(go);var edit=button(trash?'Restore':'⋯',function(){return trash?restore(r):editRoom(r)},'cl-icon');edit.setAttribute('aria-label',(trash?'Restore ':'Edit ')+title(r));edit.disabled=!writer;if(!trash){var lay=button(r.layout==='sbs'?'SBS':'H2H',function(){return toggleLayout(r)},'cl-layout');lay.setAttribute('aria-label','Layout: '+(r.layout==='sbs'?'side by side':'head to head')+'. Tap to change.');lay.disabled=!writer;row.appendChild(lay)}row.appendChild(edit);if(trash){var purge=button('Delete',function(){return purgeRoom(r)},'cl-danger');purge.disabled=!writer;row.appendChild(purge)}host.appendChild(row);});
+  visible.forEach(function(r){var row=node('div',null,'cl-room'+(active&&r.id===active.id?' active':''));var go=button('',function(){return trash?restore(r):select(r.id)},'cl-room-open');go.dataset.roomId=r.id;go.disabled=!writer;go.append(node('span',title(r),'cl-room-name'),node('span',pair(r)+'\n'+(r.messages||[]).length+' messages','cl-room-sub'));if(active&&r.id===active.id)go.setAttribute('aria-current','true');row.appendChild(go);var edit=button(trash?'Restore':'⋯',function(){return trash?restore(r):editRoom(r)},'cl-icon');edit.setAttribute('aria-label',(trash?'Restore ':'Edit ')+title(r));edit.disabled=!writer;if(!trash){var lay=button(r.layout==='sbs'?'SBS':'H2H',function(){return toggleLayout(r)},'cl-layout');lay.setAttribute('aria-label','Layout: '+(r.layout==='sbs'?'side by side':'head to head')+'. Tap to change.');lay.disabled=!writer;row.appendChild(lay);var mc=button('Mic'+(r.micSens>0?' '+Math.round(r.micSens)+'%':''),function(){return openMicSens(r,mc)},'cl-mic');mc.setAttribute('aria-label','Mic sensitivity for this conversation'+(r.micSens>0?', '+Math.round(r.micSens)+' percent':', normal')+'. Tap to change.');mc.disabled=!writer;row.appendChild(mc)}row.appendChild(edit);if(trash){var purge=button('Delete',function(){return purgeRoom(r)},'cl-danger');purge.disabled=!writer;row.appendChild(purge)}host.appendChild(row);});
   if(trash)host.appendChild(button('Back to conversations',function(){return list()}));
  }
  /* r16: API keys are masked text fields, not password fields, so the browser never offers to save them as passwords. */

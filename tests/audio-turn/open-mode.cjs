@@ -579,42 +579,29 @@ test('one path: the speech service is connected only after audio is really runni
  await page.waitForFunction(()=>mic.south.active&&mic.north.active,null,{timeout:5000});
  assert.equal(await page.evaluate(()=>debugLog.filter(e=>e.ev==='dg_close').length),0,'no hang-up for lack of audio');
 });
-test('sensitivity: long-press a microphone opens a slider; it sets the gain, persists, and the release is not a mute toggle',async({page})=>{
- await openRoom(page,'Sens');
- const b=await page.locator('#strip-south .micbtn').boundingBox();
- await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(800);await page.mouse.up();
- await page.locator('#sens-panel').waitFor();
- assert.equal(await page.evaluate(()=>audioTurn.state().muted.south),false,'still listening after the long press');
- await page.locator('#sp-range').fill('100');
- assert.equal(await page.evaluate(()=>mic.south.gain.gain.value),4,'far end = 4x');
- assert.equal(await page.evaluate(()=>mic.north.gain.gain.value),1,'the other side is untouched');
- await page.locator('#sp-range').fill('0');
- assert.equal(await page.evaluate(()=>mic.south.gain.gain.value),1,'Normal = 1x');
- await page.locator('#sp-range').fill('50');
- await page.locator('#sp-done').click();
- assert.equal(await page.locator('#sens-panel').count(),0,'closed');
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('chat_test_sens')).south),50,'saved on this device');
- await page.locator('#strip-south .micbtn').click();                    // an ordinary tap still mutes
- assert.equal(await page.evaluate(()=>audioTurn.state().muted.south),true);
-});
 
-test('sensitivity: side by side has ONE setting for both listeners, and it is still there after Done and after a reload (owner 14 Dec)',async({page})=>{
- await openRoom(page,'SensSbs');await menu(page);
- await page.locator('.cl-room',{hasText:'SensSbs'}).locator('.cl-layout').click();await page.waitForFunction(()=>document.body.classList.contains('sbs'));
- await page.locator('#cl-close').click();await page.waitForFunction(()=>!document.body.classList.contains('cl-open'));
+test('sensitivity: a Mic button on the conversation card opens the slider; the value is saved on that conversation, applies to both listeners, survives Done and a reload, and does not leak into another conversation (owner 14 Dec)',async({page})=>{
+ await openRoom(page,'SensRoom');
  await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:5000});
- const b=await page.locator('#strip-south .micbtn').boundingBox();
- await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(800);await page.mouse.up();
+ await menu(page);
+ await page.locator('.cl-room',{hasText:'SensRoom'}).locator('.cl-mic').click();
  await page.locator('#sens-panel').waitFor();
  await page.locator('#sp-range').fill('70');
- assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value].map(x=>Math.round(x*100)/100)),[3.1,3.1],'both listeners follow the one setting');
+ assert.equal(await page.evaluate(()=>ROOM.micSens),70,'the open conversation has the setting at once');
  await page.locator('#sp-done').click();
- assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value].map(x=>Math.round(x*100)/100)),[3.1,3.1],'still set after Done');
+ assert.equal(await page.locator('#sens-panel').count(),0,'closed');
+ await page.waitForFunction(()=>{const el=[...document.querySelectorAll('.cl-room')].find(e=>e.textContent.includes('SensRoom'));return el&&/70%/.test(el.querySelector('.cl-mic').textContent)},null,{timeout:4000});
+ await page.locator('#cl-close').click();await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:6000});
+ assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value].map(x=>Math.round(x*100)/100)),[3.1,3.1],'both listeners use it when you are back in the conversation');
  await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.chatlinkReady==='true');
  await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:8000});
  assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value].map(x=>Math.round(x*100)/100)),[3.1,3.1],'still set after a reload');
- const b2=await page.locator('#strip-south .micbtn').boundingBox();
- await page.mouse.move(b2.x+b2.width/2,b2.y+b2.height/2);await page.mouse.down();await page.waitForTimeout(800);await page.mouse.up();
+ await menu(page);
+ await page.locator('.cl-room',{hasText:'SensRoom'}).locator('.cl-mic').click();
  await page.locator('#sens-panel').waitFor();
  assert.equal(await page.locator('#sp-range').inputValue(),'70','the slider reopens where it was left');
+ await page.locator('#sp-done').click();
+ await create(page,'OtherRoom');
+ await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:6000});
+ assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value]),[1,1],'another conversation starts at Normal');
 });
