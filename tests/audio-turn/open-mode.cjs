@@ -597,3 +597,24 @@ test('sensitivity: long-press a microphone opens a slider; it sets the gain, per
  await page.locator('#strip-south .micbtn').click();                    // an ordinary tap still mutes
  assert.equal(await page.evaluate(()=>audioTurn.state().muted.south),true);
 });
+
+test('sensitivity: side by side has ONE setting for both listeners, and it is still there after Done and after a reload (owner 14 Dec)',async({page})=>{
+ await openRoom(page,'SensSbs');await menu(page);
+ await page.locator('.cl-room',{hasText:'SensSbs'}).locator('.cl-layout').click();await page.waitForFunction(()=>document.body.classList.contains('sbs'));
+ await page.locator('#cl-close').click();await page.waitForFunction(()=>!document.body.classList.contains('cl-open'));
+ await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:5000});
+ const b=await page.locator('#strip-south .micbtn').boundingBox();
+ await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(800);await page.mouse.up();
+ await page.locator('#sens-panel').waitFor();
+ await page.locator('#sp-range').fill('70');
+ assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value].map(x=>Math.round(x*100)/100)),[3.1,3.1],'both listeners follow the one setting');
+ await page.locator('#sp-done').click();
+ assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value].map(x=>Math.round(x*100)/100)),[3.1,3.1],'still set after Done');
+ await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.chatlinkReady==='true');
+ await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:8000});
+ assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value].map(x=>Math.round(x*100)/100)),[3.1,3.1],'still set after a reload');
+ const b2=await page.locator('#strip-south .micbtn').boundingBox();
+ await page.mouse.move(b2.x+b2.width/2,b2.y+b2.height/2);await page.mouse.down();await page.waitForTimeout(800);await page.mouse.up();
+ await page.locator('#sens-panel').waitFor();
+ assert.equal(await page.locator('#sp-range').inputValue(),'70','the slider reopens where it was left');
+});
