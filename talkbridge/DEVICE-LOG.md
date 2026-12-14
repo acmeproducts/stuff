@@ -1,6 +1,6 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-14T13:56:57Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-14T13:57:29Z, every 30s. Newest at the bottom.
 
 ```
 07:02:39.651 [desktop-4bk] p3_sub_existing {"key":"match"}
