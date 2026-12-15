@@ -34,19 +34,20 @@
 </div>
 
 <script type="module">
+'use strict';
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js";
-window.THREE = THREE; // expose for any legacy code
+window.THREE = THREE; // expose globally for any legacy code
 
 // ---------- Config ----------
 const LEVELS = 5;               // number of pre‑baked levels (0 = finest)
-const TILE_SIZE = 256;         // size of each level texture (square)
+const TILE_SIZE = 256;          // size of each level texture (square)
 const SCALE_FACTOR = 3;        // each level is 1/3 the size of the previous
 const ZOOM_IN_THRESHOLD = 3.0; // when to wrap to finer level
 const ZOOM_OUT_THRESHOLD = 1/3;// when to wrap to coarser level
 
 // ---------- State ----------
 let currentLevel = 0;           // 0 = finest detail
-let scale = 1;                  // world scale applied to the plane
+let scale = 1;                 // world scale applied to the plane
 let planeMesh;
 let textures = [];
 
@@ -125,7 +126,7 @@ function setLevel(newLevel){
   planeMesh.material.map = textures[currentLevel];
   planeMesh.material.map.needsUpdate = true;
 
-  // target world scale for this level
+  // compute target world scale for this level
   const targetScale = Math.pow(SCALE_FACTOR, currentLevel);
   const factor = targetScale / scale;
   planeMesh.scale.setScalar(factor);
@@ -135,20 +136,24 @@ function setLevel(newLevel){
 }
 
 function zoom(factor){
-  const newScale = scale * factor;
-  if(factor>1 && newScale>ZOOM_IN_THRESHOLD && currentLevel>0){
-    // zooming in → finer level
-    setLevel(currentLevel-1);
-    scale = ZOOM_IN_THRESHOLD;
-  }else if(factor<1 && newScale<ZOOM_OUT_THRESHOLD && currentLevel<LEVELS-1){
-    // zooming out → coarser level
-    setLevel(currentLevel+1);
-    scale = ZOOM_OUT_THRESHOLD;
-  }else{
-    planeMesh.scale.multiplyScalar(factor);
-    scale = newScale;
+  try{
+    const newScale = scale * factor;
+    if(factor>1 && newScale>ZOOM_IN_THRESHOLD && currentLevel>0){
+      // zooming in → finer level
+      setLevel(currentLevel-1);
+      scale = ZOOM_IN_THRESHOLD;
+    }else if(factor<1 && newScale<ZOOM_OUT_THRESHOLD && currentLevel<LEVELS-1){
+      // zooming out → coarser level
+      setLevel(currentLevel+1);
+      scale = ZOOM_OUT_THRESHOLD;
+    }else{
+      planeMesh.scale.multiplyScalar(factor);
+      scale = newScale;
+    }
+    updateReadout();
+  }catch(e){
+    err('Zoom error:', e);
   }
-  updateReadout();
 }
 
 // ---------- UI ----------
