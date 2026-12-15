@@ -54,3 +54,8 @@ IMMUTABLE WORKING RULES
 DECISION LOG
 - 2026‑12‑15 08:30 UTC – Owner supplied only a GitHub PR link as the project description; plan created with placeholders and recommendations.  
 - 2026‑12‑15 09:45 UTC – Added initial HTML skeleton for Release 1.
+
+## RUN LOG (written by DevStream)
+| Date | Tab | Result | What | Commit |
+|---|---|---|---|---|
+| 2026-12-15 18:49 | Main | built projects/hoard.html | Built Release 1 – mobile‑first layout, diagnostics panel, and Start Demo button. | 38cee03 |
