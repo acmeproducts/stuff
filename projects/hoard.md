@@ -20,21 +20,21 @@ OPEN QUESTIONS
 PER‑RELEASE DETAILS
 
 **Release 1 – Scope**
-- **In‑Scope:** Mobile‑first HTML skeleton, responsive layout, in‑app diagnostics panel (FPS, GPU usage), simple “Start Demo” button.
-- **Out‑of‑Scope:** Full Three.js demo, advanced LOD, server‑side assets.
-- **Build Gates:** Verify on an Android Chrome device and an iOS Safari device that the page loads, the diagnostics panel updates, and the “Start Demo” button is tappable.
+- **In‑Scope:** Mobile‑first HTML skeleton, responsive layout, in‑app diagnostics panel (FPS, GPU usage), simple “Start Demo” button.  
+- **Out‑of‑Scope:** Full Three.js demo, advanced LOD, server‑side assets.  
+- **Build Gates:** Verify on an Android Chrome device and an iOS Safari device that the page loads, the diagnostics panel updates, and the “Start Demo” button is tappable.  
 - **Backlog:** Asset loading strategy, WebGPU feature detection, fallback to WebGL.
 
 **Release 2 – Scope**
-- **In‑Scope:** Embed a trimmed version of the `webgpu_compute_army` example; UI controls for soldier count (e.g., 10 k, 100 k, 1 M) and shadow toggle.
-- **Out‑of‑Scope:** Full LOD pipeline, custom shaders beyond the example.
-- **Build Gates:** On the same devices as Release 1, confirm that the demo runs at ≥30 FPS for the lowest soldier count and that UI controls affect the scene in real time.
+- **In‑Scope:** Embed a trimmed version of the `webgpu_compute_army` example; UI controls for soldier count (e.g., 10 k, 100 k, 1 M) and shadow toggle.  
+- **Out‑of‑Scope:** Full LOD pipeline, custom shaders beyond the example.  
+- **Build Gates:** On the same devices as Release 1, confirm that the demo runs at ≥30 FPS for the lowest soldier count and that UI controls affect the scene in real time.  
 - **Backlog:** Performance profiling, additional LOD levels, sprite‑based distant rendering.
 
 **Release 3 – Scope**
-- **In‑Scope:** Polish UI (theme, icons), persistent settings, detailed diagnostics (CPU/GPU time, memory), optional WebGL fallback mode.
-- **Out‑of‑Scope:** Multiplayer or networking features.
-- **Build Gates:** User testing on at least three different mobile devices; verify that settings persist across page reloads and that the fallback mode works when WebGPU is unavailable.
+- **In‑Scope:** Polish UI (theme, icons), persistent settings, detailed diagnostics (CPU/GPU time, memory), optional WebGL fallback mode.  
+- **Out‑of‑Scope:** Multiplayer or networking features.  
+- **Build Gates:** User testing on at least three different mobile devices; verify that settings persist across page reloads and that the fallback mode works when WebGPU is unavailable.  
 - **Backlog:** Export screenshots, shareable links, analytics.
 
 FUTURE IDEAS
@@ -51,7 +51,7 @@ IMMUTABLE WORKING RULES
 - No stub data or fake assets; use real Three.js assets from the repository.
 
 DECISION LOG
-- 2026‑12‑15 08:30 UTC – Owner supplied only a GitHub PR link as the project description; plan created with placeholders and recommendations.  
+- 2026‑12‑15 08:30 UTC – Owner supplied only a GitHub PR link as the project description; plan created with placeholders and recommendations.
 
 APPENDIX
 - Authority order: The master plan (this file) is the sole source of truth. Chat history is secondary and may be overwritten by plan updates.
