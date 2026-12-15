@@ -124,3 +124,4 @@
 | 2026-12-15 18:47 | quilt.html | built quilt.html | Added full‑viewport plane geometry and extra debug logs; ensured textures are ready before Three.js init and that the render loop runs conti | 5cf2b72 |
 | 2026-12-15 18:48 | quilt.html | built quilt.html | Simplified the app to a plain white square on a black background as requested. | dfd06b7 |
 | 2026-12-15 18:51 | quilt.html | built quilt.html | Reset the project to a fresh simple white‑box page as requested. | bec16f5 |
+| 2026-12-15 18:54 | quilt.html | built quilt.html | Building the Sierpinski‑carpet tapestry with all levels pre‑baked before the first frame. | f665983 |
