@@ -55,8 +55,3 @@ DECISION LOG
 
 APPENDIX
 - Authority order: The master plan (this file) is the sole source of truth. Chat history is secondary and may be overwritten by plan updates.
-
-## RUN LOG (written by DevStream)
-| Date | Tab | Result | What | Commit |
-|---|---|---|---|---|
-| 2026-12-15 18:39 | Main | failed | I couldn't finish that one. Your app is unchanged. |  |
