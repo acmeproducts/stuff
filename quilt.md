@@ -119,3 +119,4 @@
 | 2026-12-14 16:56 | quilt.html | undone quilt.html | Fixed script loading and runtime errors so the app runs. | 8a60592 |
 | 2026-12-14 16:59 | quilt.html | built quilt.html | Fixed the missing Three.js import causing “THREE is not defined”. | ab6ea24 |
 | 2026-12-15 18:39 | quilt.html | built quilt.html | Fixed the “THREE is not defined” error by exposing Three.js as a global variable after import. | 00614c1 |
+| 2026-12-15 18:42 | quilt.html | built quilt.html | Added debug logging, fixed missing resize handling, ensured textures are loaded before Three.js init, and corrected level‑wrap logic so the  | 27246b6 |
