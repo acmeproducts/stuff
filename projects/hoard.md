@@ -55,5 +55,3 @@ DECISION LOG
 
 APPENDIX
 - Authority order: The master plan (this file) is the sole source of truth. Chat history is secondary and may be overwritten by plan updates.
-
----
