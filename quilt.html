@@ -40,13 +40,13 @@ window.THREE = THREE; // expose globally for any legacy code
 
 // ---------- Config ----------
 const LEVELS = 5;               // number of pre‑baked levels (0 = finest)
-const TILE_SIZE = 256;          // size of each level texture (square)
+const TILE_SIZE = 256;         // size of each level texture (square)
 const SCALE_FACTOR = 3;        // each level is 1/3 the size of the previous
 const ZOOM_IN_THRESHOLD = 3.0; // when to wrap to finer level
 const ZOOM_OUT_THRESHOLD = 1/3;// when to wrap to coarser level
 
 // ---------- State ----------
-let currentLevel = 0;           // 0 = finest detail
+let currentLevel = 0;          // 0 = finest detail
 let scale = 1;                 // world scale applied to the plane
 let planeMesh;
 let textures = [];
@@ -110,12 +110,14 @@ function initThree(){
   renderer.setSize(w, h);
   document.getElementById('app').appendChild(renderer.domElement);
 
-  const geometry = new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+  // Use a plane that fully covers the viewport
+  const planeSize = Math.max(w, h) * 1.2; // a bit larger to avoid edges
+  const geometry = new THREE.PlaneGeometry(planeSize, planeSize);
   const material = new THREE.MeshBasicMaterial({map:textures[0]});
   planeMesh = new THREE.Mesh(geometry, material);
   scene.add(planeMesh);
 
-  log('Three.js initialized');
+  log('Three.js initialized, plane size', planeSize);
 }
 
 // ---------- Zoom & Wrap ----------
@@ -139,11 +141,9 @@ function zoom(factor){
   try{
     const newScale = scale * factor;
     if(factor>1 && newScale>ZOOM_IN_THRESHOLD && currentLevel>0){
-      // zooming in → finer level
       setLevel(currentLevel-1);
       scale = ZOOM_IN_THRESHOLD;
     }else if(factor<1 && newScale<ZOOM_OUT_THRESHOLD && currentLevel<LEVELS-1){
-      // zooming out → coarser level
       setLevel(currentLevel+1);
       scale = ZOOM_OUT_THRESHOLD;
     }else{
@@ -175,7 +175,11 @@ function onResize(){
   camera.top = h/2; camera.bottom = -h/2;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
-  log('Resized to', w, h);
+  // adjust plane size to keep full coverage
+  const planeSize = Math.max(w, h) * 1.2;
+  planeMesh.geometry.dispose();
+  planeMesh.geometry = new THREE.PlaneGeometry(planeSize, planeSize);
+  log('Resized to', w, h, 'plane size', planeSize);
 }
 window.addEventListener('resize', onResize);
 
