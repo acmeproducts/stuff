@@ -2,7 +2,8 @@ TURN/STAGE LEDGER
 | Turn | Stage | Status | Notes |
 |------|-------|--------|-------|
 | 1 | Planning | ✅ | Created initial plan file |
-| 2 | TBD | ⏳ | Next build will append a row here |
+| 2 | Build Release 1 | ✅ | Added HTML skeleton, responsive layout, diagnostics panel, and start button |
+| 3 | TBD | ⏳ | Next build will append a row here |
 
 RELEASES
 1. **Release 1** – Basic mobile‑first layout, placeholder UI, and in‑app diagnostics.  
@@ -51,7 +52,5 @@ IMMUTABLE WORKING RULES
 - No stub data or fake assets; use real Three.js assets from the repository.
 
 DECISION LOG
-- 2026‑12‑15 08:30 UTC – Owner supplied only a GitHub PR link as the project description; plan created with placeholders and recommendations.
-
-APPENDIX
-- Authority order: The master plan (this file) is the sole source of truth. Chat history is secondary and may be overwritten by plan updates.
+- 2026‑12‑15 08:30 UTC – Owner supplied only a GitHub PR link as the project description; plan created with placeholders and recommendations.  
+- 2026‑12‑15 09:45 UTC – Added initial HTML skeleton for Release 1.
