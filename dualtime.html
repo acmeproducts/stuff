@@ -576,16 +576,13 @@
       margin-top: 14px;
     }
 
-    .invite-fab { position: fixed; left: 50%; bottom: calc(14px + var(--safe-bottom)); transform: translateX(-50%); z-index: 20; padding: 11px 20px; background: var(--panel-strong); border-color: var(--line-strong); color: var(--text); font-weight: 600; backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass); }
-    .invite-fab:active { transform: translateX(-50%) translateY(1px); }
+    .invite-fab { position: fixed; right: 12px; top: calc(12px + var(--safe-top)); z-index: 20; padding: 11px 22px; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.28); color: var(--text); font-weight: 600; letter-spacing: .03em; box-shadow: 0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.25); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }
     .share-h { margin: 18px 0 8px; font-size: 0.82rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
     .share-note { font-size: 0.82rem; color: var(--muted); line-height: 1.45; margin: 4px 0 10px; }
     .btn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .btn-grid .wide { grid-column: 1 / -1; }
     #shareSheetMode textarea { width: 100%; min-height: 56px; resize: vertical; }
     #shareSheetMode input[type="text"], #shareSheetMode input[type="url"], #shareSheetMode textarea, #shareSheetMode select { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.05); color: var(--text); font: inherit; }
-    .seg3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
-    .seg3 button.on { border-color: var(--accent); color: var(--accent); }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -706,7 +703,7 @@
     </div>
   </div>
 
-  <button id="inviteBtn" class="invite-fab" type="button">📅 Invite</button>
+  <button id="inviteBtn" class="invite-fab" type="button">Invite</button>
 
   <div id="drawerBackdrop" class="drawer-backdrop"></div>
   <aside id="drawer" class="drawer" aria-hidden="true">
@@ -796,11 +793,18 @@
           <div id="zoneResults" class="result-list"></div>
         </div>
         <div id="shareSheetMode" style="display:none">
-          <div class="share-h">Your calendar</div>
-          <div class="seg3">
-            <button type="button" data-cal="google" class="on">Google</button>
-            <button type="button" data-cal="outlook">Outlook</button>
-            <button type="button" data-cal="apple">iPhone / other</button>
+          <div class="field">
+            <label for="evTitle">Event name</label>
+            <input id="evTitle" type="text" autocomplete="off" placeholder="Call" />
+          </div>
+          <div class="field">
+            <label for="evCal">Invite type</label>
+            <select id="evCal">
+              <option value="google">Google Calendar</option>
+              <option value="outlook">Outlook</option>
+              <option value="apple">iPhone Calendar</option>
+              <option value="android">Android Calendar</option>
+            </select>
           </div>
           <div class="field">
             <label for="evDuration">Length</label>
@@ -811,7 +815,7 @@
             </select>
           </div>
           <div class="share-note">Your calendar: <b id="shLocalWhen"></b><br>They see: <b id="shRemoteWhen"></b></div>
-          <button id="sendInvite" type="button" style="width:100%">Create invite</button>
+          <button id="sendInvite" type="button" style="width:100%">Invite</button>
           <div id="shareStatus" class="share-note"></div>
         </div>
         <div id="timeSheetMode">
@@ -1300,8 +1304,8 @@
         }
         const isPm = hour24 >= 12;
         return isPm ?
-          { fill: 'rgba(7,12,20,0.88)', stroke: 'rgba(255,255,255,0.12)', text: 'rgba(244,247,255,0.98)' } :
-          { fill: 'rgba(255,255,255,0.92)', stroke: 'rgba(12,18,28,0.14)', text: 'rgba(8,12,20,0.92)' };
+          { fill: 'rgba(255,255,255,0.92)', stroke: 'rgba(12,18,28,0.14)', text: 'rgba(8,12,20,0.92)' } :
+          { fill: 'rgba(7,12,20,0.88)', stroke: 'rgba(255,255,255,0.12)', text: 'rgba(244,247,255,0.98)' };
       }
 
       function appendBackground(svg, cx, cy, outerMostRadius) {
@@ -1589,14 +1593,14 @@
       /* ---------- Invite / calendar ---------- */
       const $ = function (id) { return document.getElementById(id); };
       const INV_KEY = 'dualtime-invite-v1';
-      const inv = { cal: 'google', mins: 60 };
+      const inv = { cal: 'google', mins: 60, title: '' };
       try { Object.assign(inv, JSON.parse(localStorage.getItem(INV_KEY) || '{}')); } catch (e) {}
 
       function saveInv() { try { localStorage.setItem(INV_KEY, JSON.stringify(inv)); } catch (e) {} }
 
       function evData() {
         const start = new Date(Math.floor(getInstant().getTime() / 60000) * 60000);
-        return { start: start, end: new Date(start.getTime() + inv.mins * 60000) };
+        return { start: start, end: new Date(start.getTime() + inv.mins * 60000), title: (inv.title || '').trim() || 'Call' };
       }
 
       function whenText(date, zone) {
@@ -1631,9 +1635,9 @@
           'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dual Time//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
           'BEGIN:VEVENT', 'UID:dualtime-' + ev.start.getTime() + '@dualtime',
           'DTSTAMP:' + icsStamp(new Date()), 'DTSTART:' + icsStamp(ev.start), 'DTEND:' + icsStamp(ev.end),
-          'SUMMARY:' + icsEsc('Call'),
+          'SUMMARY:' + icsEsc(ev.title),
           'DESCRIPTION:' + icsEsc(bodyText(ev)),
-          'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Call', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'
+          'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(ev.title), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'
         ];
         return rows.map(icsFold).join('\r\n') + '\r\n';
       }
@@ -1642,7 +1646,7 @@
 
       function sendInvite() {
         const ev = evData();
-        const title = 'Call';
+        const title = ev.title;
         if (inv.cal === 'google') {
           window.open('https://calendar.google.com/calendar/render?action=TEMPLATE'
             + '&text=' + encodeURIComponent(title)
@@ -1657,26 +1661,24 @@
             + '&enddt=' + encodeURIComponent(ev.end.toISOString())
             + '&body=' + encodeURIComponent(bodyText(ev)), '_blank');
           shStatus('Add your guest there, then Send.');
+        } else if (inv.cal === 'android') {
+          window.location.href = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event;'
+            + 'S.title=' + encodeURIComponent(title) + ';'
+            + 'S.description=' + encodeURIComponent(bodyText(ev)) + ';'
+            + 'l.beginTime=' + ev.start.getTime() + ';l.endTime=' + ev.end.getTime() + ';end';
+          shStatus('Add your guest in your calendar, then Save.');
         } else {
-          const file = new File([buildIcs()], 'invite.ics', { type: 'text/calendar' });
-          const url = URL.createObjectURL(file);
-          const a = document.createElement('a');
-          a.href = url; a.download = 'invite.ics';
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-          shStatus('Open the downloaded file, add your guest, save.');
+          window.location.href = URL.createObjectURL(new Blob([buildIcs()], { type: 'text/calendar' }));
+          shStatus('Tap Add to Calendar, add your guest, then Save.');
         }
       }
 
       function bindShare() {
         $('evDuration').value = String(inv.mins);
-        document.querySelectorAll('[data-cal]').forEach(function (b) {
-          b.classList.toggle('on', b.getAttribute('data-cal') === inv.cal);
-          b.addEventListener('click', function () {
-            inv.cal = b.getAttribute('data-cal'); saveInv();
-            document.querySelectorAll('[data-cal]').forEach(function (x) { x.classList.toggle('on', x === b); });
-          });
-        });
+        $('evCal').value = inv.cal;
+        $('evTitle').value = inv.title;
+        $('evCal').addEventListener('change', function () { inv.cal = $('evCal').value; saveInv(); });
+        $('evTitle').addEventListener('input', function () { inv.title = $('evTitle').value; saveInv(); });
         $('inviteBtn').addEventListener('click', function () { openSheet('share', 'local'); });
         $('evDuration').addEventListener('change', function () { inv.mins = Number($('evDuration').value) || 60; saveInv(); refreshShareLabels(); });
         $('sendInvite').addEventListener('click', sendInvite);
