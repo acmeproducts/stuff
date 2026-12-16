@@ -125,3 +125,4 @@
 | 2026-12-15 18:48 | quilt.html | built quilt.html | Simplified the app to a plain white square on a black background as requested. | dfd06b7 |
 | 2026-12-15 18:51 | quilt.html | built quilt.html | Reset the project to a fresh simple white‑box page as requested. | bec16f5 |
 | 2026-12-15 18:54 | quilt.html | built quilt.html | Building the Sierpinski‑carpet tapestry with all levels pre‑baked before the first frame. | f665983 |
+| 2026-12-16 03:02 | quilt.html | built quilt.html | Updated the plan ledger and built the Sierpinski‑carpet tapestry with all levels pre‑baked, seamless infinite zoom, and full‑viewport covera | be67e72 |
