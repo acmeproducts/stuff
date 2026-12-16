@@ -2,4 +2,4 @@
 |------|-------|--------|-------|
 | 10 | Failure handling | ✅ | Recorded that the previous build did not meet requirements; added next steps to implement the real app functionality |
 | 11 | Build next version | ⏳ | Implement actual army demo with UI controls, soldier‑count display, and proper WebGPU integration |
-</code>
+| 12 | Record failure & plan | ✅ | Noted that the user rejected the placeholder cube demo; planning to implement the intended app features. |
