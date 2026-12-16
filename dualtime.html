@@ -584,6 +584,8 @@
     .btn-grid .wide { grid-column: 1 / -1; }
     #shareSheetMode textarea { width: 100%; min-height: 56px; resize: vertical; }
     #shareSheetMode input[type="text"], #shareSheetMode input[type="url"], #shareSheetMode textarea, #shareSheetMode select { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.05); color: var(--text); font: inherit; }
+    .seg3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+    .seg3 button.on { border-color: var(--accent); color: var(--accent); }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -794,45 +796,22 @@
           <div id="zoneResults" class="result-list"></div>
         </div>
         <div id="shareSheetMode" style="display:none">
-          <div class="field">
-            <label for="evTitle">Title</label>
-            <input id="evTitle" type="text" value="Call" />
+          <div class="share-h">Your calendar</div>
+          <div class="seg3">
+            <button type="button" data-cal="google" class="on">Google</button>
+            <button type="button" data-cal="outlook">Outlook</button>
+            <button type="button" data-cal="apple">iPhone / other</button>
           </div>
           <div class="field">
             <label for="evDuration">Length</label>
             <select id="evDuration">
               <option value="15">15 min</option><option value="30">30 min</option>
-              <option value="45">45 min</option><option value="60" selected>1 hour</option>
+              <option value="45">45 min</option><option value="60">1 hour</option>
               <option value="90">1.5 hours</option><option value="120">2 hours</option>
             </select>
           </div>
-          <div class="field">
-            <label for="evNotes">Notes</label>
-            <textarea id="evNotes" placeholder="Optional"></textarea>
-          </div>
-
-          <div class="share-h">Meeting link</div>
-          <div class="field">
-            <input id="evUrl" type="url" inputmode="url" placeholder="https://meet.google.com/…" />
-          </div>
-
-          <div class="share-h">My calendar · <span id="shLocalWhen"></span></div>
-          <div class="btn-grid">
-            <button id="addMineIcs" type="button" class="wide">iPhone · Android · Outlook (.ics)</button>
-            <button id="addMineGoogle" type="button">Google Calendar</button>
-            <button id="addMineOutlook" type="button">Outlook.com</button>
-          </div>
-
-          <div class="share-h">Send invite · <span id="shRemoteWhen"></span></div>
-          <div class="btn-grid">
-            <button id="sendShare" type="button" class="wide">Share…</button>
-            <button id="sendIcs" type="button">Invite file (.ics)</button>
-            <button id="sendGoogle" type="button">Google link</button>
-            <button id="sendWhatsApp" type="button">WhatsApp</button>
-            <button id="sendEmail" type="button">Email</button>
-            <button id="sendSms" type="button">Text</button>
-            <button id="sendCopy" type="button">Copy message</button>
-          </div>
+          <div class="share-note">Your calendar: <b id="shLocalWhen"></b><br>They see: <b id="shRemoteWhen"></b></div>
+          <button id="sendInvite" type="button" style="width:100%">Create invite</button>
           <div id="shareStatus" class="share-note"></div>
         </div>
         <div id="timeSheetMode">
@@ -1609,17 +1588,15 @@
 
       /* ---------- Invite / calendar ---------- */
       const $ = function (id) { return document.getElementById(id); };
+      const INV_KEY = 'dualtime-invite-v1';
+      const inv = { cal: 'google', mins: 60 };
+      try { Object.assign(inv, JSON.parse(localStorage.getItem(INV_KEY) || '{}')); } catch (e) {}
+
+      function saveInv() { try { localStorage.setItem(INV_KEY, JSON.stringify(inv)); } catch (e) {} }
 
       function evData() {
         const start = new Date(Math.floor(getInstant().getTime() / 60000) * 60000);
-        const mins = Number($('evDuration').value) || 60;
-        return {
-          start: start,
-          end: new Date(start.getTime() + mins * 60000),
-          title: ($('evTitle').value || 'Call').trim(),
-          notes: $('evNotes').value.trim(),
-          url: $('evUrl').value.trim()
-        };
+        return { start: start, end: new Date(start.getTime() + inv.mins * 60000) };
       }
 
       function whenText(date, zone) {
@@ -1644,105 +1621,65 @@
         return out.join('\r\n');
       }
 
-      function bodyText(ev, zone, otherZone) {
-        const lines = [];
-        if (ev.notes) lines.push(ev.notes, '');
-        lines.push('Your time: ' + whenText(ev.start, zone));
-        lines.push('Their time: ' + whenText(ev.start, otherZone));
-        if (ev.url) lines.push('', 'Join: ' + ev.url);
-        return lines.join('\n');
+      function bodyText(ev) {
+        return 'Your time: ' + whenText(ev.start, state.localZone) + '\nTheir time: ' + whenText(ev.start, state.remoteZone);
       }
 
-      function buildIcs(zone, otherZone, uid) {
+      function buildIcs() {
         const ev = evData();
         const rows = [
           'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dual Time//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-          'X-WR-TIMEZONE:' + zone,
-          'BEGIN:VEVENT',
-          'UID:' + uid,
-          'DTSTAMP:' + icsStamp(new Date()),
-          'DTSTART:' + icsStamp(ev.start),
-          'DTEND:' + icsStamp(ev.end),
-          'SUMMARY:' + icsEsc(ev.title),
-          'DESCRIPTION:' + icsEsc(bodyText(ev, zone, otherZone))
+          'BEGIN:VEVENT', 'UID:dualtime-' + ev.start.getTime() + '@dualtime',
+          'DTSTAMP:' + icsStamp(new Date()), 'DTSTART:' + icsStamp(ev.start), 'DTEND:' + icsStamp(ev.end),
+          'SUMMARY:' + icsEsc('Call'),
+          'DESCRIPTION:' + icsEsc(bodyText(ev)),
+          'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Call', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'
         ];
-        if (ev.url) { rows.push('LOCATION:' + icsEsc(ev.url)); rows.push('URL:' + ev.url); }
-        rows.push('BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(ev.title), 'END:VALARM');
-        rows.push('END:VEVENT', 'END:VCALENDAR');
         return rows.map(icsFold).join('\r\n') + '\r\n';
       }
 
-      function makeIcsFile(forRemote) {
-        const uid = 'dualtime-' + evData().start.getTime() + '@dualtime';
-        const text = forRemote ? buildIcs(state.remoteZone, state.localZone, uid) : buildIcs(state.localZone, state.remoteZone, uid);
-        return new File([text], 'invite.ics', { type: 'text/calendar' });
-      }
-
-      function downloadFile(file) {
-        const url = URL.createObjectURL(file);
-        const a = document.createElement('a');
-        a.href = url; a.download = file.name;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-      }
-
-      function googleLink(zone, otherZone) {
-        const ev = evData();
-        return 'https://calendar.google.com/calendar/render?action=TEMPLATE'
-          + '&text=' + encodeURIComponent(ev.title)
-          + '&dates=' + icsStamp(ev.start) + '/' + icsStamp(ev.end)
-          + '&details=' + encodeURIComponent(bodyText(ev, zone, otherZone))
-          + (ev.url ? '&location=' + encodeURIComponent(ev.url) : '')
-          + '&ctz=' + encodeURIComponent(zone);
-      }
-
-      function outlookLink(zone, otherZone) {
-        const ev = evData();
-        return 'https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent'
-          + '&subject=' + encodeURIComponent(ev.title)
-          + '&startdt=' + encodeURIComponent(ev.start.toISOString())
-          + '&enddt=' + encodeURIComponent(ev.end.toISOString())
-          + '&body=' + encodeURIComponent(bodyText(ev, zone, otherZone))
-          + (ev.url ? '&location=' + encodeURIComponent(ev.url) : '');
-      }
-
-      function inviteMessage() {
-        const ev = evData();
-        const lines = [ev.title, whenText(ev.start, state.remoteZone)];
-        if (ev.notes) lines.push(ev.notes);
-        if (ev.url) lines.push('Join: ' + ev.url);
-        lines.push('Add to calendar: ' + googleLink(state.remoteZone, state.localZone));
-        return lines.join('\n');
-      }
-
       function shStatus(msg) { $('shareStatus').textContent = msg; }
-      function openUrl(u) { window.open(u, '_blank', 'noopener'); }
+
+      function sendInvite() {
+        const ev = evData();
+        const title = 'Call';
+        if (inv.cal === 'google') {
+          window.open('https://calendar.google.com/calendar/render?action=TEMPLATE'
+            + '&text=' + encodeURIComponent(title)
+            + '&dates=' + icsStamp(ev.start) + '/' + icsStamp(ev.end)
+            + '&details=' + encodeURIComponent(bodyText(ev))
+            + '&ctz=' + encodeURIComponent(state.localZone), '_blank');
+          shStatus('Add your guest there, then Save.');
+        } else if (inv.cal === 'outlook') {
+          window.open('https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent'
+            + '&subject=' + encodeURIComponent(title)
+            + '&startdt=' + encodeURIComponent(ev.start.toISOString())
+            + '&enddt=' + encodeURIComponent(ev.end.toISOString())
+            + '&body=' + encodeURIComponent(bodyText(ev)), '_blank');
+          shStatus('Add your guest there, then Send.');
+        } else {
+          const file = new File([buildIcs()], 'invite.ics', { type: 'text/calendar' });
+          const url = URL.createObjectURL(file);
+          const a = document.createElement('a');
+          a.href = url; a.download = 'invite.ics';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          shStatus('Open the downloaded file, add your guest, save.');
+        }
+      }
 
       function bindShare() {
+        $('evDuration').value = String(inv.mins);
+        document.querySelectorAll('[data-cal]').forEach(function (b) {
+          b.classList.toggle('on', b.getAttribute('data-cal') === inv.cal);
+          b.addEventListener('click', function () {
+            inv.cal = b.getAttribute('data-cal'); saveInv();
+            document.querySelectorAll('[data-cal]').forEach(function (x) { x.classList.toggle('on', x === b); });
+          });
+        });
         $('inviteBtn').addEventListener('click', function () { openSheet('share', 'local'); });
-        ['evTitle', 'evDuration', 'evNotes', 'evUrl'].forEach(function (id) { $(id).addEventListener('input', refreshShareLabels); });
-        $('addMineIcs').addEventListener('click', function () { downloadFile(makeIcsFile(false)); shStatus('Open the downloaded file to add it at ' + whenText(evData().start, state.localZone) + '.'); });
-        $('addMineGoogle').addEventListener('click', function () { openUrl(googleLink(state.localZone, state.remoteZone)); });
-        $('addMineOutlook').addEventListener('click', function () { openUrl(outlookLink(state.localZone, state.remoteZone)); });
-        $('sendIcs').addEventListener('click', function () { downloadFile(makeIcsFile(true)); shStatus('Invite file saved. Attach it to your message.'); });
-        $('sendGoogle').addEventListener('click', function () { openUrl(googleLink(state.remoteZone, state.localZone)); });
-        $('sendWhatsApp').addEventListener('click', function () { openUrl('https://wa.me/?text=' + encodeURIComponent(inviteMessage())); });
-        $('sendEmail').addEventListener('click', function () {
-          window.location.href = 'mailto:?subject=' + encodeURIComponent('Invite: ' + evData().title) + '&body=' + encodeURIComponent(inviteMessage());
-        });
-        $('sendSms').addEventListener('click', function () { window.location.href = 'sms:?&body=' + encodeURIComponent(inviteMessage()); });
-        $('sendCopy').addEventListener('click', function () {
-          const t = inviteMessage();
-          (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
-            function () { shStatus('Copied.'); }, function () { shStatus('Copy blocked by this browser.'); });
-        });
-        $('sendShare').addEventListener('click', function () {
-          const file = makeIcsFile(true);
-          const data = { title: evData().title, text: inviteMessage() };
-          if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
-          if (navigator.share) navigator.share(data).catch(function () {});
-          else shStatus('Sharing is not supported here. Use the buttons below instead.');
-        });
+        $('evDuration').addEventListener('change', function () { inv.mins = Number($('evDuration').value) || 60; saveInv(); refreshShareLabels(); });
+        $('sendInvite').addEventListener('click', sendInvite);
       }
 
       function stopAnimation() {

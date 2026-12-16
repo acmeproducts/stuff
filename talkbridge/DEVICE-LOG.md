@@ -1,32 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-16T05:11:45Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-16T16:02:44Z, every 30s. Newest at the bottom.
 
 ```
-07:09:26.536 [desktop-4bk] cr3_announce {"why":"blur","visible":false,"lanes":4,"dropped":1}
-07:12:57.108 [desktop-4bk] net_returned {"why":"focus","awayMs":210551,"inRoom":true,"inCall":false}
-07:12:57.108 [desktop-4bk] net_relay_ok {"why":"focus"}
-07:12:57.109 [desktop-4bk] cr3_attended {"on":true,"why":"focus"}
-07:12:57.112 [desktop-4bk] net_returned {"why":"focus","awayMs":10,"inRoom":true,"inCall":false}
-07:12:57.112 [desktop-4bk] net_relay_ok {"why":"focus"}
-07:44:02.277 [iphone-ne1] n16_devlog {"dev":"iphone-ne1"}
-07:44:02.277 [iphone-ne1] build {"c":"turn29-pre-ship-dir","file":"talkbridge-app/bridge-turn29-pre-ship.html","built":"2026-10-10 17:00 UTC"}
-07:44:02.281 [iphone-ne1] l10n_applied {"lang":"th","why":"boot","changed":true}
-07:44:02.300 [iphone-ne1] nopw_swept {"fields":19,"changed":5}
-07:44:02.300 [iphone-ne1] nopw_swept {"fields":19,"changed":0}
-07:44:02.302 [iphone-ne1] build {"c":"turn30-ship-c5","file":"talkbridge-app/bridge-turn30-ship.html","built":"2026-12-03","at":"2026-12-03T18:00:00Z"}
-07:44:02.366 [iphone-ne1] l10n_applied {"lang":"th","why":"ready","changed":false}
-07:44:02.368 [iphone-ne1] bl_applied {"c":"turn30-ship-c5","why":"load"}
-07:44:02.524 [iphone-ne1] ts_ready {"mode":"idb","rooms":2,"msgs":100,"kb":26,"ms":241}
-07:44:02.524 [iphone-ne1] p2_standalone {}
-07:44:02.531 [iphone-ne1] joiner_payload_applied {"room":"e44qvp","myLang":"th","theirLang":"en","title":"Pam Demo Account","changed":false}
-07:44:02.531 [iphone-ne1] gen_bump {"n":2,"r":"room_enter"}
-07:44:02.532 [iphone-ne1] cr3_announce {"why":"view_room","visible":true,"lanes":0}
-07:44:02.532 [iphone-ne1] pr2_declared {"why":"view_room","inRoom":true,"view":"room"}
-07:44:02.536 [iphone-ne1] md1_rendered {"id":"38nk3e"}
-07:44:02.680 [iphone-ne1] room_enter {"id":"31af0eb5-mx5msfrue44qvp","role":"joiner"}
-07:44:02.680 [iphone-ne1] rc_home_rendered {"cards":0,"wired":0}
-07:44:02.680 [iphone-ne1] joiner_room_switcher_restored {}
 07:44:02.680 [iphone-ne1] joiner_entered {"room":"e44qvp","myLang":"th","theirLang":"en","role":"joiner"}
 07:44:02.680 [iphone-ne1] rm_share_merged_into_general {}
 07:44:02.680 [iphone-ne1] rm_manage_pane_built {}
@@ -4002,4 +3978,28 @@ Both handsets write here. Drained 2026-12-16T05:11:45Z, every 30s. Newest at the
 04:11:13.975 [android-flz] p3_room_registered {"room":"q4hv8e","ok":true}
 04:11:14.061 [android-flz] listen_open {"room":"31af0eb5-mx5msfrue44qvp"}
 04:11:14.061 [android-flz] cr3_lane_open {"room":"31af0eb5-mx5msfrue44qvp","explicit":false}
-04:11:14.063 [android-flz] p3_room_registered {"room":"e44qvp","ok":true}```
+04:11:14.063 [android-flz] p3_room_registered {"room":"e44qvp","ok":true}
+06:58:37.230 [android-flz] net_returned {"why":"visible","awayMs":10040315,"inRoom":false,"inCall":false}
+06:58:37.235 [android-flz] rh_reregister {"awayMs":10040318}
+06:58:37.275 [android-flz] cr3_attended {"on":true,"why":"visible"}
+06:58:37.276 [android-flz] cr3_announce_window {"why":"visible"}
+06:58:37.322 [android-flz] net_returned {"why":"focus","awayMs":93,"inRoom":false,"inCall":false}
+06:58:37.343 [android-flz] cr3_announce {"why":"focus","visible":true,"lanes":0,"dropped":1}
+06:58:37.343 [android-flz] cr3_recover {"why":"focus","n":1,"inRoom":false}
+06:58:37.346 [android-flz] p4_sw_receipt {"ev":"app_announced","at":1797394270710,"room":null,"kind":null,"e":null}
+06:58:37.346 [android-flz] p4_sw_receipt {"ev":"app_announced","at":1797404317319,"room":null,"kind":null,"e":null}
+06:58:37.346 [android-flz] p4_sw_drained {"n":2}
+06:58:38.067 [android-flz] listen_open {"room":"9a0c161b-muzk40n7fj4d34"}
+06:58:38.069 [android-flz] cr3_lane_open {"room":"9a0c161b-muzk40n7fj4d34","explicit":false}
+06:58:38.075 [android-flz] p3_room_unregistered {"room":"974bew","ok":true}
+06:58:38.076 [android-flz] listen_open {"room":"31af0eb5-muzib9xhwvshos"}
+06:58:38.076 [android-flz] cr3_lane_open {"room":"31af0eb5-muzib9xhwvshos","explicit":false}
+06:58:38.078 [android-flz] p3_room_registered {"room":"63vz5n","ok":true}
+06:58:38.084 [android-flz] p3_room_registered {"room":"pvo42n","ok":true}
+06:58:38.085 [android-flz] p3_room_registered {"room":"fj4d34","ok":true}
+06:58:38.086 [android-flz] p3_room_registered {"room":"wvshos","ok":true}
+06:58:38.089 [android-flz] p3_room_registered {"room":"4k16dd","ok":true}
+06:58:38.089 [android-flz] p3_room_registered {"room":"q4hv8e","ok":true}
+06:58:38.090 [android-flz] p3_room_registered {"room":"e44qvp","ok":true}
+06:58:38.179 [android-flz] p3_room_registered {"room":"6s17ol","ok":true}
+06:58:38.252 [android-flz] p3_room_registered {"room":"6wyjxz","ok":true}```
