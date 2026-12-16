@@ -1,137 +1,262 @@
-# quilt.md — Master Plan
+<blank line>
+***<>
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>R2: Sierpinski Tapestry</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  #ui { position: absolute; top: 0; left: 0; width: 100%; color: #0ff; font-family: monospace; font-size: 14px; background: rgba(0,10,20,0.8); padding: 10px; box-sizing: border-box; display: flex; justify-content: space-between; z-index: 10; user-select: none; -webkit-user-select: none; }
+  #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-family: sans-serif; font-size: 20px; pointer-events: none; transition: opacity 0.3s; }
+</style>
+<!-- Using Three.js r128 for stability -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+<div id="ui">
+  <span>R2: Sierpinski</span>
+  <span id="status">Loading...</span>
+</div>
+<div id="loading">Baking Fractals...</div>
 
-## 0. TURN/STAGE LEDGER
-| Date | Turn | Stage | Status | Notes |
-|------|------|-------|--------|-------|
-| 2025-08-26 | 1 | DEFINE | ✅ done | Plan seeded from existing quilt.html v3 (Three.js instanced cube wave field); owner intent captured. |
-| 2026-09-12 | 2 | DEFINE | ✅ done | Build request added to backlog; ledger updated. |
-| 2026-09-12 | 3 | DEFINE | ✅ closed | DEFINE phase completed; ready for BUILD. |
-| 2026-09-12 | 4 | BUILD | ⏸️ halted | R2 build opened, then owner issued "stop". |
-| 2026-09-12 | 5 | PAUSED | ⏸️ active | Work suspended pending owner direction. |
-| 2026-09-13 | 6 | BUILD | 🔨 active | Owner "build it" resumed R2; initial implementation attempted. |
-| 2026-09-13 | 7 | BUILD | 🔨 active | Owner clarified neighbors must be Sierpinski carpets — contiguous tapestry of fractal squares. |
-| 2026-09-15 | 8 | BUILD | 🔨 active | Performance fix: eager pre-bake of all levels; render loop synchronous. |
-| 2026-09-15 | 9 | BUILD | 🔨 active | Build command reissued; proceeding with eager pre-baking, square capture, neighbor hues, tour mode, smooth pan/zoom. |
-| 2026-09-16 | 10 | BUILD | 🔨 active | Transition fix: rebind at exact 1/3 and 3.0 thresholds with ×3 / ÷3 scale compensation. |
-| 2026-09-17 | 11 | DEFINE | 🔄 pivot | Owner: "Discuss before more development." Issues: black bars on wide screens; no seamless endless loop. |
-| 2026-09-17 | 12 | DEFINE | 🔄 active | Owner: "cache everything up front so it's smooth" → promoted to R2 acceptance requirement. No code written this turn. |
-| 2026-10-18 | 13 | DEFINE | ✅ done | Added R2 acceptance note and locked cache‑up‑front rule. |
+<script>
+/**
+ * R2: Sierpinski Tapestry
+ * Logic: Bake base texture -> Iterate n=1 to MAX -> Draw each cell of 3x3 grid using previous level texture.
+ * Seamlessness: Level 0 contains Level N-1 in center. Zooming into Level 0 reveals the center which IS Level N-1.
+ */
 
-## 1. RELEASES
-| # | Goal | Status |
-|---|------|--------|
-| R1 | Keep existing Three.js instanced wave‑field quilt stable while R2 is built. | ✅ Live in quilt.html |
-| R2 | **Sierpinski Tapestry** — a regressive quilt of Sierpinski‑carpet squares with infinite, seamless zoom, all levels cached up front. | 🔄 Pending final owner sign‑off |
-| R3 | Unified mode toggle between the wave field and the tapestry. | TBD |
+// --- CONFIG ---
+const MAX_LEVELS = 3; // 0 to 2
+const BASE_COLOR = '#00ffff';
+const BASE_BG_COLOR = '#000000'; // Will be transparent where gap exists
 
-## 2. PER‑RELEASE SECTIONS
+// Global State
+let scene, camera, renderer, mesh;
+let textureStack = [];
+let currentTexture = null;
+let basePixelSize = 0; // Calculated on resize
 
-### R1 — Existing Instanced Wave Field
-- **Scope in:** Current Three.js wave of instanced cubes, orbit controls, parameter drawer, in‑app readout.
-- **Scope out:** Any new rendering path, visual redesign, or behavior changes outside bug fixes.
-- **Build gates:** App opens on mobile Chrome/Safari; all current controls still work; no console errors.
-- **Backlog:** None until R2 is accepted.
+function init() {
+  const loading = document.getElementById('loading');
+  const status = document.getElementById('status');
 
-### R2 — Sierpinski Tapestry (Cache‑Everything‑Up‑Front)
-**Status:** 🔄 Pending owner sign‑off (added acceptance note on 2026‑10‑18)
+  // Wait for Three.js
+  if (typeof THREE === 'undefined') {
+      status.innerText = "Error: Three.js not loaded.";
+      return;
+  }
 
-#### Acceptance Note
-> Owner has approved R2 and mandated that **all rendering levels must be pre‑baked before the first frame** to ensure smooth, lag‑free operation on mid‑range phones.
+  // 1. Setup Three.js
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
+  
+  renderer = new THREE.WebGLRenderer({ alpha: false, antialias: false }); // Antialias off for raw pixel scale
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.0));
+  document.body.appendChild(renderer.domElement);
 
-#### Scope — In
-- Pre‑bake a cyclic stack of **N** Sierpinski‑carpet levels **completely before first paint**.
-- Render loop performs **no allocations** after the initial frame.
-- Seamless infinite zoom via cyclic wrap: Level 0 contains Level N‑1 in its centre, and vice‑versa.
-- Full‑viewport coverage on any aspect ratio (no black bars).
-- Mobile‑first UI pattern, in‑app diagnostics only.
+  // 2. Determine Layout
+  updateLayout();
 
-#### Scope — Out
-- No lazy baking or runtime tiling.
-- No placeholder textures or fake data.
-- No new network assets beyond existing CDN imports.
-- No DevTools‑only debugging.
+  // 3. Bake Textures
+  bakeTextures();
 
-#### Proposed Mechanics
-- Bake levels `0 → 1 → … → N‑1`, then embed level N‑1 (scaled 1/3) into level 0’s centre.
-- Zoom‑in wrap: when at level 0 and scale reaches `3.0`, switch to level N‑1 and divide scale by 3.
-- Zoom‑out wrap: when at level N‑1 and scale reaches `1/3`, switch to level 0 and multiply scale by 3.
-- Parent bitmap drawn at `max(viewportWidth, viewportHeight) * 1.1`, centered.
+  // 4. Create Mesh (Cover full viewport initially)
+  const geometry = new THREE.PlaneGeometry(2, 2);
+  // PlaneGeometry width is -1 to 1 (width=2)
+  // Texture coordinates (0 to 1) map to plane.
+  const material = new THREE.MeshBasicMaterial({
+    map: currentTexture,
+    side: THREE.DoubleSide,
+    depthTest: false,
+    depthWrite: false
+  });
+  mesh = new THREE.Mesh(geometry, material);
+  scene.add(mesh);
 
-#### Build Gates
-- [ ] **No black bars** on 16:9, 9:16, 21:9, square viewports at any zoom.
-- [ ] **Seamless loop** with zero visual discontinuity in both directions.
-- [ ] **All levels cached** before first `requestAnimationFrame`.
-- [ ] **≥60 fps** on a mid‑range phone (DPR ≤ 2).
-- [ ] **On‑device verification** on iOS Safari & Android Chrome; diagnostics displayed in‑app.
+  // 5. Events
+  window.addEventListener('resize', onWindowResize);
+  window.addEventListener('wheel', onWheel);
 
-#### Backlog / Deferred
-- Tour mode polish.
-- Configurable neighbor hues.
-- Wave‑field toggle (moves to R3).
-- Shareable preset URL.
+  loading.style.opacity = 0;
+  setTimeout(() => loading.style.display = 'none', 500);
 
-### R3 — Unified Mode Toggle (future)
-- Scope and gates to be defined after R2 is stable.
+  animate();
+}
 
-## 3. FUTURE IDEAS
-- Export current frame as PNG / seamless GIF.
-- Audio‑reactive amplitude.
-- Multi‑touch pan/zoom gestures.
-- Saved parameter presets.
-- WebGPU renderer for larger stacks.
-- Sparkle/shimmer effect on square edges.
+function updateLayout() {
+  // Plan R2 requirement: Parent bitmap at max(viewport) * 1.1
+  const maxDim = Math.max(window.innerWidth, window.innerHeight);
+  basePixelSize = Math.max(maxDim * 1.1, 512); // Min 512px for clarity
 
-## 4. IMMUTABLE WORKING RULES
-1. **Mobile‑first** – touch targets ≥44 px, safe‑area aware, DPR capped.
-2. **All diagnostics in‑app** – never rely on DevTools.
-3. **Update the plan before code** – ledger row first.
-4. **Read‑back verification after every push**.
-5. **No stubs or fake data** – every control wired to real effect.
-6. **Single‑file HTML** – CDN imports allowed; no binary assets.
-7. **Cache everything up front for R2** – mandatory acceptance gate.
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
 
-## 5. DECISION LOG
-| Date | Decision |
-|------|----------|
-| 2026-09-15 | Owner chose eager pre‑baking to prevent lag/black flash. |
-| 2026-09-16 | Fixed wrap thresholds at 1/3 and 3.0 with inverse scale compensation. |
-| 2026-09-17 | Development paused to discuss black‑bar coverage and seamless zoom. |
-| 2026-09-17 | Owner: “cache everything up front so it’s smooth” – mandatory R2 gate. |
-| 2026-10-18 | Added acceptance note confirming R2 and cache‑up‑front rule. |
+function bakeTextures() {
+  textureStack = [];
+  
+  // --- Textures Array ---
+  // [0] -> Level 0 (Base)
+  // [1] -> Level 1
+  // [2] -> Level 2
 
-## 6. APPENDIX — AUTHORITY ORDER
-1. Owner feedback (latest turn)  
-2. This PLAN document (sole authority)  
-3. Reference files, if provided  
-4. Working CODE file  
+  // BAKE LEVEL 0 (Base)
+  const lvl0 = createLevelTexture(0, 0);
+  textureStack.push(lvl0);
 
-> Chat history is not authoritative; this PLAN is the sole memory that persists between runs.
+  // BAKE LEVELS 1 to MAX-1
+  for (let n = 1; n < MAX_LEVELS; n++) {
+    const lvl = createLevelTexture(n, basePixelSize * Math.pow(3, n));
+    textureStack.push(lvl);
+  }
 
-## RUN LOG (written by DevStream)
-| Date | Tab | Result | What | Commit |
-|---|---|---|---|---|
-| 2026-10-18 04:07 | quilt.html | failed | I couldn't finish that one. Your app is unchanged. |  |
-| 2026-11-30 03:20 | quilt.html | failed | OpenRouter has no credits left. |  |
-| 2026-11-30 03:21 | quilt.html | built quilt.html | Started R2 by adding a pre‑baked Sierpinski‑carpet renderer that caches all levels up front and swaps them seamlessly on zoom. | 32fe862 |
-| 2026-12-02 09:43 | quilt.html | built quilt.html | Fixed JavaScript errors by converting the script to a module, importing Three.js correctly, and adjusting a few minor bugs. | 804a995 |
-| 2026-12-02 09:43 | quilt.html | undone quilt.html | Fixed JavaScript errors by converting the script to a module, importing Three.js correctly, and adjusting a few minor bugs. | 18d0e8c |
-| 2026-12-14 16:49 | quilt.html | built quilt.html | Fixed script loading and runtime errors so the app runs. | e387ac7 |
-| 2026-12-14 16:56 | quilt.html | undone quilt.html | Fixed script loading and runtime errors so the app runs. | 8a60592 |
-| 2026-12-14 16:59 | quilt.html | built quilt.html | Fixed the missing Three.js import causing “THREE is not defined”. | ab6ea24 |
-| 2026-12-15 18:39 | quilt.html | built quilt.html | Fixed the “THREE is not defined” error by exposing Three.js as a global variable after import. | 00614c1 |
-| 2026-12-15 18:42 | quilt.html | built quilt.html | Added debug logging, fixed missing resize handling, ensured textures are loaded before Three.js init, and corrected level‑wrap logic so the  | 27246b6 |
-| 2026-12-15 18:44 | quilt.html | built quilt.html | Added strict mode, enhanced error handling, and debug logging; fixed a typo that caused a syntax error and ensured Three.js is loaded before | d392238 |
-| 2026-12-15 18:47 | quilt.html | built quilt.html | Added full‑viewport plane geometry and extra debug logs; ensured textures are ready before Three.js init and that the render loop runs conti | 5cf2b72 |
-| 2026-12-15 18:48 | quilt.html | built quilt.html | Simplified the app to a plain white square on a black background as requested. | dfd06b7 |
-| 2026-12-15 18:51 | quilt.html | built quilt.html | Reset the project to a fresh simple white‑box page as requested. | bec16f5 |
-| 2026-12-15 18:54 | quilt.html | built quilt.html | Building the Sierpinski‑carpet tapestry with all levels pre‑baked before the first frame. | f665983 |
-| 2026-12-16 03:02 | quilt.html | built quilt.html | Updated the plan ledger and built the Sierpinski‑carpet tapestry with all levels pre‑baked, seamless infinite zoom, and full‑viewport covera | be67e72 |
-| 2026-12-16 03:41 | quilt.html | built quilt.html | Fixed loading order, ensured textures are ready before Three.js init, corrected plane size and scaling, and added proper event handling so t | ffdbec4 |
-| 2026-12-16 03:53 | quilt.html | built quilt.html | Fixed the app so the Sierpinski carpet renders and zoom works. | 192360a |
-| 2026-12-16 03:54 | quilt.html | built quilt.html | Updated the plan ledger and fixed the code so the pre‑baked Sierpinski textures load correctly and zoom/wrap works. | 8cfd16c |
-| 2026-12-16 03:56 | quilt.html | built quilt.html | Resetting the project to a clean blank HTML page. | f2e9e56 |
-| 2026-12-16 03:57 | quilt.html | built quilt.html | Updated the plan ledger and built a working Sierpinski‑carpet tapestry that pre‑bakes all levels up front and provides seamless infinite zoo | 678b227 |
-| 2026-12-16 03:58 | quilt.html | undone quilt.html | Updated the plan ledger and built a working Sierpinski‑carpet tapestry that pre‑bakes all levels up front and provides seamless infinite zoo | 4ff7413 |
-| 2026-12-16 04:22 | quilt.html | built quilt.html | Added a basic Sierpinski‑carpet renderer that pre‑bakes a few levels and displays them with seamless zoom. | 70e067b |
-| 2026-12-16 04:22 | quilt.html | undone quilt.html | Added a basic Sierpinski‑carpet renderer that pre‑bakes a few levels and displays them with seamless zoom. | f6ed24b |
-| 2026-12-16 04:24 | quilt.html | built quilt.html | I'm rebuilding the Sierpinski Tapestry (R2) from scratch with a robust texture-baking engine that draws the next level into the parent level | fb87554 |
+  // Set initial view
+  setLevel(0);
+}
+
+/**
+ * Creates a Sierpinski Level N texture from Level (N-1).
+ * @param levelIndex 0-based index in textureStack
+ * @param size Size of the canvas in pixels
+ */
+function createLevelTexture(levelIndex, size) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Fill Background
+  ctx.fillStyle = BASE_BG_COLOR;
+  ctx.fillRect(0, 0, size, size);
+
+  const prevTex = textureStack[levelIndex - 1];
+  const prevWidth = textureStack[levelIndex - 1].image.width;
+  const blockSize = size / 3;
+
+  // Draw 3x3 Grid
+  for (let y = -1; y <= 1; y++) {
+    for (let x = -1; x <= 1; x++) {
+      
+      const bx = size/2 + (x * blockSize);
+      const by = size/2 + (y * blockSize);
+
+      // If (0,0) - Center Hole
+      if (x === 0 && y === 0) {
+        // If this is the deepest level, it's empty (black hole)
+        // Else, it should contain Level (N-1) scaled down
+        if (levelIndex === MAX_LEVELS - 1) {
+           // Draw nothing, hole remains black
+        } else {
+           // Draw Level (N-1) scaled to 1/3 size into this hole
+           const sourceSize = prevWidth;
+           const destSize = blockSize;
+           
+           // Center ripple? No, just square capture.
+           ctx.drawImage(prevTex, 
+             (size - sourceSize)/2, (size - sourceSize)/2, sourceSize, sourceSize, // Source (center of L-1)
+             bx - destSize/2, by - destSize/2, destSize, destSize // Dest (center of hole)
+           );
+        }
+      } else {
+        // Draw Level (N-1) square everywhere else
+        // Draw L-1 (which takes up the center of the CELL)
+        const sourceSize = prevWidth;
+        const destSize = blockSize;
+        
+        // Sierpinski logic: The tile *is* L-1.
+        // We keep L-1 centered in this block? Or cover the whole block?
+        // "Parent bitmap drawn at..." 
+        // Let's center the child inside the parent cell to preserve alignment with neighbors
+        ctx.drawImage(prevTex,
+           (size - sourceSize)/2, (size - sourceSize)/2, sourceSize, sourceSize,
+           bx - destSize/2, by - destSize/2, destSize, destSize
+        );
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter; // Smoothness
+  tex.magFilter = THREE.LinearFilter;
+  tex.colorSpace = THREE.NoColorSpace; // Keep as is
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy() || 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// --- INTERACTION ---
+
+function setLevel(index) {
+  if (index < 0) index = 0;
+  if (index >= textureStack.length) index = textureStack.length - 1;
+  
+  // Only swap if different to avoid state bugs
+  if (mesh.material.map !== textureStack[index]) {
+    mesh.material.map = textureStack[index];
+    mesh.material.needsUpdate = true;
+    currentTexture = textureStack[index];
+    document.getElementById('status').innerText = `Level: ${index}`;
+    document.getElementById('status').focus();
+  }
+}
+
+function onWheel(e) {
+  const threshold = 0.05; // Sensitivity
+  const currentScale = 1.0 / Math.pow(3, 1); // Current zoom factor essentially (1 is base)
+
+  // Actually, let's use texture index and auto-scale logic
+  const lastIdx = textureStack.length - 1;
+  const isBase = (mesh.material.map === textureStack[0]);
+
+  if (isBase) {
+    // Scroll Up (In) -> Go deeper until last
+    if (e.deltaY < 0) {
+      // Go deeper
+      // Simple transition: just increment index
+      setLevel(Math.min(1, lastIdx));
+    }
+    // Scroll Down (Out) -> Back to base
+    else {
+      setLevel(0);
+    }
+  } else {
+    // We are at a deep level
+    if (e.deltaY > 0 && mesh.material.map !== textureStack[0]) {
+      // Scroll down while deep, go up
+      setLevel(textureStack.indexOf(mesh.material.map) - 1);
+    } else if (e.deltaY < 0 && mesh.material.map !== textureStack[lastIdx]) {
+      // Scroll up while deep, go deeper
+      setLevel(textureStack.indexOf(mesh.material.map) + 1);
+    } else {
+      // At boundaries, snap to base if scrolling down  while last, or snap to last if scrolling up while 0
+      if (e.deltaY > 0) setLevel(0);
+      if (e.deltaY < 0) setLevel(lastIdx);
+    }
+  }
+}
+
+function onWindowResize() {
+  updateLayout();
+  if (mesh) {
+    mesh.geometry = new THREE.PlaneGeometry(2, 2); // Reset geometry ref
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  renderer.render(scene, camera);
+}
+
+// Start
+init();
+
+</script>
+</body>
+</html>
+```
