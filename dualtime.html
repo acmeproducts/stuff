@@ -803,10 +803,6 @@
             <button type="button" data-cal="apple">iPhone / other</button>
           </div>
           <div class="field">
-            <label for="evWho">Invite (email)</label>
-            <input id="evWho" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com" />
-          </div>
-          <div class="field">
             <label for="evDuration">Length</label>
             <select id="evDuration">
               <option value="15">15 min</option><option value="30">30 min</option>
@@ -815,7 +811,7 @@
             </select>
           </div>
           <div class="share-note">Your calendar: <b id="shLocalWhen"></b><br>They see: <b id="shRemoteWhen"></b></div>
-          <button id="sendInvite" type="button" style="width:100%">Create &amp; send invite</button>
+          <button id="sendInvite" type="button" style="width:100%">Create invite</button>
           <div id="shareStatus" class="share-note"></div>
         </div>
         <div id="timeSheetMode">
@@ -1593,14 +1589,14 @@
       /* ---------- Invite / calendar ---------- */
       const $ = function (id) { return document.getElementById(id); };
       const INV_KEY = 'dualtime-invite-v1';
-      const inv = { cal: 'google', who: '', mins: 60 };
+      const inv = { cal: 'google', mins: 60 };
       try { Object.assign(inv, JSON.parse(localStorage.getItem(INV_KEY) || '{}')); } catch (e) {}
 
       function saveInv() { try { localStorage.setItem(INV_KEY, JSON.stringify(inv)); } catch (e) {} }
 
       function evData() {
         const start = new Date(Math.floor(getInstant().getTime() / 60000) * 60000);
-        return { start: start, end: new Date(start.getTime() + inv.mins * 60000), title: 'Call', who: inv.who.trim() };
+        return { start: start, end: new Date(start.getTime() + inv.mins * 60000) };
       }
 
       function whenText(date, zone) {
@@ -1635,9 +1631,8 @@
           'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dual Time//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
           'BEGIN:VEVENT', 'UID:dualtime-' + ev.start.getTime() + '@dualtime',
           'DTSTAMP:' + icsStamp(new Date()), 'DTSTART:' + icsStamp(ev.start), 'DTEND:' + icsStamp(ev.end),
-          'SUMMARY:' + icsEsc('Call with ' + ev.who),
+          'SUMMARY:' + icsEsc('Call'),
           'DESCRIPTION:' + icsEsc(bodyText(ev)),
-          'ATTENDEE;RSVP=TRUE:mailto:' + ev.who,
           'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Call', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'
         ];
         return rows.map(icsFold).join('\r\n') + '\r\n';
@@ -1647,24 +1642,21 @@
 
       function sendInvite() {
         const ev = evData();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev.who)) { shStatus('Enter a valid email.'); return; }
-        const title = 'Call with ' + ev.who;
+        const title = 'Call';
         if (inv.cal === 'google') {
           window.open('https://calendar.google.com/calendar/render?action=TEMPLATE'
             + '&text=' + encodeURIComponent(title)
             + '&dates=' + icsStamp(ev.start) + '/' + icsStamp(ev.end)
             + '&details=' + encodeURIComponent(bodyText(ev))
-            + '&add=' + encodeURIComponent(ev.who)
             + '&ctz=' + encodeURIComponent(state.localZone), '_blank');
-          shStatus('Tap Save in Google Calendar to send it.');
+          shStatus('Add your guest there, then Save.');
         } else if (inv.cal === 'outlook') {
           window.open('https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent'
             + '&subject=' + encodeURIComponent(title)
             + '&startdt=' + encodeURIComponent(ev.start.toISOString())
             + '&enddt=' + encodeURIComponent(ev.end.toISOString())
-            + '&body=' + encodeURIComponent(bodyText(ev))
-            + '&to=' + encodeURIComponent(ev.who), '_blank');
-          shStatus('Tap Send in Outlook.');
+            + '&body=' + encodeURIComponent(bodyText(ev)), '_blank');
+          shStatus('Add your guest there, then Send.');
         } else {
           const file = new File([buildIcs()], 'invite.ics', { type: 'text/calendar' });
           const url = URL.createObjectURL(file);
@@ -1672,12 +1664,11 @@
           a.href = url; a.download = 'invite.ics';
           document.body.appendChild(a); a.click(); a.remove();
           setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-          shStatus('Open the downloaded invite to add it and send.');
+          shStatus('Open the downloaded file, add your guest, save.');
         }
       }
 
       function bindShare() {
-        $('evWho').value = inv.who;
         $('evDuration').value = String(inv.mins);
         document.querySelectorAll('[data-cal]').forEach(function (b) {
           b.classList.toggle('on', b.getAttribute('data-cal') === inv.cal);
@@ -1687,7 +1678,6 @@
           });
         });
         $('inviteBtn').addEventListener('click', function () { openSheet('share', 'local'); });
-        $('evWho').addEventListener('input', function () { inv.who = $('evWho').value; saveInv(); });
         $('evDuration').addEventListener('change', function () { inv.mins = Number($('evDuration').value) || 60; saveInv(); refreshShareLabels(); });
         $('sendInvite').addEventListener('click', sendInvite);
       }
