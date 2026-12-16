@@ -117,6 +117,7 @@ export function checkBuild(prevText, newText) {
     try { acorn.parse(scripts[i], { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true }); }
     catch (e) { return 'a script in it has a syntax error (' + String(e.message).replace(/\s*\(\d+:\d+\)\s*$/, '').slice(0, 60) + ')'; }
   }
+  if (prevText && prevText.length > 4000 && newText.length < prevText.length * 0.6) return 'it is much shorter than the current app (' + Math.round(newText.length / 1000) + 'k vs ' + Math.round(prevText.length / 1000) + 'k characters), so it would throw away existing work — keep everything that is there and add to it';
   if (prevText) {
     const defs = t => { const s = new Set(); t.replace(/(?:^|[\s;{}])(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/g, (m, n) => { s.add(n); return m; }); return s; };
     const before = defs(prevText), after = defs(newText), lost = [];
