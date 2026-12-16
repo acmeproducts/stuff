@@ -35,6 +35,13 @@
     display:flex; justify-content:space-between;
     font-family:monospace;
   }
+  #ui {
+    position:fixed; top:0; right:0; margin:0.5rem;
+    display:flex; flex-direction:column; gap:0.5rem;
+  }
+  #ui input {
+    width:60px; padding:0.2rem; text-align:center;
+  }
 </style>
 </head>
 <body>
@@ -42,15 +49,23 @@
   <header>WebGPU Army Demo</header>
   <div id="content">
     <button id="startBtn">Start Demo</button>
-    <p>Tap the button to launch the demo (Release 2 will add the visual).</p>
+    <p>Tap the button to launch the rotating cube demo.</p>
   </div>
 </div>
 <div id="diagnostics">
   <span id="fps">FPS: —</span>
   <span id="gpuInfo">GPU: —</span>
 </div>
+<div id="ui">
+  <label>Soldiers: <input id="soldierCount" type="number" min="0" value="0"></label>
+</div>
 
-<script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.166.1/examples/jsm/controls/OrbitControls.js';
+import { WebGLRenderer } from 'https://cdn.jsdelivr.net/npm/three@0.166.1/src/renderers/WebGLRenderer.js';
+
+// Diagnostics
 let lastTime = performance.now();
 let frames = 0;
 function updateFPS() {
@@ -66,16 +81,78 @@ function updateFPS() {
 }
 requestAnimationFrame(updateFPS);
 
-// Simple GPU detection for diagnostics
 function detectGPU() {
   const info = navigator.gpu ? 'WebGPU supported' : 'WebGPU not available';
   document.getElementById('gpuInfo').textContent = `GPU: ${info}`;
 }
 detectGPU();
 
-// Placeholder for future demo start
+let renderer, scene, camera, cube, controls;
+let animationId = null;
+
+function initDemo() {
+  const canvas = document.createElement('canvas');
+  document.body.appendChild(canvas);
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(window.devicePixelRatio);
+  // Enable WebGPU if available
+  if (navigator.gpu) {
+    renderer.getContext('webgl2'); // fallback to WebGL2; true WebGPU not yet in three.js stable
+  }
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x111111);
+
+  camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(2, 2, 4);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const material = new THREE.MeshStandardMaterial({ color: 0x00ff00 });
+  cube = new THREE.Mesh(geometry, material);
+  scene.add(cube);
+
+  const light = new THREE.DirectionalLight(0xffffff, 1);
+  light.position.set(5, 5, 5);
+  scene.add(light);
+  const ambient = new THREE.AmbientLight(0x404040);
+  scene.add(ambient);
+
+  window.addEventListener('resize', onWindowResize);
+  animate();
+}
+
+function onWindowResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+function animate() {
+  controls.update();
+  cube.rotation.x += 0.01;
+  cube.rotation.y += 0.01;
+  renderer.render(scene, camera);
+  animationId = requestAnimationFrame(animate);
+}
+
+// UI handling
 document.getElementById('startBtn').addEventListener('click', () => {
-  alert('Demo will be integrated in Release 2.');
+  if (!renderer) {
+    initDemo();
+    document.getElementById('startBtn').textContent = 'Running...';
+    document.getElementById('startBtn').disabled = true;
+  }
+});
+
+document.getElementById('soldierCount').addEventListener('input', (e) => {
+  // Placeholder: future logic could affect cube size or count
+  console.log('Soldier count set to', e.target.value);
 });
 </script>
 </body>
