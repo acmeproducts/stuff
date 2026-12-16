@@ -130,3 +130,4 @@
 | 2026-12-16 03:53 | quilt.html | built quilt.html | Fixed the app so the Sierpinski carpet renders and zoom works. | 192360a |
 | 2026-12-16 03:54 | quilt.html | built quilt.html | Updated the plan ledger and fixed the code so the pre‑baked Sierpinski textures load correctly and zoom/wrap works. | 8cfd16c |
 | 2026-12-16 03:56 | quilt.html | built quilt.html | Resetting the project to a clean blank HTML page. | f2e9e56 |
+| 2026-12-16 03:57 | quilt.html | built quilt.html | Updated the plan ledger and built a working Sierpinski‑carpet tapestry that pre‑bakes all levels up front and provides seamless infinite zoo | 678b227 |
