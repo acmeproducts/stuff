@@ -219,8 +219,7 @@ body.sbs .kb .krow{flex:1 1 0;min-height:44px}
 body.sbs .kb .key{height:auto}
 .klang{position:relative}.ktoggle{position:absolute;left:50%;top:0;transform:translateX(-50%);width:min(320px,62%);min-height:42px;padding:6px 12px;border-radius:999px;border:1px solid rgba(59,130,246,.55);background:#fff;color:#1d4ed8;font-weight:700;font-size:16px;z-index:2}.ktoggle:active{background:#dbeafe}
 body.sbs .klang{min-height:46px}
-#cl-rail .cl-mic{flex:0 0 auto;min-width:52px;min-height:38px;border-radius:10px;font-weight:700;font-size:12px}
-#cl-rail .cl-layout{flex:0 0 auto;min-width:52px;min-height:38px;border-radius:10px;font-weight:700;font-size:12px}
+#cl-rail .cl-mic,#cl-rail .cl-layout,#cl-rail .cl-listen{flex:0 0 auto;min-width:44px;min-height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px}
 .cl-jump.show{display:flex}
 .bsaid{font-size:11px;color:#64748b;margin-top:4px;font-style:italic}
 .cl-live-bub{opacity:.7;border:1px dashed rgba(16,185,129,.6)}.bub.s.cl-live-bub{border-color:rgba(59,130,246,.6)}
@@ -1213,7 +1212,7 @@ function dgLangParam(room) {
     /* r12: one message per spoken turn. Finals are collected until Deepgram's UtteranceEnd (sent after this
        many ms without words, from word timings in the audio), with a 4 s fallback. Punctuation is no longer used. */
     function dgUtteranceEnd(room){return 1000}   // r13: 1000 ms (Deepgram's minimum) for every language, Korean included
-    var DG_UTT_FALLBACK_MS=4000;
+    var DG_UTT_FALLBACK_MS=4000, DG_CONNECT_MS=4000, DG_CHUNK_MS=6000;      // DG_CONNECT_MS: a connection that has not opened by then is dropped and retried; DG_CHUNK_MS: continuous listening cuts a chunk at the first sentence end after this long
     function dgKey(){try{return(localStorage.getItem('tb_dg_key')||'').trim()}catch(e){return ''}}
 
     /* r21: ONE audio path per microphone. The level bar reads the same analyser that sits in the chain feeding the speech service,
@@ -1325,6 +1324,7 @@ function dgLangParam(room) {
             if(P.ws){try{P.ws.close()}catch(e){}}
             if(P.enWs){try{P.enWs.close()}catch(e){}}
             P.ws=null; P.enWs=null; P.active=false;
+            clearTimeout(P.connT);
             stopAudio(); stopWatchdog();
         }
 
@@ -1392,12 +1392,23 @@ function dgLangParam(room) {
             log('dg_connect',{side:side,lang:lang,endpointing:dgEndpointing(room)},'info');
             var mySocket=P.ws;
             function live(){return P.ws===mySocket&&P.gen.is(myGen)}
+            var t0=Date.now();
+            clearTimeout(P.connT);
+            P.connT=setTimeout(function(){
+                if(!live()||P.ws.readyState!==0)return;      // still connecting: some page loads hang here with no error at all
+                P.slow=(P.slow||0)+1;
+                log('dg_connect_slow',{side:side,n:P.slow,ms:DG_CONNECT_MS},'warn');
+                if(P.slow===3)toastMsg('Slow connection to the speech service — still trying');
+                stopSocket();
+                setTimeout(function(){if(P.on&&!P.active)connect()},300);
+            },DG_CONNECT_MS);
 
             P.ws.onopen=function(){
                 if(!live()){try{mySocket.close()}catch(e){}return}
                 if(!P.on){try{P.ws.close()}catch(e){}return}
+                clearTimeout(P.connT);P.slow=0;
                 P.failCount=0;
-                log('dg_open',{side:side,lang:lang},'ok');
+                log('dg_open',{side:side,lang:lang,ms:Date.now()-t0},'ok');
                 diag(side+': listening in '+lang);
                 P.active=true;
                 P.sendFrame=function(f){
@@ -1415,16 +1426,17 @@ function dgLangParam(room) {
                 P.lastMsg=Date.now();
                 try{
                     var d=JSON.parse(e.data);
+                    var cont=!!(window.ROOM&&window.ROOM.listen==='continuous');      // continuous listening (news, talks): finished chunks only, no live typing, no waiting for a pause
                     if(d.type==='UtteranceEnd'){
                         /* listening patience: a sentence that does not look finished (no . ? !) gets a little longer before it is committed; any new words restart the 4 s fallback and so cancel this wait */
-                        var pat=0;try{pat={short:0,normal:1000,long:2000}[window.audioTurn.cfg().patience]||0}catch(e3){}
+                        var pat=0;if(!cont){try{pat={short:0,normal:1000,long:2000}[window.audioTurn.cfg().patience]||0}catch(e3){}}
                         var lastT=P.utt.length?P.utt[P.utt.length-1].t:'';
                         if(pat&&P.utt.length&&!/[.?!。？！]["')\]]*$/.test(lastT)){clearTimeout(P.uttTimer);P.uttTimer=setTimeout(function(){flushUtt('utterance-end')},pat);return}
                         flushUtt('utterance-end');return}
                     var alt=d.channel&&d.channel.alternatives&&d.channel.alternatives[0];
                     var sepL=(room.myLang==='zh'||room.myLang==='ja')?'':' ';
                     if(alt&&alt.transcript&&!d.is_final){
-                        if(window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),String(alt.transcript),alt.confidence);
+                        if(!cont&&window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),String(alt.transcript),alt.confidence);
                         /* words are still arriving, so the speaker is still talking: the 4 s fallback counts from the LAST WORDS, not from the last final (it used to cut long speech in pieces) */
                         if(P.utt.length&&P.uttTimer){clearTimeout(P.uttTimer);P.uttTimer=setTimeout(function(){flushUtt('fallback')},DG_UTT_FALLBACK_MS)}
                         return}
@@ -1433,14 +1445,19 @@ function dgLangParam(room) {
                         if(!t)return;
                         log('dg_final',{side:side,lang:lang,chars:t.length,conf:typeof alt.confidence==='number'?+alt.confidence.toFixed(2):null},'info');
                         P.utt.push({t:t,alt:alt});clearTimeout(P.uttTimer);
-                        if(window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),'',alt.confidence);
+                        if(!cont&&window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),'',alt.confidence);
+                        if(cont){
+                            if(!P.chunkAt)P.chunkAt=Date.now();
+                            var ended=/[.?!。？！]["')\]]*$/.test(t);
+                            if(ended||Date.now()-P.chunkAt>=DG_CHUNK_MS){flushUtt('continuous');return}
+                        }
                         P.uttTimer=setTimeout(function(){flushUtt('fallback')},DG_UTT_FALLBACK_MS);
                     }
                 }catch(e2){}
             };
             P.utt=[];clearTimeout(P.uttTimer);
             function flushUtt(reason){
-                clearTimeout(P.uttTimer);P.uttTimer=null;
+                clearTimeout(P.uttTimer);P.uttTimer=null;P.chunkAt=0;
                 if(!live()||!P.utt.length)return;
                 var parts=P.utt.splice(0),sep=(room.myLang==='zh'||room.myLang==='ja')?'':' ';
                 var t=parts.map(function(x){return x.t}).join(sep);
@@ -2077,7 +2094,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r23';
+    var CHAT_BUILD='chat-test-audio-r24';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3126,14 +3143,27 @@ var portal=(function(){
  // Read/modify/write within one transaction preserves a pending result and a draft save.
  function change(store,key,fn){requireWriter();return new Promise(function(resolve,reject){var result,t=db.transaction(store,'readwrite'),s=t.objectStore(store),q=s.get(key);q.onsuccess=function(){try{result=fn(q.result);if(result===null)s.delete(key);else if(result!==undefined)s.put(result)}catch(e){reject(e);t.abort()}};t.oncomplete=function(){resolve(result)};t.onabort=function(){reject(t.error||new Error('Storage transaction was interrupted'))};t.onerror=function(){};});}
  function state(key,value){return change('state',key,function(){return {key:key,value:value}})}
- function defaults(){return {layout:'h2h',southLang:'en',northLang:'th',southBg:'#eff6ff',northBg:'#f0fdf4',fontColor:'#0f172a',fontSize:15,chatWidth:82}}
+ function defaults(){return {layout:'h2h',listen:'turns',southLang:'en',northLang:'th',southBg:'#eff6ff',northBg:'#f0fdf4',fontColor:'#0f172a',fontSize:15,chatWidth:82}}
  function title(r){return r.label||(LANG_NAMES[r.southLang]||r.southLang)+' ↔ '+(LANG_NAMES[r.northLang]||r.northLang)}
  function pair(r){return 'South: '+(LANG_NAMES[r.southLang]||r.southLang)+' · North: '+(LANG_NAMES[r.northLang]||r.northLang)}
+/* ---- room card icon buttons (each has a tooltip and an accessible name) ---- */
+ var IC='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+ var ICON={
+  h2h:IC+'<path d="M8 20V5"/><path d="M4.5 8.5 8 5l3.5 3.5"/><path d="M16 4v15"/><path d="M12.5 15.5 16 19l3.5-3.5"/></svg>',                       // arrows up and down: people face each other
+  sbs:IC+'<rect x="3" y="5" width="7.5" height="14" rx="1.5"/><rect x="13.5" y="5" width="7.5" height="14" rx="1.5"/></svg>',                                     // two panes side by side
+  turns:IC+'<path d="M3 3h9a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H8l-3 3v-3H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M12 12h9a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2v3l-3-3h-4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/></svg>',   // two speech bubbles answering each other
+  cont:IC+'<path d="M2 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/><path d="M19 8l3 4-3 4" transform="translate(-1 0)"/></svg>'                                    // a running wave: speech that does not stop
+ };
+ function iconBtn(svg,label,cls,fn,writer){var b=node('button',null,cls);b.type='button';b.innerHTML=svg;b.title=label;b.setAttribute('aria-label',label);b.addEventListener('click',function(){action(fn)});b.disabled=!writer;return b}
+ function layoutBtn(r,writer){var sbs=r.layout==='sbs';var b=iconBtn(sbs?ICON.sbs:ICON.h2h,sbs?'Side by side (one shared screen). Tap for head to head.':'Head to head (two screens facing each other). Tap for side by side.','cl-layout',function(){return toggleLayout(r)},writer);b.dataset.layout=sbs?'sbs':'h2h';return b}
+ function listenBtn(r,writer){var c=r.listen==='continuous';var b=iconBtn(c?ICON.cont:ICON.turns,c?'Continuous listening (news, talks): text appears in finished chunks. Tap for turn-taking.':'Turn-taking (a conversation): waits for you to finish. Tap for continuous.','cl-listen',function(){return toggleListen(r)},writer);b.dataset.listen=c?'continuous':'turns';return b}
+ function micBtn(r,writer){var v=Math.max(0,Math.min(100,Number(r.micSens)||0)),n=1+Math.round(v/25);var bars=[5,9,13,17,21].map(function(h,i){return'<rect x="'+(3+i*4.4)+'" y="'+(21-h)+'" width="2.6" height="'+h+'" rx="1.2" fill="currentColor" stroke="none" opacity="'+(i<n?1:.25)+'"/>'}).join('');var b=iconBtn('<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">'+bars+'</svg>','Mic sensitivity: '+(v>0?Math.round(v)+'%':'Normal')+'. Tap to change.','cl-mic',function(){return openMicSens(r,b)},writer);b.dataset.mic=String(Math.round(v));return b}
+ async function toggleListen(r){var next=r.listen==='continuous'?'turns':'continuous';await change('rooms',r.id,function(old){if(!old||old.trashedAt)return;old.listen=next;old.updatedAt=Date.now();old.revision++;return old});await refresh(r.id)}
  function openMicSens(r,btn){
   var isActive=!!(active&&active.id===r.id);
   window.clSensPanel({value:typeof r.micSens==='number'?r.micSens:0,anchor:btn,live:isActive,
    onInput:function(v){if(isActive){active.micSens=v;ROOM.micSens=v;window.ROOM=ROOM;window.clApplySens()}},
-   onSave:async function(v){await change('rooms',r.id,function(old){if(!old||old.trashedAt)return;old.micSens=v;old.updatedAt=Date.now();old.revision++;return old});r.micSens=v;btn.textContent='Mic'+(v>0?' '+Math.round(v)+'%':'');if(isActive){active.micSens=v;ROOM.micSens=v;window.ROOM=ROOM;window.clApplySens()}}})}
+   onSave:async function(v){await change('rooms',r.id,function(old){if(!old||old.trashedAt)return;old.micSens=v;old.updatedAt=Date.now();old.revision++;return old});r.micSens=v;var nb=micBtn(r,true);btn.innerHTML=nb.innerHTML;btn.title=nb.title;btn.setAttribute('aria-label',nb.title);btn.dataset.mic=nb.dataset.mic;if(isActive){active.micSens=v;ROOM.micSens=v;window.ROOM=ROOM;window.clApplySens()}}})}
  async function toggleLayout(r){teardown('layout');var next=r.layout==='sbs'?'h2h':'sbs';await change('rooms',r.id,function(old){if(!old||old.trashedAt)return;old.layout=next;old.updatedAt=Date.now();old.revision++;return old});await refresh(r.id)}
  function fresh(fields){return Object.assign(defaults(),fields,{id:crypto.randomUUID(),createdAt:Date.now(),updatedAt:Date.now(),messages:[],drafts:{},scroll:{},revision:1})}
  function setActive(r){active=r;ROOM=r||Object.assign(defaults(),{id:'',label:'Chatlink'});HIST=r?r.messages:[];window.ROOM=ROOM;document.body.classList.toggle('cl-empty-room',!r);$('cl-welcome').hidden=!!r;$('cl-room-title').textContent=r?title(r):'Chatlink';$('cl-room-pair').textContent=r?pair(r):'Device owner · South';applyRoomStyle();sessionTts={south:false,north:false};['south','north'].forEach(function(s){paintTts(s);resetComposition(s);shifted[s]=false;numMode[s]=false;var d=r&&r.drafts&&r.drafts[s];var i=inputEl(s);i.value=d?d.text:'';var a=Math.min(d?d.start:0,i.value.length),b=Math.min(d?d.end:0,i.value.length);i.setSelectionRange(a,b);updateClear(s);});pages={south:100,north:100};renderAll();if(r){['south','north'].forEach(function(s){if(r.scroll&&r.scroll[s]!=null)$('tx-'+s).scrollTop=r.scroll[s]});loadAssets(r);}freeze();}
@@ -3148,7 +3178,7 @@ var portal=(function(){
  async function refresh(id){var r=await read('rooms',id);if(r&&active&&active.id===id&&!r.trashedAt){active=r;ROOM=r;window.ROOM=r;HIST=r.messages;renderAll();}if(opened&&view==='list')await list();}
  async function list(trash){view=trash?'trash':'list';$('cl-heading').textContent=trash?'Trash':'Conversations';$('cl-body').replaceChildren();rooms=await read('rooms');var visible=rooms.filter(function(r){return !!r.trashedAt===!!trash}).sort(function(a,b){return (b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt)});var host=$('cl-body');if(!writer)host.appendChild(node('p','This page is read-only while another Chatlink tab is open. Close the other tab and reload.','cl-banner'));
   if(!visible.length){var empty=node('div',null,'cl-empty');empty.append(node('h2',trash?'Nothing in Trash':'A place for every conversation'),node('p',trash?'Removed conversations can be restored here.':'Tap + to start. Choose a language for each side.'));host.appendChild(empty);}
-  visible.forEach(function(r){var row=node('div',null,'cl-room'+(active&&r.id===active.id?' active':''));var go=button('',function(){return trash?restore(r):select(r.id)},'cl-room-open');go.dataset.roomId=r.id;go.disabled=!writer;go.append(node('span',title(r),'cl-room-name'),node('span',pair(r)+'\n'+(r.messages||[]).length+' messages','cl-room-sub'));if(active&&r.id===active.id)go.setAttribute('aria-current','true');row.appendChild(go);var edit=button(trash?'Restore':'⋯',function(){return trash?restore(r):editRoom(r)},'cl-icon');edit.setAttribute('aria-label',(trash?'Restore ':'Edit ')+title(r));edit.disabled=!writer;if(!trash){var lay=button(r.layout==='sbs'?'SBS':'H2H',function(){return toggleLayout(r)},'cl-layout');lay.setAttribute('aria-label','Layout: '+(r.layout==='sbs'?'side by side':'head to head')+'. Tap to change.');lay.disabled=!writer;row.appendChild(lay);var mc=button('Mic'+(r.micSens>0?' '+Math.round(r.micSens)+'%':''),function(){return openMicSens(r,mc)},'cl-mic');mc.setAttribute('aria-label','Mic sensitivity for this conversation'+(r.micSens>0?', '+Math.round(r.micSens)+' percent':', normal')+'. Tap to change.');mc.disabled=!writer;row.appendChild(mc)}row.appendChild(edit);if(trash){var purge=button('Delete',function(){return purgeRoom(r)},'cl-danger');purge.disabled=!writer;row.appendChild(purge)}host.appendChild(row);});
+  visible.forEach(function(r){var row=node('div',null,'cl-room'+(active&&r.id===active.id?' active':''));var go=button('',function(){return trash?restore(r):select(r.id)},'cl-room-open');go.dataset.roomId=r.id;go.disabled=!writer;go.append(node('span',title(r),'cl-room-name'),node('span',pair(r)+'\n'+(r.messages||[]).length+' messages','cl-room-sub'));if(active&&r.id===active.id)go.setAttribute('aria-current','true');row.appendChild(go);var edit=button(trash?'Restore':'⋯',function(){return trash?restore(r):editRoom(r)},'cl-icon');edit.setAttribute('aria-label',(trash?'Restore ':'Edit ')+title(r));edit.disabled=!writer;if(!trash){row.appendChild(layoutBtn(r,writer));row.appendChild(micBtn(r,writer));row.appendChild(listenBtn(r,writer))}row.appendChild(edit);if(trash){var purge=button('Delete',function(){return purgeRoom(r)},'cl-danger');purge.disabled=!writer;row.appendChild(purge)}host.appendChild(row);});
   if(trash)host.appendChild(button('Back to conversations',function(){return list()}));
  }
  /* r16: API keys are masked text fields, not password fields, so the browser never offers to save them as passwords. */
