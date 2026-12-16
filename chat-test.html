@@ -140,6 +140,7 @@ body{display:flex;flex-direction:column}
 
 #pause-banner{position:fixed;inset:0;z-index:9998;background:rgba(20,32,31,.96);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font:16px/1.4 -apple-system,system-ui,sans-serif}
 #pause-banner.show{display:flex}#pause-banner .pb-t{font-size:44px;font-weight:700;margin-bottom:8px}#pause-banner .pb-s{font-size:18px;opacity:.9;margin-bottom:18px}#pause-banner .pb-h{font-size:16px;opacity:.85;margin-bottom:26px;max-width:420px}
+#vk-panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9999;width:min(92vw,360px);background:#fff;color:#14201f;border-radius:16px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:15px}#vk-panel .vk-t{font-weight:700;font-size:18px;margin-bottom:8px}#vk-panel .vk-s{margin-bottom:10px}#vk-panel .vk-dots{display:flex;gap:8px;margin-bottom:10px}#vk-panel .vk-dots i{width:16px;height:16px;border-radius:50%;background:#d4dcdb}#vk-panel .vk-dots i.on{background:#2E8B8B}#vk-panel .vk-r{min-height:22px;font-weight:600;margin-bottom:8px}#vk-panel .vk-r.ok{color:#1c7a3a}#vk-panel .vk-r.no{color:#a33}#vk-panel .vk-l{display:block;margin-bottom:10px}#vk-panel .vk-b{display:flex;gap:10px}#vk-panel button{flex:1;border:0;border-radius:12px;background:#2E8B8B;color:#fff;font:inherit;font-weight:700;padding:11px}#vk-panel #vk-x{background:#e3eae9;color:#14201f}
 #pause-banner button{border:0;border-radius:14px;background:#2E8B8B;color:#fff;font:inherit;font-size:20px;font-weight:700;padding:14px 38px}
 #sens-panel{position:fixed;z-index:10000;width:min(300px,calc(100vw - 24px));background:#fff;color:#1c2b2b;border:1px solid #deded5;border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.18);font:14px/1.35 -apple-system,system-ui,sans-serif}
 #sens-panel .sp-t{font-weight:600;margin-bottom:8px}#sens-panel .sp-bar{height:8px;border-radius:4px;background:#e6efed;overflow:hidden;margin-bottom:10px}#sens-panel .sp-bar i{display:block;height:100%;width:0;background:#2E8B8B}
@@ -556,7 +557,15 @@ function speakText(text,lang){
   rec('pause','ok',{state:on?'paused':'resumed',by:how});
   if(hooks&&hooks.paused)hooks.paused(on,{phrase:cfg().hotPhrase,claps:!!cfg().claps});
  }
+ let keyAt=0,ignoreUntil=0;
+ /* the learned pause word, heard on the device: it toggles pause. Both listeners hear it, so repeats within 1.5 s count once. */
+ function voiceKey(ts,info){
+  const t=now();if(t-keyAt<1500)return;keyAt=t;
+  rec('voicekey','ok',{score:info&&Math.round(info.score*100)/100,thr:info&&Math.round(info.thr*100)/100,state:paused?'resume':'pause'});
+  if(!paused)setPaused(true,'voice');else{ignoreUntil=t+2500;setPaused(false,'voice')}
+ }
  function command(text){
+  if(!paused&&now()<ignoreUntil){rec('transcript-rejected','blocked',{reason:'pause-word'});return true}
   const c=cfg(),hit=matchCommand(text,c.hotPhrase);
   if(!paused&&hit==='pause'){setPaused(true,'phrase');return true}
   if(paused&&hit==='resume'){setPaused(false,'phrase');return true}
@@ -685,6 +694,9 @@ function speakText(text,lang){
   const pt=el('label','Listening patience','cl-field'),psel=el('select');[['short','Short'],['normal','Normal'],['long','Long']].forEach(o=>{const x=el('option',o[1]);x.value=o[0];psel.appendChild(x)});psel.value=c.patience||'normal';pt.appendChild(psel);f.appendChild(pt);
   const hp=el('label','Pause phrase (say it with "pause" or "resume")','cl-field'),hin=el('input');hin.type='text';hin.maxLength=40;hin.placeholder='hey dude';hin.value=c.hotPhrase||'';hp.appendChild(hin);f.appendChild(hp);
   const cl=el('label','Clap twice to pause, three times to resume','cl-field'),csel=el('select');[['off','Off'],['on','On']].forEach(o=>{const x=el('option',o[1]);x.value=o[0];csel.appendChild(x)});csel.value=c.claps?'on':'off';cl.appendChild(csel);f.appendChild(cl);
+  const vk=el('div',null,'cl-field'),vl=el('div','Pause word learned from your voice'),vs=el('div',''),vb=el('button','Teach it'),vc=el('button','Forget');vb.type=vc.type='button';vs.style.cssText='font-size:13px;opacity:.75;margin:2px 0 6px';
+  const vkPaint=()=>{const ok=W.clVoiceKey&&W.clVoiceKey.ready();vs.textContent=ok?'Learned. Say it alone, with a pause before and after, to pause; say it again to resume.':'Not taught yet. Works without the internet and needs no typing.';vb.textContent=ok?'Teach again / test':'Teach it';vc.style.display=ok?'':'none'};
+  vb.onclick=()=>{if(W.clVoiceKeyPanel)W.clVoiceKeyPanel(vkPaint)};vc.onclick=()=>{W.clVoiceKey.clear();vkPaint()};vk.append(vl,vs,vb,vc);vkPaint();f.appendChild(vk);
   const d=el('label','Pause after read-aloud (ms)','cl-field'),din=el('input');din.type='number';din.min='0';din.max='2000';din.step='50';din.value=String(c.resumeMs);d.appendChild(din);f.appendChild(d);
   return {mode:sel,tones:tsel,patience:psel,hot:hin,claps:csel,volume:vin,resume:din};
  }
@@ -726,7 +738,7 @@ function speakText(text,lang){
   });
   lockScreen();
  }
- W.audioTurn={bind(h){hooks=h;sync()},clap,setPaused,recover,keep,speak,cancel,admit,heard,decide,sync,toggleMute,wantsMic,keepsMic,afterTeardown,settingsUI,saveSettings,note,isEcho,scriptSide,cfg,
+ W.audioTurn={bind(h){hooks=h;sync()},clap,voiceKey,setPaused,recover,keep,speak,cancel,admit,heard,decide,sync,toggleMute,wantsMic,keepsMic,afterTeardown,settingsUI,saveSettings,note,isEcho,scriptSide,cfg,
   state:()=>({paused:paused,phase:tts.phase,gen:gen,muted:Object.assign({},muted),pending:pend?pend.items.length:0,open:openMode(),last:Object.assign({},last)})};
  if(document&&document.addEventListener){
   const wake=()=>{const a=ctx();if(a&&a.state==='suspended'&&a.resume)a.resume();if(hooks)SIDES.forEach(s=>{const c=hooks.mic[s]&&hooks.mic[s].audioCtx;if(c&&c.state==='suspended'&&c.resume)c.resume().then(()=>rec('mic-open','ok',{side:s,reason:'audio-resumed-on-tap'})).catch(()=>rec('mic-open','error',{side:s,reason:'audio-resume-failed'}))})};
@@ -1347,7 +1359,10 @@ function dgLangParam(room) {
             P.analyser=ctx.createAnalyser();P.analyser.fftSize=512;
             P.src.connect(P.gain);P.gain.connect(P.comp);P.comp.connect(P.analyser);
             var silent=ctx.createGain();silent.gain.value=0;silent.connect(ctx.destination);
-            function feed(f){P.detectClaps(f,Date.now());if(P.sendFrame)P.sendFrame(f)}
+            function feed(f){P.detectClaps(f,Date.now());
+                if(!P.vk&&window.clVoiceKey&&window.clVoiceKey.ready())P.vk=window.clVoiceKey.listener(function(r){if(r.ok)window.audioTurn.voiceKey(Date.now(),r);else if(r.score<r.thr*1.6)window.audioTurn.note('voicekey','blocked',{score:Math.round(r.score*100)/100,thr:Math.round(r.thr*100)/100})});
+                if(P.vk)P.vk.feed(f);
+                if(P.sendFrame)P.sendFrame(f)}
             function scriptProc(){
                 if(P.audioCtx!==ctx)return;
                 var sp=ctx.createScriptProcessor(4096,1,1);
@@ -2158,7 +2173,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r26';
+    var CHAT_BUILD='chat-test-audio-r27';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3037,6 +3052,136 @@ function dgLangParam(room) {
         })();
         document.addEventListener('pointerdown',sensOutside,true);document.addEventListener('keydown',sensKey,true);
         r.focus();
+    };
+    /* VOICEKEY START — a pause word learned from the owner's own voice, matched on the device. No audio leaves the phone for this. The phrase is recorded a few times, turned into a small fingerprint of sound shapes, and compared with every short phrase heard afterwards. */
+    window.clVoiceKey=(function(){
+        var KEY='chat_test_voicekey',SR=16000,WIN=400,HOP=320,NF=512,NB=20,MAXF=125,MINF=14,HANG=15;
+        var hann=new Float32Array(WIN);for(var i=0;i<WIN;i++)hann[i]=0.54-0.46*Math.cos(2*Math.PI*i/(WIN-1));
+        function mel(f){return 2595*Math.log(1+f/700)/Math.LN10}function imel(m){return 700*(Math.pow(10,m/2595)-1)}
+        var edges=[],lo=mel(150),hi=mel(4000);for(i=0;i<NB+2;i++)edges.push(Math.floor((NF+1)*imel(lo+(hi-lo)*i/(NB+1))/SR));
+        var cosT=new Float32Array(NF/2),sinT=new Float32Array(NF/2);for(i=0;i<NF/2;i++){cosT[i]=Math.cos(2*Math.PI*i/NF);sinT[i]=-Math.sin(2*Math.PI*i/NF)}
+        var re=new Float32Array(NF),im=new Float32Array(NF);
+        function fft(){
+            var n=NF,j=0,k,t;
+            for(var a=1;a<n;a++){var bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(a<j){t=re[a];re[a]=re[j];re[j]=t;t=im[a];im[a]=im[j];im[j]=t}}
+            for(var len=2;len<=n;len<<=1){var half=len>>1,step=n/len;
+                for(var s=0;s<n;s+=len)for(k=0;k<half;k++){var wr=cosT[k*step],wi=sinT[k*step],u=s+k,v=u+half,xr=re[v]*wr-im[v]*wi,xi=re[v]*wi+im[v]*wr;re[v]=re[u]-xr;im[v]=im[u]-xi;re[u]+=xr;im[u]+=xi}}
+        }
+        function feat(buf,off){
+            for(var i=0;i<NF;i++){re[i]=i<WIN?buf[off+i]*hann[i]:0;im[i]=0}
+            fft();
+            var out=new Float32Array(NB);
+            for(var b=0;b<NB;b++){var l=edges[b],c=edges[b+1],r=edges[b+2],e=0;
+                for(var k=l;k<c;k++)e+=(k-l)/Math.max(1,c-l)*(re[k]*re[k]+im[k]*im[k]);
+                for(k=c;k<r;k++)e+=(r-k)/Math.max(1,r-c)*(re[k]*re[k]+im[k]*im[k]);
+                out[b]=Math.log(e+1e-6)}
+            return out;
+        }
+        function norm(fr){var n=fr.length,m=new Float32Array(NB),out=[];
+            for(var i=0;i<n;i++)for(var b=0;b<NB;b++)m[b]+=fr[i][b]/n;
+            for(i=0;i<n;i++){var o=new Float32Array(NB);for(b=0;b<NB;b++)o[b]=fr[i][b]-m[b];out.push(o)}
+            return out}
+        function dist(a,b){
+            var n=a.length,m=b.length,band=Math.max(Math.abs(n-m),Math.ceil(0.25*Math.max(n,m))),INF=1e9,prev=new Float32Array(m+1).fill(INF),cur=new Float32Array(m+1);prev[0]=0;
+            for(var i=1;i<=n;i++){cur.fill(INF);
+                var c=Math.round(i*m/n),j0=Math.max(1,c-band),j1=Math.min(m,c+band);
+                for(var j=j0;j<=j1;j++){var d=0,x=a[i-1],y=b[j-1];for(var k=0;k<NB;k++){var q=x[k]-y[k];d+=q<0?-q:q}d/=NB;
+                    var best=prev[j-1]+2*d,t=prev[j]+d;if(t<best)best=t;t=cur[j-1]+d;if(t<best)best=t;cur[j]=best}
+                var sw=prev;prev=cur;cur=sw}
+            return prev[m]/(n+m);
+        }
+        /* cuts the incoming sound into short phrases: starts when it gets clearly louder than the room, ends after a short quiet */
+        function segmenter(onSeg){
+            var tail=new Float32Array(0),floor=0.004,loud=0,quiet=0,inSeg=false,over=false,frames=[],look=[];
+            return {feed:function(f){
+                var buf=new Float32Array(tail.length+f.length);buf.set(tail);buf.set(f,tail.length);var pos=0;
+                while(pos+WIN<=buf.length){
+                    var s=0;for(var i=0;i<WIN;i++){var v=buf[pos+i];s+=v*v}var rms=Math.sqrt(s/WIN),thr=Math.max(0.01,floor*3),isLoud=rms>thr,ft=feat(buf,pos);pos+=HOP;
+                    if(!inSeg){
+                        if(!isLoud){floor=floor*0.98+rms*0.02;loud=0;if(over)over=false}
+                        else if(!over){loud++}
+                        look.push(ft);if(look.length>3)look.shift();
+                        if(loud>=2&&!over){inSeg=true;quiet=0;frames=look.slice();look=[]}
+                    }else{
+                        frames.push(ft);
+                        if(isLoud)quiet=0;else quiet++;
+                        if(frames.length>MAXF){inSeg=false;over=true;frames=[];loud=0}
+                        else if(quiet>=HANG){var body=frames.slice(0,frames.length-quiet+2);inSeg=false;loud=0;frames=[];
+                            if(body.length>=MINF)onSeg(body)}
+                    }
+                }
+                tail=buf.slice(pos);
+            }};
+        }
+        var cache,cacheOk=false;
+        function load(){if(cacheOk)return cache;cacheOk=true;cache=null;
+            try{var r=JSON.parse(localStorage.getItem(KEY)||'null');
+                if(r&&r.takes&&r.takes.length){r.t=r.takes.map(function(t){var fr=[];for(var i=0;i<t.n;i++)fr.push(Float32Array.from(t.d.slice(i*NB,i*NB+NB)));return fr});cache=r}}catch(e){}
+            return cache}
+        function ready(){return !!load()}
+        function clear(){cacheOk=false;cache=null;try{localStorage.removeItem(KEY)}catch(e){}}
+        function build(segs,mult){
+            var T=segs.map(norm),n=T.length,d=[];
+            for(var i=0;i<n;i++){d.push([]);for(var j=0;j<n;j++)d[i].push(i===j?1e9:dist(T[i],T[j]))}
+            var per=d.map(function(r){var s=r.slice().sort(function(a,b){return a-b});return (s[0]+s[1])/2});
+            if(n>=5){var sp=per.slice().sort(function(a,b){return a-b}),md=sp[Math.floor(n/2)],wi=per.indexOf(Math.max.apply(null,per));
+                if(per[wi]>1.8*md){segs=segs.slice();segs.splice(wi,1);return build(segs,mult)}}
+            var mx=Math.max.apply(null,per),lens=T.map(function(t){return t.length}).sort(function(a,b){return a-b});
+            return {v:1,mult:mult||1,thr:mx*1.35+0.02,spread:mx,medLen:lens[Math.floor(n/2)],takes:T.map(function(t){var o=[];t.forEach(function(f){for(var b=0;b<NB;b++)o.push(Math.round(f[b]*100)/100)});return {n:t.length,d:o}})};
+        }
+        function save(rec){try{localStorage.setItem(KEY,JSON.stringify(rec))}catch(e){return false}cacheOk=false;return true}
+        function setMult(m){var r=load();if(!r)return;var o=JSON.parse(localStorage.getItem(KEY));o.mult=m;save(o)}
+        /* score a heard phrase against the saved takes: the closer two of them, the better */
+        function score(seg){
+            var r=load();if(!r)return null;var T=norm(seg),ds=r.t.map(function(t){return dist(T,t)}).sort(function(a,b){return a-b});
+            var sc=(ds[0]+(ds[1]===undefined?ds[0]:ds[1]))/2,ratio=T.length/r.medLen,lim=r.thr*r.mult;
+            return {score:sc,thr:lim,ok:sc<=lim&&ratio>0.6&&ratio<1.7,len:T.length};
+        }
+        /* a listener for one microphone; onResult gets every phrase that came close, and hit=true when it was the pause word */
+        function listener(onResult){return segmenter(function(seg){var s=score(seg);if(!s)return;onResult(s)})}
+        /* learning: collects takes until there are enough */
+        function learner(count,onTake){var taken=[];return segmenter(function(seg){if(seg.length>=MINF){taken.push(seg);onTake(taken.length,taken)}})}
+        return {segmenter:segmenter,listener:listener,learner:learner,build:build,save:save,load:load,ready:ready,clear:clear,score:score,setMult:setMult,dist:dist,norm:norm,NB:NB};
+    })();
+    /* VOICEKEY END */
+    /* teach / test the pause word: five takes in your own voice, then a try-it step. Uses its own short microphone session. */
+    window.clVoiceKeyPanel=function(done){
+        var VK=window.clVoiceKey,old=document.getElementById('vk-panel');if(old)old.remove();
+        var d=document.createElement('div');d.id='vk-panel';d.setAttribute('role','dialog');d.setAttribute('aria-label','Teach the pause word');
+        d.innerHTML='<div class="vk-t">Teach the pause word</div><div class="vk-s" id="vk-s">Tap Start, then say your phrase (for example “hey dude”) five times, with a pause between each.</div><div class="vk-dots" id="vk-dots"></div><div class="vk-r" id="vk-r"></div><label class="vk-l" id="vk-sl" style="display:none">How strict <select id="vk-st"><option value="1.25">Looser</option><option value="1" selected>Normal</option><option value="0.8">Stricter</option></select></label><div class="vk-b"><button type="button" id="vk-go">Start</button><button type="button" id="vk-x">Close</button></div>';
+        document.body.appendChild(d);
+        var st=d.querySelector('#vk-s'),dots=d.querySelector('#vk-dots'),res=d.querySelector('#vk-r'),go=d.querySelector('#vk-go'),sl=d.querySelector('#vk-sl'),sel=d.querySelector('#vk-st'),stream=null,ctx=null,proc=null,seg=null,mode='idle';
+        for(var i=0;i<5;i++){var o=document.createElement('i');dots.appendChild(o)}
+        function stop(){try{if(proc){proc.disconnect();proc.onaudioprocess=null}}catch(e){}try{if(ctx)ctx.close()}catch(e){}try{if(stream)stream.getTracks().forEach(function(t){t.stop()})}catch(e){}stream=ctx=proc=seg=null}
+        function close(){stop();d.remove();if(done)done()}
+        function open(cb){
+            navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}}).then(function(m){
+                stream=m;var AC=window.AudioContext||window.webkitAudioContext;ctx=new AC({sampleRate:16000});if(ctx.resume)ctx.resume();
+                var src=ctx.createMediaStreamSource(m);proc=ctx.createScriptProcessor(4096,1,1);var z=ctx.createGain();z.gain.value=0;
+                proc.onaudioprocess=function(e){if(seg)seg.feed(new Float32Array(e.inputBuffer.getChannelData(0)))};src.connect(proc);proc.connect(z);z.connect(ctx.destination);cb()
+            }).catch(function(){st.textContent='The microphone is not available. Allow it and try again.';mode='idle';go.textContent='Start'})}
+        function tryIt(){
+            mode='test';sl.style.display='';go.textContent='Teach again';st.textContent='Saved. Now try it: say your phrase. Close when happy.';res.textContent='';
+            seg=VK.listener(function(r){res.textContent=(r.ok?'Matched':'Not matched')+' ('+r.score.toFixed(2)+' vs '+r.thr.toFixed(2)+')';res.className='vk-r '+(r.ok?'ok':'no')});
+        }
+        sel.onchange=function(){VK.setMult(+sel.value)};
+        go.onclick=function(){
+            if(mode==='learn')return;
+            stop();mode='learn';res.textContent='';sl.style.display='none';go.textContent='…';
+            var takes=[];Array.prototype.forEach.call(dots.children,function(x){x.className=''});
+            st.textContent='Listening. Say your phrase.';
+            open(function(){
+                seg=VK.segmenter(function(s2){
+                    takes.push(s2);if(dots.children[takes.length-1])dots.children[takes.length-1].className='on';
+                    if(takes.length<5){st.textContent='Got it. Again ('+(takes.length+1)+' of 5).';return}
+                    seg=null;var rec2=VK.build(takes,1);
+                    if(VK.save(rec2)){window.audioTurn.note('voicekey','ok',{trained:rec2.takes.length,thr:Math.round(rec2.thr*100)/100});tryIt()}
+                    else{st.textContent='Could not save on this device.';mode='idle';go.textContent='Start'}
+                });
+            });
+        };
+        d.querySelector('#vk-x').onclick=close;
+        if(VK.ready()){var r0=VK.load();sel.value=String(r0.mult||1);st.textContent='Already taught. Tap Start to teach again, or say it now to test.';go.textContent='Teach again';open(function(){tryIt();st.textContent='Already taught. Say your phrase to test, or tap Teach again.'})}
     };
     /* hands-free pause: a full-screen cover, so nothing on screen can be read by someone passing by, and it says how to continue */
     window.clPausedUI=function(on,info){
