@@ -2,13 +2,136 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Blank Slate</title>
+<title>Sierpinski Tapestry</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;color:#0f0;font-family:monospace;}
+  #info{position:absolute;top:0;left:0;padding:0.5rem;z-index:10;font-size:0.9rem;}
 </style>
 </head>
 <body>
-<div>Ready</div>
+<div id="info">Loading…</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/controls/OrbitControls.js';
+
+// ---------- CONFIG ----------
+const LEVELS = 6;               // number of pre‑baked levels (0 = finest)
+const TILE_SIZE = 256;         // texture size per level
+const ZOOM_IN = 3.0;           // when to wrap to next finer level
+const ZOOM_OUT = 1/3;          // when to wrap to next coarser level
+// ---------------------------
+
+// ---------- PRE‑BAKE ----------
+function drawSierpinski(ctx, size, depth) {
+  if (depth===0) {
+    ctx.fillStyle = '#0f0';
+    ctx.fillRect(0,0,size,size);
+    return;
+  }
+  const third = size/3;
+  // draw 8 sub‑squares, skip centre
+  for(let y=0;y<3;y++){
+    for(let x=0;x<3;x++){
+      if(x===1 && y===1) continue;
+      ctx.save();
+      ctx.translate(x*third, y*third);
+      drawSierpinski(ctx, third, depth-1);
+      ctx.restore();
+    }
+  }
+}
+
+// create an array of textures, level 0 = finest detail
+const textures = [];
+for(let lvl=0; lvl<LEVELS; lvl++){
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = TILE_SIZE;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0,0,TILE_SIZE,TILE_SIZE);
+  drawSierpinski(ctx, TILE_SIZE, lvl);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  textures.push(tex);
+}
+document.getElementById('info').textContent = 'Ready';
+ // ---------- THREE SETUP ----------
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+
+const camera = new THREE.OrthographicCamera(
+  -window.innerWidth/2, window.innerWidth/2,
+  window.innerHeight/2, -window.innerHeight/2,
+  -1000, 1000
+);
+camera.position.z = 1;
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableRotate = false;
+controls.enablePan = true;
+controls.enableZoom = true;
+controls.zoomSpeed = 1.2;
+
+// plane that will display the current level texture
+let currentLevel = 0;
+let scaleFactor = 1; // overall zoom multiplier
+const planeGeom = new THREE.PlaneGeometry(window.innerWidth, window.innerHeight);
+let planeMat = new THREE.MeshBasicMaterial({map:textures[currentLevel]});
+let plane = new THREE.Mesh(planeGeom, planeMat);
+scene.add(plane);
+
+// ---------- RESIZE ----------
+function onResize(){
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.left = -window.innerWidth/2;
+  camera.right = window.innerWidth/2;
+  camera.top = window.innerHeight/2;
+  camera.bottom = -window.innerHeight/2;
+  camera.updateProjectionMatrix();
+  plane.geometry.dispose();
+  plane.geometry = new THREE.PlaneGeometry(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', onResize);
+
+// ---------- WRAP LOGIC ----------
+function updateLevel(){
+  // wrap when crossing thresholds
+  if(scaleFactor > ZOOM_IN){
+    // zoomed in too far → go to finer level
+    const next = (currentLevel-1+LEVELS)%LEVELS;
+    scaleFactor /= ZOOM_IN;
+    currentLevel = next;
+    plane.material.map = textures[currentLevel];
+    plane.material.map.needsUpdate = true;
+  } else if(scaleFactor < ZOOM_OUT){
+    // zoomed out too far → go to coarser level
+    const next = (currentLevel+1)%LEVELS;
+    scaleFactor *= ZOOM_IN;
+    currentLevel = next;
+    plane.material.map = textures[currentLevel];
+    plane.material.map.needsUpdate = true;
+  }
+}
+
+// ---------- RENDER ----------
+function animate(){
+  requestAnimationFrame(animate);
+  // read zoom from controls (camera.zoom is orthographic scale)
+  const camScale = camera.zoom;
+  // compute desired overall scale factor
+  const targetScale = camScale;
+  // smooth transition (optional)
+  scaleFactor = targetScale;
+  updateLevel();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
 </body>
 </html>
