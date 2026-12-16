@@ -3,3 +3,8 @@
 | 10 | Failure handling | ✅ | Recorded that the previous build did not meet requirements; added next steps to implement the real app functionality |
 | 11 | Build next version | ⏳ | Implement actual army demo with UI controls, soldier‑count display, and proper WebGPU integration |
 | 12 | Record failure & plan | ✅ | Noted that the user rejected the placeholder cube demo; planning to implement the intended app features. |
+
+## RUN LOG (written by DevStream)
+| Date | Tab | Result | What | Commit |
+|---|---|---|---|---|
+| 2026-12-16 06:54 | Main | built projects/hoard.html | Implementing a basic army demo with a placeholder soldier count and UI button, as requested, while keeping the existing WebGPU detection. | 7936bd9 |
