@@ -212,6 +212,15 @@ const quiet = fetchFn => ({ fetch: fetchFn, sleep: () => new Promise(r => setTim
   const r4 = applyPatchBlocks(orig, '<<<<<<< SEARCH\nfunction b(){ return 3 }\n=======\nx\n>>>>>>> REPLACE');
   ok('B86 failure shows the nearby real text', /actually reads here/.test(r4.fails[0]) && /return 2/.test(r4.fails[0]), r4);
 }
+
+/* B89: a rewrite that throws away most of the app is refused */
+{
+  const big = '<!doctype html><html><body><script>\n' + 'function a(){return 1}\n'.repeat(400) + '</script></body></html>';
+  const small = '<!doctype html><html><body><script>function a(){return 1}</script><p>demo</p></body></html>';
+  ok('B89 big app shrunk to a demo is refused', /much shorter/.test(checkBuild(big, small)), checkBuild(big, small));
+  ok('B89 normal edit of a big app is allowed', checkBuild(big, big + '\n<!-- x -->') === '');
+  ok('B89 small file may be rewritten freely', checkBuild(small, small.slice(0, 40) + '<script>1</script>') === '');
+}
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
 
