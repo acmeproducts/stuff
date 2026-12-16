@@ -1696,8 +1696,36 @@
             + 'S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
           shStatus('Add your guest in your calendar, then Save.');
         } else {
-          window.location.href = URL.createObjectURL(new Blob([buildIcs()], { type: 'text/calendar' }));
-          shStatus('Tap Add to Calendar, add your guest, then Save.');
+          shareIcs();
+        }
+      }
+
+      async function shareIcs() {
+        const ev = evData();
+        const ics = buildIcs();
+        const text = ev.title + '\n' + bodyText(ev);
+        if (!navigator.share) { shStatus('This browser has no share menu.'); return; }
+        const files = [
+          new File([ics], 'invite.ics', { type: 'text/calendar' }),
+          new File([ics], 'invite.ics', { type: 'text/plain' })
+        ];
+        let lastErr = '';
+        for (let k = 0; k < files.length; k += 1) {
+          try {
+            if (navigator.canShare && !navigator.canShare({ files: [files[k]] })) { lastErr = 'cannot attach ' + files[k].type; continue; }
+            await navigator.share({ files: [files[k]], title: ev.title });
+            shStatus('');
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+            lastErr = (e && e.name) || 'error';
+          }
+        }
+        try {
+          await navigator.share({ title: ev.title, text: text });
+          shStatus('File could not be attached (' + lastErr + '); shared the time as text.');
+        } catch (e) {
+          if (!e || e.name !== 'AbortError') shStatus('Share failed: ' + ((e && e.name) || lastErr));
         }
       }
 
@@ -1712,19 +1740,7 @@
         $('sendInvite').addEventListener('click', sendInvite);
         $('evLocalT').addEventListener('change', function () { setFromInput('evLocalT', state.localZone); });
         $('evRemoteT').addEventListener('change', function () { setFromInput('evRemoteT', state.remoteZone); });
-        $('shareIcs').addEventListener('click', function () {
-          const ev = evData();
-          const file = new File([buildIcs()], 'invite.ics', { type: 'text/calendar' });
-          const data = { files: [file], title: ev.title, text: ev.title + '\n' + bodyText(ev) };
-          if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-            navigator.share(data).catch(function (e) { if (e && e.name !== 'AbortError') shStatus('Share failed.'); });
-          } else if (navigator.share) {
-            navigator.share({ title: ev.title, text: ev.title + '\n' + bodyText(ev) }).catch(function () {});
-            shStatus('This browser cannot attach a calendar file; shared the time as text.');
-          } else {
-            shStatus('This browser has no share menu.');
-          }
-        });
+        $('shareIcs').addEventListener('click', shareIcs);
       }
 
       function stopAnimation() {
