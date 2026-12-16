@@ -126,3 +126,4 @@
 | 2026-12-15 18:51 | quilt.html | built quilt.html | Reset the project to a fresh simple white‑box page as requested. | bec16f5 |
 | 2026-12-15 18:54 | quilt.html | built quilt.html | Building the Sierpinski‑carpet tapestry with all levels pre‑baked before the first frame. | f665983 |
 | 2026-12-16 03:02 | quilt.html | built quilt.html | Updated the plan ledger and built the Sierpinski‑carpet tapestry with all levels pre‑baked, seamless infinite zoom, and full‑viewport covera | be67e72 |
+| 2026-12-16 03:41 | quilt.html | built quilt.html | Fixed loading order, ensured textures are ready before Three.js init, corrected plane size and scaling, and added proper event handling so t | ffdbec4 |
