@@ -1134,3 +1134,7 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - Lab-tested only. Not verified on phones: clap detection through phone noise suppression.
 
 - r26 deploy failed once on a duplicate-artifact error after a re-run; redeployed with a fresh push.
+
+## 2026-12-16 — owner: typed pause phrase needed repeating; wanted a trained phrase on the device (build r27)
+- New: "Teach it" in Settings records the phrase five times in the owner's voice, saves a small fingerprint on the device, and matches every short phrase heard against it. No audio leaves the phone for this; it works offline. Say it alone to pause, again to resume. A try-it step shows match scores; strictness Looser/Normal/Stricter. A wild take is dropped. Words that Deepgram hears from the phrase right after resuming are ignored for 2.5 s.
+- Near misses and hits are logged (score vs limit) to tune from real phones. Tested on synthetic voices only; real-voice accuracy unknown.

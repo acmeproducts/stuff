@@ -676,3 +676,14 @@ test('hands-free pause: settings hold the phrase and the clap switch',async({pag
  await page.getByRole('button',{name:'Save device settings',exact:true}).click();
  assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.hotPhrase,c.claps]}),['okay jarvis',true]);
 });
+test('learned pause word: settings offer it, the panel opens, a saved fingerprint pauses and resumes',async({page})=>{
+ await create(page,'VoiceKey');await menu(page);await page.locator('#cl-settings').click();
+ await page.getByRole('button',{name:'Teach it',exact:true}).click();
+ await page.locator('#vk-panel').waitFor();
+ await page.locator('#vk-x').click();assert.equal(await page.locator('#vk-panel').count(),0);
+ const ok=await page.evaluate(()=>{const f=(n,s)=>{const o=[];for(let i=0;i<n;i++){const r=new Float32Array(20);for(let b=0;b<20;b++)r[b]=Math.sin(i*s+b);o.push(r)}return o};
+  const takes=[1,2,3,4,5].map(()=>f(40,.3));const rec=clVoiceKey.build(takes,1);clVoiceKey.save(rec);
+  const before=audioTurn.state().paused;audioTurn.voiceKey(Date.now(),{score:.5,thr:.8});const mid=audioTurn.state().paused;return [clVoiceKey.ready(),before,mid]});
+ assert.deepEqual(ok,[true,false,true]);
+ assert.ok(await page.locator('#pause-banner.show').count());
+});

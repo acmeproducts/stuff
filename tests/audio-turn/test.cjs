@@ -53,6 +53,12 @@ test('Hands-free pause: pausing stops read-aloud; claps (when on) pause on two a
  t.a.clap(12000);t.a.clap(12300);t.a.clap(12600);t.a.clap(12900);t.advance(1000);assert.equal(t.a.state().paused,false,'four claps are ignored');
  t.store.chat_test_audio=JSON.stringify({claps:false});t.a.clap(20000);t.a.clap(20300);t.advance(1000);assert.equal(t.a.state().paused,false,'claps do nothing while the setting is off');
 });
+test('Learned pause word: toggles pause, both listeners hearing it count once, and the words of the phrase that arrive after resuming are not spoken',()=>{
+ const t=world();t.a.sync();
+ t.a.voiceKey(0,{score:.5,thr:.8});t.a.voiceKey(0,{score:.5,thr:.8});assert.equal(t.a.state().paused,true,'pause (second listener ignored)');
+ t.advance(2000);t.a.voiceKey(0,{score:.5,thr:.8});assert.equal(t.a.state().paused,false,'resume');
+ t.a.heard('south','hey dude','en',{confidence:.95});assert.equal(t.a.state().pending,0,'the phrase itself is not kept');t.advance(3000);t.a.heard('south','good evening everyone','en',{confidence:.95});assert.ok(t.a.state().pending>0||t.a.state().last,'later speech still counts');
+});
 test('Read-aloud whose end event never fires is noticed by asking the engine, and listening resumes within about a second (not after the long safety timer)',()=>{
  const t=world();t.synth.speaking=false;t.synth.pending=false;
  t.a.speak('a fairly long sentence that takes a while to read aloud','en');t.synth.speaking=true;t.spoken[0].onstart();
