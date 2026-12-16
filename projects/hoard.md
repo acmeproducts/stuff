@@ -9,3 +9,8 @@
 | 7 | TBD | ⏳ | Next build will append a row here |
 | 8 | Build full app with demo | ✅ | Added full demo implementation and updated plan |
 | 9 | Build full app with demo | ⏳ | Implement final version with UI polish and soldier‑count controls |
+
+## RUN LOG (written by DevStream)
+| Date | Tab | Result | What | Commit |
+|---|---|---|---|---|
+| 2026-12-16 03:54 | Main | built projects/hoard.html | Decided to deliver the complete app with a working Three.js WebGPU demo and UI polish. | 39a41d2 |
