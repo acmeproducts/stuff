@@ -814,8 +814,18 @@
               <option value="90">1.5 hours</option><option value="120">2 hours</option>
             </select>
           </div>
-          <div class="share-note">Your calendar: <b id="shLocalWhen"></b><br>They see: <b id="shRemoteWhen"></b></div>
-          <button id="sendInvite" type="button" style="width:100%">Invite</button>
+          <div class="field">
+            <label for="evLocalT" id="evLocalL">Your time</label>
+            <input id="evLocalT" type="datetime-local" step="60" />
+          </div>
+          <div class="field">
+            <label for="evRemoteT" id="evRemoteL">Their time</label>
+            <input id="evRemoteT" type="datetime-local" step="60" />
+          </div>
+          <div class="btn-grid">
+            <button id="sendInvite" type="button">Invite</button>
+            <button id="shareIcs" type="button">Share…</button>
+          </div>
           <div id="shareStatus" class="share-note"></div>
         </div>
         <div id="timeSheetMode">
@@ -1611,9 +1621,21 @@
       }
 
       function refreshShareLabels() {
-        const ev = evData();
-        $('shLocalWhen').textContent = whenText(ev.start, state.localZone);
-        $('shRemoteWhen').textContent = whenText(ev.start, state.remoteZone);
+        const d = getInstant();
+        $('evLocalL').textContent = 'Your time · ' + zoneSubLabel(state.localZone);
+        $('evRemoteL').textContent = 'Their time · ' + zoneSubLabel(state.remoteZone);
+        $('evLocalT').value = localInputString(d, state.localZone);
+        $('evRemoteT').value = localInputString(d, state.remoteZone);
+      }
+
+      function setFromInput(inputId, zone) {
+        const next = zonedLocalToUtc($(inputId).value, zone);
+        if (!isValidDate(next)) return;
+        stopAnimation();
+        state.referenceInstant = next;
+        state.mode = 'reference';
+        render();
+        refreshShareLabels();
       }
 
       function icsStamp(d) { return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
@@ -1662,10 +1684,16 @@
             + '&body=' + encodeURIComponent(bodyText(ev)), '_blank');
           shStatus('Add your guest there, then Send.');
         } else if (inv.cal === 'android') {
-          window.location.href = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event;'
+          const fb = 'https://calendar.google.com/calendar/render?action=TEMPLATE'
+            + '&text=' + encodeURIComponent(title)
+            + '&dates=' + icsStamp(ev.start) + '/' + icsStamp(ev.end)
+            + '&details=' + encodeURIComponent(bodyText(ev))
+            + '&ctz=' + encodeURIComponent(state.localZone);
+          window.location.href = 'intent://com.android.calendar/events#Intent;scheme=content;action=android.intent.action.INSERT;'
             + 'S.title=' + encodeURIComponent(title) + ';'
             + 'S.description=' + encodeURIComponent(bodyText(ev)) + ';'
-            + 'l.beginTime=' + ev.start.getTime() + ';l.endTime=' + ev.end.getTime() + ';end';
+            + 'l.beginTime=' + ev.start.getTime() + ';l.endTime=' + ev.end.getTime() + ';'
+            + 'S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
           shStatus('Add your guest in your calendar, then Save.');
         } else {
           window.location.href = URL.createObjectURL(new Blob([buildIcs()], { type: 'text/calendar' }));
@@ -1682,6 +1710,21 @@
         $('inviteBtn').addEventListener('click', function () { openSheet('share', 'local'); });
         $('evDuration').addEventListener('change', function () { inv.mins = Number($('evDuration').value) || 60; saveInv(); refreshShareLabels(); });
         $('sendInvite').addEventListener('click', sendInvite);
+        $('evLocalT').addEventListener('change', function () { setFromInput('evLocalT', state.localZone); });
+        $('evRemoteT').addEventListener('change', function () { setFromInput('evRemoteT', state.remoteZone); });
+        $('shareIcs').addEventListener('click', function () {
+          const ev = evData();
+          const file = new File([buildIcs()], 'invite.ics', { type: 'text/calendar' });
+          const data = { files: [file], title: ev.title, text: ev.title + '\n' + bodyText(ev) };
+          if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share(data).catch(function (e) { if (e && e.name !== 'AbortError') shStatus('Share failed.'); });
+          } else if (navigator.share) {
+            navigator.share({ title: ev.title, text: ev.title + '\n' + bodyText(ev) }).catch(function () {});
+            shStatus('This browser cannot attach a calendar file; shared the time as text.');
+          } else {
+            shStatus('This browser has no share menu.');
+          }
+        });
       }
 
       function stopAnimation() {
