@@ -42,7 +42,7 @@
   <header>WebGPU Army Demo</header>
   <div id="content">
     <button id="startBtn">Start Demo</button>
-    <p>Tap the button to launch the demo (Release 2 will add the visual).</p>
+    <p>Tap the button to launch the rotating cube demo.</p>
   </div>
 </div>
 <div id="diagnostics">
@@ -50,7 +50,14 @@
   <span id="gpuInfo">GPU: —</span>
 </div>
 
-<script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.166.1/examples/jsm/controls/OrbitControls.js';
+
+let renderer, scene, camera, cube, controls;
+let animationId = null;
+
+// FPS counter
 let lastTime = performance.now();
 let frames = 0;
 function updateFPS() {
@@ -66,16 +73,73 @@ function updateFPS() {
 }
 requestAnimationFrame(updateFPS);
 
-// Simple GPU detection for diagnostics
+// GPU detection
 function detectGPU() {
   const info = navigator.gpu ? 'WebGPU supported' : 'WebGPU not available';
   document.getElementById('gpuInfo').textContent = `GPU: ${info}`;
 }
 detectGPU();
 
-// Placeholder for future demo start
+function initDemo() {
+  // Create renderer with WebGPU if available, otherwise fallback to WebGL
+  const canvas = document.createElement('canvas');
+  document.body.appendChild(canvas);
+  const context = canvas.getContext('webgpu') || canvas.getContext('webgl2') || canvas.getContext('webgl');
+  if (!context) {
+    alert('Your browser does not support WebGPU or WebGL.');
+    return;
+  }
+
+  renderer = new THREE.WebGLRenderer({ canvas, context });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setClearColor(0x111111);
+
+  scene = new THREE.Scene();
+
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(2, 2, 2);
+  scene.add(camera);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  const light = new THREE.DirectionalLight(0xffffff, 1);
+  light.position.set(5, 5, 5);
+  scene.add(light);
+
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const material = new THREE.MeshStandardMaterial({ color: 0x44aa88 });
+  cube = new THREE.Mesh(geometry, material);
+  scene.add(cube);
+
+  window.addEventListener('resize', onWindowResize);
+  animate();
+}
+
+function onWindowResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+function animate() {
+  controls.update();
+  cube.rotation.x += 0.01;
+  cube.rotation.y += 0.01;
+  renderer.render(scene, camera);
+  animationId = requestAnimationFrame(animate);
+}
+
+// Start button handler
 document.getElementById('startBtn').addEventListener('click', () => {
-  alert('Demo will be integrated in Release 2.');
+  if (!renderer) {
+    initDemo();
+    document.getElementById('startBtn').disabled = true;
+    document.getElementById('startBtn').textContent = 'Demo Running';
+  }
 });
 </script>
 </body>
