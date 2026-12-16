@@ -5,7 +5,7 @@
 | 3 | Build Release 2 | ✅ | Integrated minimal Three.js WebGPU demo, added UI controls placeholder |
 | 4 | Fix Release 2 implementation | ✅ | Updated plan after failed code merge; will re‑implement demo correctly |
 | 5 | Implement functional demo | ✅ | Added decision to use rotating cube and fallback handling |
-| 6 | Build full app with demo | ⏳ | Implementing working Three.js WebGPU rotating cube and fallback |
+| 6 | Build full app with demo | ✅ | Implemented working Three.js WebGPU rotating cube and fallback |
 | 7 | TBD | ⏳ | Next build will append a row here |
 | 8 | Build full app with demo | ⏳ | Added full demo implementation and updated plan |
 
