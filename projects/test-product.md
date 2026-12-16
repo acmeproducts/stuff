@@ -6,3 +6,8 @@ T5 — Modal design | Added plan entry for a long‑press modal that will contai
 
 --- 2026-12-15
 T7 — Add Relax Vis mode | Define a new visual mode called “Relax Vis” that uses smoother, slower wave motion, pastel colors, and optional ambient background music. | Ready to implement | Not started
+
+## RUN LOG (written by DevStream)
+| Date | Tab | Result | What | Commit |
+|---|---|---|---|---|
+| 2026-12-16 03:56 | next | built projects/sndwiz.html | Added “Relax Vis” visual mode with smoother waves, pastel colors, and optional ambient music. | 31a39af |
