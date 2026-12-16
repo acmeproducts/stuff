@@ -2,13 +2,126 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Blank Slate</title>
+<title>Sierpinski Tapestry</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;color:#0f0;font-family:monospace;}
+  #info{position:absolute;top:0;left:0;padding:0.5rem;pointer-events:none;}
 </style>
 </head>
 <body>
-<div>Ready</div>
+<div id="info">Loading…</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/controls/OrbitControls.js';
+
+const MAX_LEVELS = 4;          // pre‑bake this many levels
+const SCALE_FACTOR = 3;       // each level is 1/3 the size of the previous
+let scene, camera, renderer, plane;
+let textures = [];            // pre‑baked canvases as THREE textures
+let currentLevel = 0;
+let scale = 1;
+
+// ---------- Pre‑bake Sierpinski levels ----------
+function bakeLevel(level, size) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0,0,size,size);
+  // draw squares recursively
+  function draw(x,y,w,depth){
+    if(depth===0){
+      ctx.fillStyle = `hsl(${(level*30)%360},80%,60%)`;
+      ctx.fillRect(x,y,w,w);
+      return;
+    }
+    const s = w/3;
+    // three filled squares, center left/right/top/bottom omitted
+    draw(x, y, s, depth-1);
+    draw(x+2*s, y, s, depth-1);
+    draw(x, y+2*s, s, depth-1);
+    draw(x+2*s, y+2*s, s, depth-1);
+  }
+  draw(0,0,size,level);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// ---------- Init ----------
+function init() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const size = Math.max(vw, vh) * 1.2; // cover full viewport
+
+  // pre‑bake textures
+  for(let i=0;i<MAX_LEVELS;i++){
+    const texSize = Math.pow(SCALE_FACTOR, i) * size;
+    textures.push(bakeLevel(i, Math.ceil(texSize)));
+  }
+
+  scene = new THREE.Scene();
+  camera = new THREE.OrthographicCamera(
+    -vw/2, vw/2, vh/2, -vh/2, -1000, 1000);
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(vw, vh);
+  document.body.appendChild(renderer.domElement);
+
+  const geometry = new THREE.PlaneGeometry(vw, vh);
+  const material = new THREE.MeshBasicMaterial({map:textures[0]});
+  plane = new THREE.Mesh(geometry, material);
+  scene.add(plane);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableZoom = true;
+  controls.enablePan = false;
+  controls.addEventListener('change', onZoom);
+
+  window.addEventListener('resize', onResize);
+  document.getElementById('info').textContent = 'Ready';
+  animate();
+}
+
+// ---------- Handle zoom wrap ----------
+function onZoom() {
+  const camZoom = camera.zoom;
+  // zoom in beyond factor 3 -> wrap to next level
+  if(camZoom > SCALE_FACTOR){
+    currentLevel = (currentLevel + 1) % MAX_LEVELS;
+    plane.material.map = textures[currentLevel];
+    plane.material.map.needsUpdate = true;
+    camera.zoom = camZoom / SCALE_FACTOR;
+  }
+  // zoom out below 1/3 -> wrap to previous level
+  else if(camZoom < 1/SCALE_FACTOR){
+    currentLevel = (currentLevel - 1 + MAX_LEVELS) % MAX_LEVELS;
+    plane.material.map = textures[currentLevel];
+    plane.material.map.needsUpdate = true;
+    camera.zoom = camZoom * SCALE_FACTOR;
+  }
+}
+
+// ---------- Resize ----------
+function onResize(){
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  camera.left = -vw/2; camera.right = vw/2;
+  camera.top = vh/2; camera.bottom = -vh/2;
+  camera.updateProjectionMatrix();
+  renderer.setSize(vw, vh);
+}
+
+// ---------- Render loop ----------
+function animate(){
+  requestAnimationFrame(animate);
+  renderer.render(scene, camera);
+}
+
+// start
+init();
+</script>
 </body>
 </html>
