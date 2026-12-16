@@ -8,3 +8,4 @@
 | Date | Tab | Result | What | Commit |
 |---|---|---|---|---|
 | 2026-12-16 06:54 | Main | built projects/hoard.html | Implementing a basic army demo with a placeholder soldier count and UI button, as requested, while keeping the existing WebGPU detection. | 7936bd9 |
+| 2026-12-16 18:23 | Main | built projects/hoard.html | Implemented a basic army demo with a placeholder soldier count and UI buttons for adding soldiers and starting the demo. The WebGPU detectio | 095a85f |
