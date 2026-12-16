@@ -636,3 +636,43 @@ test('slow connection: a connection that never opens is dropped after 4 s and re
  await page.waitForFunction(()=>debugLog.some(e=>e.ev==='dg_connect_slow'),null,{timeout:8000});
  await page.waitForFunction(()=>mic.south.active||mic.north.active,null,{timeout:12000});
 });
+
+test('hands-free pause (browser): the phrase pauses behind a full-screen cover, speech while paused never appears, the phrase plus resume continues (owner 16 Dec: waiter / other-phone use case)',async({page})=>{
+ const s=await openKo(page,'PausePhrase');
+ final(s.south,'Hey dude, pause.',.95);
+ await page.locator('#pause-banner.show').waitFor({timeout:3000});
+ assert.ok(/hey dude/i.test(await page.locator('#pb-h').textContent()),'the cover says how to continue');
+ final(s.south,'this private sentence must not appear anywhere',.97);
+ await page.waitForTimeout(1800);
+ assert.equal(await page.evaluate(()=>HIST.length),0,'nothing recorded while paused');
+ assert.equal(await page.evaluate(()=>document.body.innerText.includes('private sentence')),false,'nothing on screen');
+ final(s.south,'hey dude, resume',.95);
+ await page.waitForFunction(()=>!document.getElementById('pause-banner').classList.contains('show'),null,{timeout:3000});
+ final(s.south,'welcome back everyone',.97);
+ await page.waitForFunction(()=>HIST.length===1,null,{timeout:4000});
+ final(s.south,'hey dude pause',.95);await page.locator('#pause-banner.show').waitFor();
+ await page.locator('#pb-resume').click();                                   // the tap always works
+ await page.waitForFunction(()=>!document.getElementById('pause-banner').classList.contains('show'));
+});
+test('hands-free pause (browser): two claps pause and three resume; speech, a sustained shout and a single clap do not (clap detector on the device)',async({page})=>{
+ const s=await openKo(page,'PauseClap');
+ await page.evaluate(()=>{const c=JSON.parse(localStorage.getItem('chat_test_audio')||'{}');c.claps=true;localStorage.setItem('chat_test_audio',JSON.stringify(c));
+  window.__t=Date.now();window.__feed=(clicks,fn)=>{const f=new Float32Array(4096);for(let i=0;i<4096;i++)f[i]=(Math.random()-.5)*0.01+(fn?fn(i):0);for(const k of clicks)for(let j=0;j<200&&k+j<4096;j++)f[k+j]+=(Math.random()*2-1)*0.9*Math.exp(-j/40);window.__t+=256;mic.south.detectClaps(f,window.__t);mic.north.detectClaps(f,window.__t)}});
+ const shown=()=>page.evaluate(()=>!!(document.getElementById('pause-banner')&&document.getElementById('pause-banner').classList.contains('show')));
+ await page.evaluate(()=>{for(let i=0;i<4;i++)window.__feed([],i=>0.2*Math.sin(i/9))});              // ordinary loud speech
+ await page.evaluate(()=>{for(let i=0;i<3;i++)window.__feed([],i=>0.6*Math.sin(i/7))});              // a sustained shout
+ await page.waitForTimeout(1100);assert.equal(await shown(),false,'speech and shouting are not claps');
+ await page.evaluate(()=>{for(let i=0;i<10;i++)window.__feed([])});                                   // the room goes quiet again
+ await page.evaluate(()=>{window.__feed([100]);window.__feed([])});await page.waitForTimeout(1100);assert.equal(await shown(),false,'one clap does nothing');
+ await page.evaluate(()=>{window.__feed([100]);window.__feed([800]);window.__feed([])});
+ await page.waitForFunction(()=>document.getElementById('pause-banner')&&document.getElementById('pause-banner').classList.contains('show'),null,{timeout:3000});
+ await page.evaluate(()=>{window.__feed([100]);window.__feed([800]);window.__feed([])});await page.waitForTimeout(1100);assert.equal(await shown(),true,'two claps do not resume');
+ await page.evaluate(()=>{window.__feed([100]);window.__feed([800]);window.__feed([1500]);window.__feed([])});
+ await page.waitForFunction(()=>!document.getElementById('pause-banner').classList.contains('show'),null,{timeout:3000});
+});
+test('hands-free pause: settings hold the phrase and the clap switch',async({page})=>{
+ await create(page,'PauseSettings');await menu(page);await page.locator('#cl-settings').click();
+ await page.getByLabel(/Pause phrase/).fill('Okay Jarvis');await page.getByLabel(/Clap twice/).selectOption('on');
+ await page.getByRole('button',{name:'Save device settings',exact:true}).click();
+ assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.hotPhrase,c.claps]}),['okay jarvis',true]);
+});

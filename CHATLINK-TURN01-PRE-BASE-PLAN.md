@@ -1127,3 +1127,8 @@ Start/Done Speaking tone rows (and custom .mp3 upload) removed from Settings; th
 
 ### 2026-12-16 — owner: "make the wave icon an actual wave" (build r25)
 The continuous-listening icon is now a plain sine wave (it had a stray arrow). Open 100 and ask 34 scenarios pass. Not verified on a phone.
+
+## 2026-12-16 — owner: hands-free pause (hot phrase + claps), build r26
+- Say "<phrase>, pause/stop/hold/quiet/mute/freeze" to pause; while paused nothing is heard, translated or spoken. Resume with "<phrase>, resume/continue/start/listen/unpause/go", the Resume button, or three claps. No auto-resume.
+- Settings: pause phrase (default "hey dude"); clap control (off by default; two claps pause, three resume).
+- Lab-tested only. Not verified on phones: clap detection through phone noise suppression.
