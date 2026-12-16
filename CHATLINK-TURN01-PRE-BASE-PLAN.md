@@ -1132,3 +1132,5 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - Say "<phrase>, pause/stop/hold/quiet/mute/freeze" to pause; while paused nothing is heard, translated or spoken. Resume with "<phrase>, resume/continue/start/listen/unpause/go", the Resume button, or three claps. No auto-resume.
 - Settings: pause phrase (default "hey dude"); clap control (off by default; two claps pause, three resume).
 - Lab-tested only. Not verified on phones: clap detection through phone noise suppression.
+
+- r26 deploy failed once on a duplicate-artifact error after a re-run; redeployed with a fresh push.
