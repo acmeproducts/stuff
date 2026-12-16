@@ -134,3 +134,4 @@
 | 2026-12-16 03:58 | quilt.html | undone quilt.html | Updated the plan ledger and built a working Sierpinski‑carpet tapestry that pre‑bakes all levels up front and provides seamless infinite zoo | 4ff7413 |
 | 2026-12-16 04:22 | quilt.html | built quilt.html | Added a basic Sierpinski‑carpet renderer that pre‑bakes a few levels and displays them with seamless zoom. | 70e067b |
 | 2026-12-16 04:22 | quilt.html | undone quilt.html | Added a basic Sierpinski‑carpet renderer that pre‑bakes a few levels and displays them with seamless zoom. | f6ed24b |
+| 2026-12-16 04:24 | quilt.html | built quilt.html | I'm rebuilding the Sierpinski Tapestry (R2) from scratch with a robust texture-baking engine that draws the next level into the parent level | fb87554 |
