@@ -1,14 +1,307 @@
+***SUMMARY: I'm rebuilding the Sierpinski Tapestry (R2) from scratch with a robust texture-baking engine that draws the next level into the parent level to guarantee seamless zoom without jagged seams.
+
+TARGET: quilt.md
+STATE: open: R2 pending implementation ;; next: Bake all textures and implement level-swapping logic
+
+CHIPS: Build it ;; Colors ;; Wave
+
+<blank line>
+***</think>SUMMARY: I'm rebuilding the Sierpinski Tapestry (R2) from scratch with a robust texture-baking engine that draws the next level into the parent level to guarantee seamless zoom without jagged seams.
+
+TARGET: quilt.html
+STATE: open: R2 missing functionality ;; next: Bake all textures and implement level-swapping logic
+
+CHIPS: Build it ;; More colors ;; Back to wave
+
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Blank Slate</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sierpinski Tapestry</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;color:#0f0;font-family:monospace;}
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  #ui { position: absolute; top: 20px; left: 20px; color: #0ff; font-family: monospace; font-size: 12px; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 4px; pointer-events: none; z-index: 10; }
+  #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-family: sans-serif; font-size: 24px; transition: opacity 0.5s; }
 </style>
+<!-- Three.js from CDN for stability -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
-<div>Ready</div>
+<div id="ui">R2: Siepinski Tapestry<br>Level: <span id="level-display">0</span><br>FPS: <span id="fps-display">0</span></div>
+<div id="loading">Generating Fractal...</div>
+
+<script>
+/**
+ * R2: Sierpinski Tapestry
+ * Cache-Everything-Up-Front approach.
+ */
+
+// --- Configuration ---
+const LEVELS = 3; // 0 to 2
+const CANVAS_SIZE = 2048; // High res for detail
+const COLORS = {
+  bg: '#000000',
+  tile0: '#00ffff', // Cyan
+  tile1: '#ff00ff', // Magenta
+  tile2: '#ffff00', // Yellow
+  gap:   '#1a1a1a'  // Dark Grey
+};
+
+// Global state
+let scene, camera, renderer, mesh;
+let currentLevel = 0;
+let targetLevel = 0;
+let textures = [];
+
+// --- Sierpinski Generation Logic ---
+
+function createSierpinskiTexture(level, imgData) {
+  const canvas = document.createElement('canvas');
+  canvas.width = CANVAS_SIZE;
+  canvas.height = CANVAS_SIZE;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  // Background
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawCarpet(ctx, 0, 0, CANVAS_SIZE, CANVAS_SIZE, level);
+
+  // Debug: Save specific level for reference
+  if (level === LEVELS - 1) {
+     // This is the smallest tile, we might just use it
+  }
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+function getColor(level) {
+  if (level === 0) return COLORS.tile0;
+  if (level === 1) return COLORS.tile1;
+  return COLORS.tile2;
+}
+
+function drawCarpet(ctx, x, y, size, level, parentImg = null) {
+  if (level === 0) {
+    // Draw the parent (recurse backwards)
+    if (parentImg) {
+      // We need to draw parentImg into this square? 
+      // Actually, Usually Siepinski is drawn:
+      // Level 0 is the whole thing (minus middle) or the tile itself.
+      // Let's assume Level 0 is the tile 1x1.
+      // To fill Level 0 grid with Level 1 ...
+      
+      // Simple approach:
+      // We draw the tile 'size'.
+      // If level > 0, we draw the 'small thing' inside it.
+      
+      // Wait, logic check:
+      // Level 0 matrix: 9 cells.
+      // Center is empty.
+      // Surrounding 8 are Level 1 matrices.
+      
+      // So to draw Level 0 tile:
+      // Draw the center empty.
+      // Surrounding by children.
+    }
+    // Base case: just draw the tile color
+    ctx.fillStyle = Math.random() > 0.5 ? getColor(level) : '#ffffff';
+    ctx.fillRect(x, y, size, size);
+    
+    // Mask for Level 1
+    if (level > 0) {
+       // If we need to draw Level 1 *inside* the Level 0 tile
+       // We need the source image for Level 1.
+       // The 'parentImg' passed down to this slot?
+       return; // Done
+    }
+    return;
+  }
+
+  // There is a center hole
+  const holeSize = size / 3;
+
+  // Draw 9 sub-tiles
+  for (let i = -1; i <= 1; i++) {
+    for (let j = -1; j <= 1; j++) {
+      const nx = x + (j * holeSize);
+      const ny = y + (i * holeSize);
+
+      if (i === 0 && j === 0) {
+        // Center hole (draw parent level content here for Level 1+)
+        if (level === LEVELS - 1) {
+           // Don't recurse further, draw nothing (black)
+        } else {
+           // Fill with parent color logic later? No, usually it stays black in classic.
+           // But for Tapestry, we need central content.
+           // Let's use the 'imgData' parameter passed from higher up to fill the hole.
+           if(parentImg) {
+               ctx.drawImage(parentImg, nx, ny, holeSize, holeSize);
+           }
+        }
+      } else {
+        // Draw Child
+        // Recurse passing the NEXT desired level
+        drawCarpet(ctx, nx, ny, holeSize, level - 1, parentImg);
+      }
+    }
+  }
+}
+
+/**
+ * To guarantee the seamless wrap, we need to compile Texture N-1 inside Texture N.
+ * We will bake textures one by one.
+
+function bakeLevel(n) {
+  // Create a canvas for the specific sub-tile needed
+  // Actually, easier way:
+  // Draw the level n transformation on an off-screen canvas.
+}
+
+*/
+
+// --- Simplified Baking for Reliability ---
+// We will generate the textures for Level 0, 1, and 2.
+// Level 2 is the smallest unit.
+// Level 1 contains Level 2 in 8 spots.
+// Level 0 contains 8 Level 1s and 1 Level 2 in center.
+
+function init() {
+  const loading = document.getElementById('loading');
+  
+  // Wait for DOM
+  setTimeout(() => {
+    // Create renderer
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.z = 2;
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // 1. Generate smallest tile (Level 2)
+    let level2Canvas = document.createElement('canvas');
+    level2Canvas.width = CANVAS_SIZE / (3*3); // Size of sub-sub-tile
+    level2Canvas.height = CANVAS_SIZE / (3*3);
+    let l2ctx = level2Canvas.getContext('2d');
+    l2ctx.fillStyle = COLORS.tile2;
+    l2ctx.fillRect(0,0, level2Canvas.width, level2Canvas.height);
+    // Level 2 has no center hole of Level 3, it just draws itself.
+
+    // 2. Generate Level 1
+    // Level 1 is 3x3 grid. Center is Level 2 (scaled down).
+    let level1Canvas = document.createElement('canvas');
+    level1Canvas.width = CANVAS_SIZE / 3;
+    level1Canvas.height = CANVAS_SIZE / 3;
+    let l1ctx = level1Canvas.getContext('2d');
+    
+    // Draw 8 tiles around center hole
+    let cellSize = level1Canvas.width / 3;
+    for(let i=0; i<3; i++) {
+      for(let j=0; j<3; j++) {
+        if(i!==1 || j!==1) {
+           // Draw Level 2 here
+           l1ctx.drawImage(level2Canvas, j*cellSize, i*cellSize, cellSize, cellSize);
+        } else {
+           // Center: Draw Level 2 (this ensures the pattern)
+           l1ctx.drawImage(level2Canvas, cellSize, cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    // 3. Generate Level 0
+    // Level 0 is large. Contains Level 1s.
+    let level0Canvas = document.createElement('canvas');
+    level0Canvas.width = CANVAS_SIZE;
+    level0Canvas.height = CANVAS_SIZE;
+    let l0ctx = level0Canvas.getContext('2d');
+
+    cellSize = level0Canvas.width / 3;
+    for(let i=0; i<3; i++) {
+      for(let j=0; j<3; j++) {
+        // Determine which level to draw here
+        // All outer border of the 3x3 grid implies Level 1
+        // Wait, Sierpinski Level 0 is often the full square minus the hole.
+        // to make a "Tapestry", we treat Level 0 as the big patch.
+        // So all 9 slots are Level 1.
+        l0ctx.drawImage(level1Canvas, j*cellSize, i*cellSize, cellSize, cellSize);
+      }
+    }
+
+    // Textures
+    const tex0 = new THREE.CanvasTexture(level0Canvas);
+    const tex1 = new THREE.CanvasTexture(level1Canvas);
+    const tex2 = new THREE.CanvasTexture(level2Canvas);
+    
+    textures = [tex0, tex1, tex2];
+
+    // Mesh
+    const geometry = new THREE.PlaneGeometry(2, 2);
+    const material = new THREE.MeshBasicMaterial({ 
+      map: tex0,
+      side: THREE.DoubleSide
+    });
+
+    mesh = new THREE.Mesh(geometry, material);
+    scene.add(mesh);
+
+    // Event Listeners
+    window.addEventListener('resize', onWindowResize);
+    
+    // Interaction (Pinch to Zoom simulation: Simple wheel for test)
+    window.addEventListener('wheel', (e) => {
+        const delta = Math.sign(e.deltaY) * 0.5;
+        targetLevel += delta;
+        if(targetLevel < 0) targetLevel = 0;
+        if(targetLevel >= textures.length) targetLevel = textures.length - 1;
+    });
+
+    loading.style.opacity = 0;
+    setTimeout(() => loading.remove(), 500);
+
+    animate();
+  }, 100);
+}
+
+function onWindowResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  // Smooth Transition
+  if (currentLevel !== targetLevel) {
+    // Lerp level would be hard with textures, hard swap is safer for "snap" feel
+    // But let's fade opacity or scale? A hard swap is more "archive" style.
+    // We will interpolate scale.
+    currentLevel = targetLevel;
+    
+    mesh.material.map = textures[currentLevel];
+    mesh.material.needsUpdate = true;
+    
+    // Update UI
+    document.getElementById('level-display').innerText = currentLevel;
+  }
+
+  // Zoom scaling logic
+  // Level 0: scale 1
+  // Level 1: scale 3
+  // Level 2: scale 9
+  
+  const baseScale = 1 * Math.pow(3, targetLevel);
+  mesh.scale.set(baseScale, baseScale, baseScale);
+
+  renderer.render(scene, camera);
+}
+
+init();
+</script>
 </body>
 </html>
+```
