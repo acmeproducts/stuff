@@ -17,3 +17,4 @@
 | 2026-12-16 03:55 | Main | undone projects/hoard.html | Decided to deliver the complete app with a working Three.js WebGPU demo and UI polish. | 90d9de0 |
 | 2026-12-16 03:57 | Main | built projects/hoard.html | Implemented a working Three.js WebGPU rotating cube demo with UI controls and soldier‑count placeholder. | 18ab420 |
 | 2026-12-16 04:20 | Main | failed | I could not reach the AI service. |  |
+| 2026-12-16 04:21 | Main | undone projects/hoard.html | Implemented a working Three.js WebGPU rotating cube demo with UI controls and soldier‑count placeholder. | 84d778f |
