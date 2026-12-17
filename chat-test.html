@@ -1358,8 +1358,8 @@ function dgLangParam(room) {
             P.analyser=ctx.createAnalyser();P.analyser.fftSize=512;
             P.src.connect(P.gain);P.gain.connect(P.comp);P.comp.connect(P.analyser);
             var silent=ctx.createGain();silent.gain.value=0;silent.connect(ctx.destination);
-            function feed(f){P.detectClaps(f,Date.now());
-                if(!P.vk&&window.clVoiceKey&&window.clVoiceKey.ready())P.vk=window.clVoiceKey.listener(function(r){if(r.ok)window.audioTurn.voiceKey(Date.now(),r);else if(r.score<r.thr*1.6)window.audioTurn.note('voicekey','blocked',{score:Math.round(r.score*100)/100,thr:Math.round(r.thr*100)/100})});
+            function feed(f){P.detectClaps(f,Date.now());if(window.clVoiceKeyTap)window.clVoiceKeyTap(f,side);
+                if(!P.vk&&window.clVoiceKey&&window.clVoiceKey.ready())P.vk=window.clVoiceKey.listener(function(r){if(r.ok&&!window.clVoiceKeyTap)window.audioTurn.voiceKey(Date.now(),r);else if(r.score<r.thr*1.6)window.audioTurn.note('voicekey','blocked',{score:Math.round(r.score*100)/100,thr:Math.round(r.thr*100)/100})});
                 if(P.vk)P.vk.feed(f);
                 if(P.sendFrame)P.sendFrame(f)}
             function scriptProc(){
@@ -2172,7 +2172,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r30';
+    var CHAT_BUILD='chat-test-audio-r31';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3166,10 +3166,10 @@ function dgLangParam(room) {
         d.innerHTML='<div class="vk-t">Teach the pause word</div><div class="vk-s" id="vk-s">Pick any short word or phrase. Tap Start, then say it when asked: five times to learn it, then five times to check it.</div><div class="vk-k">Learn</div><div class="vk-dots" id="vk-d1"></div><div class="vk-k">Check</div><div class="vk-dots" id="vk-d2"></div><div class="vk-m"><i id="vk-lv"></i></div><canvas id="vk-cv" width="300" height="46"></canvas><div class="vk-r" id="vk-r"></div><label class="vk-l" id="vk-sl" style="display:none">How strict <select id="vk-st"><option value="1.25">Looser</option><option value="1" selected>Normal</option><option value="0.8">Stricter</option></select></label><div class="vk-b"><button type="button" id="vk-go">Start</button><button type="button" id="vk-x">Close</button></div>';
         document.body.appendChild(d);
         var st=d.querySelector('#vk-s'),d1=d.querySelector('#vk-d1'),d2=d.querySelector('#vk-d2'),res=d.querySelector('#vk-r'),go=d.querySelector('#vk-go'),sl=d.querySelector('#vk-sl'),sel=d.querySelector('#vk-st'),lvl=d.querySelector('#vk-lv'),cv=d.querySelector('#vk-cv'),
-            stream=null,ctx=null,proc=null,seg=null,mode='idle',cap=null,lastLoud=0,hintT=null;
+            stream=null,ctx=null,proc=null,seg=null,mode='idle',cap=null,lastLoud=0,hintT=null,openIv=null;
         for(var i=0;i<5;i++){d1.appendChild(document.createElement('i'));d2.appendChild(document.createElement('i'))}
         function rlog(ev,x){try{remoteLog('vk_'+ev,x||{})}catch(e){}}
-        function stop(){clearInterval(hintT);try{if(proc){proc.disconnect();if(proc.port)proc.port.onmessage=null;proc.onaudioprocess=null}}catch(e){}try{if(ctx)ctx.close()}catch(e){}try{if(stream)stream.getTracks().forEach(function(t){t.stop()})}catch(e){}stream=ctx=proc=seg=null}
+        function stop(){window.clVoiceKeyTap=null;clearInterval(openIv);clearInterval(hintT);try{if(proc){proc.disconnect();if(proc.port)proc.port.onmessage=null;proc.onaudioprocess=null}}catch(e){}try{if(ctx)ctx.close()}catch(e){}try{if(stream)stream.getTracks().forEach(function(t){t.stop()})}catch(e){}stream=ctx=proc=seg=null}
         function close(){mode='idle';stop();d.remove();if(done)done()}
         /* what I heard: the sound shape of the last take, bands up the side, time across */
         function draw(frames){
@@ -3181,14 +3181,26 @@ function dgLangParam(room) {
         function onFrame(f){var pk=0;for(var i3=0;i3<f.length;i3++){var a2=Math.abs(f[i3]);if(a2>pk)pk=a2}
             lvl.style.width=Math.min(100,Math.round(Math.sqrt(pk)*100))+'%';if(pk>0.02)lastLoud=Date.now();
             if(cap)cap.push(f);if(seg)seg.feed(f)}
+        /* the room's own microphones already work, so listen through them: close the drawer (which switches them off), wait for them to come back, and tap their sound */
         function open(cb){
+            var cl=document.getElementById('cl-close'),got=0,side0=null,t0=Date.now(),done0=false;
+            if(document.body.classList.contains('cl-open')&&cl)cl.click();
+            st.textContent='Starting the microphone…';
+            window.clVoiceKeyTap=function(f,sd){if(!side0)side0=sd;if(sd!==side0)return;got++;onFrame(new Float32Array(f))};
+            var iv=openIv=setInterval(function(){
+                if(done0)return;
+                if(got>3){done0=true;clearInterval(iv);lastLoud=Date.now();clearInterval(hintT);hintT=setInterval(function(){if(mode!=='idle'&&Date.now()-lastLoud>4000)st.textContent='I cannot hear you. Move closer, or check the microphone is allowed.'},1000);rlog('mic',{how:'room',side:side0});cb()}
+                else if(Date.now()-t0>5000){done0=true;clearInterval(iv);window.clVoiceKeyTap=null;own(cb)}
+            },150);
+        }
+        function own(cb){
             var AC=window.AudioContext||window.webkitAudioContext;
             try{ctx=new AC({sampleRate:16000});if(ctx.resume)ctx.resume()}catch(e){st.textContent='Audio is not available in this browser.';mode='idle';go.textContent='Start';return}
             navigator.mediaDevices.getUserMedia({audio:true}).then(function(m){
                 stream=m;if(ctx.resume)ctx.resume();lastLoud=Date.now();
                 var src=ctx.createMediaStreamSource(m),z=ctx.createGain();z.gain.value=0;z.connect(ctx.destination);
                 function viaScript(){try{proc=ctx.createScriptProcessor(4096,1,1);proc.onaudioprocess=function(e){onFrame(new Float32Array(e.inputBuffer.getChannelData(0)))};src.connect(proc);proc.connect(z);go2('script')}catch(e){fail()}}
-                function go2(how){clearInterval(hintT);hintT=setInterval(function(){if(mode!=='idle'&&Date.now()-lastLoud>4000)st.textContent='I cannot hear you. Move closer, or check the microphone is allowed.'},1000);rlog('mic',{rate:ctx.sampleRate,state:ctx.state,how:how});cb()}
+                function go2(how){clearInterval(hintT);hintT=setInterval(function(){if(mode!=='idle'&&Date.now()-lastLoud>4000)st.textContent='I cannot hear you. Move closer, or check the microphone is allowed.'},1000);var tr=stream&&stream.getAudioTracks()[0];rlog('mic',{rate:ctx.sampleRate,state:ctx.state,how:how,track:tr?[tr.readyState,tr.muted,tr.enabled]:null});cb()}
                 if(ctx.audioWorklet&&typeof AudioWorkletNode!=='undefined'){
                     var wurl=URL.createObjectURL(new Blob([DG_WORKLET_CODE],{type:'application/javascript'}));
                     ctx.audioWorklet.addModule(wurl).then(function(){URL.revokeObjectURL(wurl);var node=new AudioWorkletNode(ctx,'tb-audio-capture');node.port.onmessage=function(ev){onFrame(new Float32Array(ev.data))};src.connect(node);node.connect(z);proc=node;go2('worklet')}).catch(function(){URL.revokeObjectURL(wurl);viaScript()});
