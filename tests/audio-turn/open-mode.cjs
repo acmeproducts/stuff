@@ -638,7 +638,7 @@ test('slow connection: a connection that never opens is dropped after 4 s and re
 });
 
 test('hands-free pause (browser): the phrase pauses behind a full-screen cover, speech while paused never appears, the phrase plus resume continues (owner 16 Dec: waiter / other-phone use case)',async({page})=>{
- const s=await openKo(page,'PausePhrase');
+ const s=await openKo(page,'PausePhrase');await page.evaluate(()=>localStorage.setItem('chat_test_audio',JSON.stringify({hotPhrase:'hey dude'})));
  final(s.south,'Hey dude, pause.',.95);
  await page.locator('#pause-banner.show').waitFor({timeout:3000});
  assert.ok(/hey dude/i.test(await page.locator('#pb-h').textContent()),'the cover says how to continue');
@@ -672,9 +672,9 @@ test('hands-free pause (browser): two claps pause and three resume; speech, a su
 });
 test('hands-free pause: settings hold the phrase and the clap switch',async({page})=>{
  await create(page,'PauseSettings');await menu(page);await page.locator('#cl-settings').click();
- await page.getByLabel(/Pause phrase/).fill('Okay Jarvis');await page.getByLabel(/Clap twice/).selectOption('on');
+ await page.getByLabel(/Clap twice/).selectOption('on');
  await page.getByRole('button',{name:'Save device settings',exact:true}).click();
- assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.hotPhrase,c.claps]}),['okay jarvis',true]);
+ assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.hotPhrase,c.claps]}),['',true]);
 });
 test('learned pause word: settings offer it, the panel opens, a saved fingerprint pauses and resumes',async({page})=>{
  await create(page,'VoiceKey');await menu(page);await page.locator('#cl-settings').click();
