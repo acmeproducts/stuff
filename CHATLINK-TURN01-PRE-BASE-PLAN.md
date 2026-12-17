@@ -1147,3 +1147,7 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - Teaching is now five timed recordings (3 s each, "say it now") instead of waiting to catch speech; the phrase is found by its own loudest part, so quiet phones work. Listening cuts phrases the same way. Room noise far below the phrase no longer counts in matching (separation of the owner-word vs other words improved ~5x in synthetic tests). Teaching logs `vk_start/vk_mic/vk_take/vk_mic_err/vk_saved` to the device log (peak level, length) to see what the phone's mic gives.
 - Open questions: whether the drawer (which stops the room mics) blocks a fresh mic request on the owner's phone; the log will show `vk_mic_err` or low peaks.
 - r29 deploy hit a GitHub Pages API error; redeployed with a fresh push.
+
+## 2026-12-17 — owner: still heard nothing; no typed phrase field; show what was heard and verify five times (build r30)
+- Device log showed teaching captured zero audio (mic opened, "running", but the old audio path delivered nothing). Teaching now uses the same capture path as the room microphones (worklet first), and logs how it captured.
+- Typed pause phrase removed from Settings (text matching stays only if a phrase is set; default none). Teaching shows a picture of each take's sound shape, then five check takes that each show Matched/Not matched with scores; the limit adjusts to the owner's own voice from those checks. Not verified on a phone.
