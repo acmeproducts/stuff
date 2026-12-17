@@ -1151,3 +1151,7 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 ## 2026-12-17 — owner: still heard nothing; no typed phrase field; show what was heard and verify five times (build r30)
 - Device log showed teaching captured zero audio (mic opened, "running", but the old audio path delivered nothing). Teaching now uses the same capture path as the room microphones (worklet first), and logs how it captured.
 - Typed pause phrase removed from Settings (text matching stays only if a phrase is set; default none). Teaching shows a picture of each take's sound shape, then five check takes that each show Matched/Not matched with scores; the limit adjusts to the owner's own voice from those checks. Not verified on a phone.
+
+## 2026-12-17 — owner: "check the logs" — teaching still heard nothing (build r31)
+- Log (r30): teaching's own microphone opened ("running", worklet) but delivered zero audio frames in 3 s, while the room's microphones worked fine minutes earlier in the same session. A second microphone request made while the drawer is open gets no sound on that phone.
+- Fix: teaching now closes the drawer, waits for the room's own microphones to come back, and listens through them (same sound the pause word will be matched against, including the room's sensitivity). Falls back to its own microphone after 5 s only when no room is open; that path logs the track state. While teaching or testing, a hit does not pause the app.
