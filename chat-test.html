@@ -2173,7 +2173,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r28';
+    var CHAT_BUILD='chat-test-audio-r29';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3055,7 +3055,7 @@ function dgLangParam(room) {
     };
     /* VOICEKEY START — a pause word learned from the owner's own voice, matched on the device. No audio leaves the phone for this. The phrase is recorded a few times, turned into a small fingerprint of sound shapes, and compared with every short phrase heard afterwards. */
     window.clVoiceKey=(function(){
-        var KEY='chat_test_voicekey',SR=16000,WIN=400,HOP=320,NF=512,NB=20,MAXF=125,MINF=14,HANG=15;
+        var KEY='chat_test_voicekey',SR=16000,WIN=400,HOP=320,NF=512,NB=20,MAXF=125,MINF=14,HANG=15,FLOORN=7;
         var hann=new Float32Array(WIN);for(var i=0;i<WIN;i++)hann[i]=0.54-0.46*Math.cos(2*Math.PI*i/(WIN-1));
         function mel(f){return 2595*Math.log(1+f/700)/Math.LN10}function imel(m){return 700*(Math.pow(10,m/2595)-1)}
         var edges=[],lo=mel(150),hi=mel(4000);for(i=0;i<NB+2;i++)edges.push(Math.floor((NF+1)*imel(lo+(hi-lo)*i/(NB+1))/SR));
@@ -3074,11 +3074,17 @@ function dgLangParam(room) {
             for(var b=0;b<NB;b++){var l=edges[b],c=edges[b+1],r=edges[b+2],e=0;
                 for(var k=l;k<c;k++)e+=(k-l)/Math.max(1,c-l)*(re[k]*re[k]+im[k]*im[k]);
                 for(k=c;k<r;k++)e+=(r-k)/Math.max(1,r-c)*(re[k]*re[k]+im[k]*im[k]);
-                out[b]=Math.log(e+1e-6)}
+                out[b]=Math.log(e+1e-5)}
             return out;
         }
-        function norm(fr){var n=fr.length,m=new Float32Array(NB),out=[];
-            for(var i=0;i<n;i++)for(var b=0;b<NB;b++)m[b]+=fr[i][b]/n;
+        /* both teaching and listening cut a phrase the same way: from the first to the last part louder than 15% of its own peak */
+        function trim(fr){var pk=0,i;for(i=0;i<fr.length;i++)if(fr[i].r>pk)pk=fr[i].r;var th=Math.max(0.003,0.15*pk),a0=-1,b0=-1;for(i=0;i<fr.length;i++)if(fr[i].r>th){if(a0<0)a0=i;b0=i}
+            if(a0<0)return fr;return fr.slice(Math.max(0,a0-2),Math.min(fr.length-1,b0+2)+1)}
+        function norm(fr){var n=fr.length,m=new Float32Array(NB),out=[],mx=-1e9,i,b;
+            for(i=0;i<n;i++)for(b=0;b<NB;b++)if(fr[i][b]>mx)mx=fr[i][b];
+            var fl=mx-FLOORN;                      // sounds far below the phrase's own loudest part are room noise: do not let their random ups and downs count
+            var fc=fr.map(function(f){var o=new Float32Array(NB);for(var b2=0;b2<NB;b2++)o[b2]=f[b2]<fl?fl:f[b2];return o});fr=fc;
+            for(i=0;i<n;i++)for(b=0;b<NB;b++)m[b]+=fr[i][b]/n;
             for(i=0;i<n;i++){var o=new Float32Array(NB);for(b=0;b<NB;b++)o[b]=fr[i][b]-m[b];out.push(o)}
             return out}
         function dist(a,b){
@@ -3092,11 +3098,11 @@ function dgLangParam(room) {
         }
         /* cuts the incoming sound into short phrases: starts when it gets clearly louder than the room, ends after a short quiet */
         function segmenter(onSeg){
-            var tail=new Float32Array(0),floor=0.004,loud=0,quiet=0,inSeg=false,over=false,frames=[],look=[];
+            var tail=new Float32Array(0),floor=0.0015,loud=0,quiet=0,inSeg=false,over=false,frames=[],look=[];
             return {feed:function(f){
                 var buf=new Float32Array(tail.length+f.length);buf.set(tail);buf.set(f,tail.length);var pos=0;
                 while(pos+WIN<=buf.length){
-                    var s=0;for(var i=0;i<WIN;i++){var v=buf[pos+i];s+=v*v}var rms=Math.sqrt(s/WIN),thr=Math.max(0.003,floor*3),isLoud=rms>thr,ft=feat(buf,pos);pos+=HOP;
+                    var s=0;for(var i=0;i<WIN;i++){var v=buf[pos+i];s+=v*v}var rms=Math.sqrt(s/WIN),thr=Math.max(0.003,floor*3),isLoud=rms>thr,ft=feat(buf,pos);ft.r=rms;pos+=HOP;ft.r=rms;
                     if(!inSeg){
                         if(!isLoud){floor=floor*0.98+rms*0.02;loud=0;if(over)over=false}
                         else if(!over){loud++}
@@ -3107,7 +3113,7 @@ function dgLangParam(room) {
                         if(isLoud)quiet=0;else quiet++;
                         if(frames.length>MAXF){inSeg=false;over=true;frames=[];loud=0}
                         else if(quiet>=HANG){var body=frames.slice(0,frames.length-quiet+2);inSeg=false;loud=0;frames=[];
-                            if(body.length>=MINF)onSeg(body)}
+                            body=trim(body);if(body.length>=MINF)onSeg(body)}
                     }
                 }
                 tail=buf.slice(pos);
@@ -3141,7 +3147,17 @@ function dgLangParam(room) {
         function listener(onResult){return segmenter(function(seg){var s=score(seg);if(!s)return;onResult(s)})}
         /* learning: collects takes until there are enough */
         function learner(count,onTake){var taken=[];return segmenter(function(seg){if(seg.length>=MINF){taken.push(seg);onTake(taken.length,taken)}})}
-        return {segmenter:segmenter,listener:listener,learner:learner,build:build,save:save,load:load,ready:ready,clear:clear,score:score,setMult:setMult,dist:dist,norm:norm,NB:NB};
+        /* one recorded take (about 3 s of audio): finds the phrase by its own loudest part, so a quiet phone or a noisy room does not matter */
+        function fromAudio(a){
+            var n=Math.floor((a.length-WIN)/HOP)+1;if(n<MINF)return {peak:0};
+            var fr=[],r=[],pk=0,i,j;
+            for(i=0;i<n;i++){var s2=0;for(j=0;j<WIN;j++){var v=a[i*HOP+j];s2+=v*v}var rm=Math.sqrt(s2/WIN);r.push(rm);if(rm>pk)pk=rm;var ff=feat(a,i*HOP);ff.r=rm;fr.push(ff)}
+            if(pk<0.006)return {peak:pk};
+            var seg=trim(fr);
+            if(seg.length<MINF||seg.length>MAXF)return {peak:pk,len:seg.length};
+            return {seg:seg,peak:pk,len:seg.length};
+        }
+        return {fromAudio:fromAudio,segmenter:segmenter,listener:listener,learner:learner,build:build,save:save,load:load,ready:ready,clear:clear,score:score,setMult:setMult,dist:dist,norm:norm,NB:NB};
     })();
     /* VOICEKEY END */
     /* teach / test the pause word: five takes in your own voice, then a try-it step. Uses its own short microphone session. */
@@ -3163,29 +3179,36 @@ function dgLangParam(room) {
                 var src=ctx.createMediaStreamSource(m);proc=ctx.createScriptProcessor(4096,1,1);var z=ctx.createGain();z.gain.value=0;
                 proc.onaudioprocess=function(e){var f=new Float32Array(e.inputBuffer.getChannelData(0)),pk=0;for(var i=0;i<f.length;i++){var a=Math.abs(f[i]);if(a>pk)pk=a}
                     lvl.style.width=Math.min(100,Math.round(Math.sqrt(pk)*100))+'%';if(pk>0.02)lastLoud=Date.now();
-                    if(seg)seg.feed(f)};
+                    if(cap)cap.push(f);if(seg)seg.feed(f)};
                 src.connect(proc);proc.connect(z);z.connect(ctx.destination);
                 clearInterval(hintT);hintT=setInterval(function(){if(mode==='learn'&&Date.now()-lastLoud>4000)st.textContent='I cannot hear you. Move closer, or check the microphone is allowed.'},1000);cb()
-            }).catch(function(){st.textContent='The microphone is not available. Allow it in the browser and try again.';mode='idle';go.textContent='Start'})}
+            }).catch(function(){st.textContent='The microphone is not available. Allow it in the browser and try again.';rlog('mic_err',{});mode='idle';go.textContent='Start'})}
         function tryIt(){
             mode='test';sl.style.display='';go.textContent='Teach again';st.textContent='Saved. Now try it: say your phrase. Close when happy.';res.textContent='';
             seg=VK.listener(function(r){res.textContent=(r.ok?'Matched':'Not matched')+' ('+r.score.toFixed(2)+' vs '+r.thr.toFixed(2)+')';res.className='vk-r '+(r.ok?'ok':'no')});
         }
         sel.onchange=function(){VK.setMult(+sel.value)};
+        var cap=null;
+        function rlog(ev,x){try{remoteLog('vk_'+ev,x||{})}catch(e){}}
+        function takeOne(takes){
+            var k=takes.length;st.textContent='Take '+(k+1)+' of 5: say your phrase now.';res.textContent='';cap=[];
+            setTimeout(function(){
+                var chunks=cap;cap=null;if(mode!=='learn')return;var n=0;chunks.forEach(function(c){n+=c.length});var a=new Float32Array(n),o=0;chunks.forEach(function(c){a.set(c,o);o+=c.length});
+                var r=VK.fromAudio(a);rlog('take',{k:k,peak:Math.round((r.peak||0)*1000)/1000,len:r.len||0,ok:!!r.seg});
+                if(!r.seg){st.textContent=r.peak<0.006?'I cannot hear you. Move closer, or check the microphone is allowed.':'That was too long or too short. Say just the phrase.';setTimeout(function(){if(mode==='learn')takeOne(takes)},1500);return}
+                takes.push(r.seg);dots.children[takes.length-1].className='on';
+                if(takes.length<5){st.textContent='Got it.';setTimeout(function(){if(mode==='learn')takeOne(takes)},900);return}
+                var rec2=VK.build(takes,1);
+                if(VK.save(rec2)){window.audioTurn.note('voicekey','ok',{trained:rec2.takes.length,thr:Math.round(rec2.thr*100)/100});rlog('saved',{n:rec2.takes.length,thr:rec2.thr});tryIt()}
+                else{st.textContent='Could not save on this device.';mode='idle';go.textContent='Start'}
+            },3000);
+        }
         go.onclick=function(){
             if(mode==='learn')return;
             stop();mode='learn';res.textContent='';sl.style.display='none';go.textContent='…';
-            var takes=[];Array.prototype.forEach.call(dots.children,function(x){x.className=''});
-            st.textContent='Listening. Say your phrase.';
-            open(function(){
-                seg=VK.segmenter(function(s2){
-                    takes.push(s2);if(dots.children[takes.length-1])dots.children[takes.length-1].className='on';
-                    if(takes.length<5){st.textContent='Got it. Again ('+(takes.length+1)+' of 5).';return}
-                    seg=null;var rec2=VK.build(takes,1);
-                    if(VK.save(rec2)){window.audioTurn.note('voicekey','ok',{trained:rec2.takes.length,thr:Math.round(rec2.thr*100)/100});tryIt()}
-                    else{st.textContent='Could not save on this device.';mode='idle';go.textContent='Start'}
-                });
-            });
+            Array.prototype.forEach.call(dots.children,function(x){x.className=''});
+            st.textContent='Starting the microphone…';rlog('start',{});
+            open(function(){rlog('mic',{rate:ctx.sampleRate,state:ctx.state});takeOne([])});
         };
         d.querySelector('#vk-x').onclick=close;
         if(VK.ready()){var r0=VK.load();sel.value=String(r0.mult||1);st.textContent='Already taught. Tap Start to teach again, or say it now to test.';go.textContent='Teach again';open(function(){tryIt();st.textContent='Already taught. Say your phrase to test, or tap Teach again.'})}
