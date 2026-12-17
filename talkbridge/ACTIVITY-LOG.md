@@ -1,6 +1,6 @@
 # TalkBridge activity log
 
-Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-16T16:02:44Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
+Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-17T10:03:25Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
 
 ```
 2026-10-19 07:05:25  room wvshos  voice call from miko — answered by text
@@ -434,4 +434,31 @@ Who created, joined, called and chatted, one line per event, no message text (§
 2026-12-05 01:55:32  room ebglqb  mike chat
 2026-12-05 01:55:41  room ebglqb  voice call from mike — missed
 2026-12-05 01:55:46  room ebglqb  video call from mike — missed
-2026-12-14 16:22:38  room 6wyjxz mike  watch joined  en → th```
+2026-12-14 16:22:38  room 6wyjxz mike  watch joined  en → th
+2026-12-17 07:26:40  room gaz1tl test  mike created  en → es
+2026-12-17 07:27:25  room gaz1tl  voice call from mike — missed
+2026-12-17 07:27:30  room gaz1tl  mike chat
+2026-12-17 07:27:34  room gaz1tl  mike chat
+2026-12-17 07:27:41  room gaz1tl  mike chat
+2026-12-17 07:27:46  room gaz1tl  mike chat
+2026-12-17 07:27:48  room gaz1tl  mike chat
+2026-12-17 07:27:52  room gaz1tl  mike chat
+2026-12-17 07:28:01  room gaz1tl  mike chat
+2026-12-17 07:28:03  room gaz1tl  mike chat
+2026-12-17 07:28:13  room gaz1tl  mike chat
+2026-12-17 07:28:34  room gaz1tl  mike chat
+2026-12-17 07:28:39  room gaz1tl  mike chat
+2026-12-17 07:28:44  room gaz1tl  mike chat
+2026-12-17 07:28:47  room gaz1tl  mike chat
+2026-12-17 07:28:48  room gaz1tl test  text joined  es → en
+2026-12-17 07:29:35  room gaz1tl  text chat
+2026-12-17 07:29:37  room gaz1tl  text chat
+2026-12-17 07:29:42  room gaz1tl  text chat
+2026-12-17 07:29:46  room gaz1tl  text chat
+2026-12-17 07:29:49  room gaz1tl  text chat
+2026-12-17 07:29:54  room gaz1tl  text chat
+2026-12-17 07:29:57  room gaz1tl  text chat
+2026-12-17 07:30:00  room gaz1tl  text chat
+2026-12-17 07:30:06  room gaz1tl  text chat
+2026-12-17 07:30:08  room gaz1tl  text chat
+2026-12-17 07:32:11  room gaz1tl  video call from mike — answered by text  started 07:31:13  ended 07:32:11  lasted 58s```

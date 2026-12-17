@@ -24,5 +24,9 @@ t('other words are not',()=>{for(const [nm,sp] of [['o1',OTHER1],['o2',OTHER2],[
 t('quiet room noise and a long monologue do nothing',()=>{const res=[];const L=VK.listener(r=>res.push(r));const n=new Float32Array(16000*3).map(()=>(rnd()-.5)*0.01);run(L,n);const long=[];for(let i=0;i<6;i++)syl(long,500+i*60,1500,500,120,0.12);run(L,Float32Array.from(long));assert.equal(res.filter(x=>x.ok).length,0)});
 t('the same word said softly still matches',()=>{const L=[];const l=VK.listener(r=>L.push(r));for(let i=0;i<8;i++)run(l,word(HEYDUDE,0.04));console.log('  soft',L.filter(x=>x.ok).length,'/',L.length);assert.ok(L.filter(x=>x.ok).length>=5)});
 t('one wild take (a cough) is dropped when teaching',()=>{const tk=train(HEYDUDE,5);const cough=[];syl(cough,2000,3000,300,300,0.2);const c=Float32Array.from([...new Float32Array(3200),...cough,...new Float32Array(8000)]);const seg=[];run(VK.segmenter(x=>seg.push(x)),c);const mixed=tk.slice(0,4).concat(seg);const r=VK.build(mixed,1);assert.equal(r.takes.length,4)});
+t('a recorded take is trimmed by its own loudness (quiet phone, noisy room) and still matches',()=>{
+ for(const amp of [0.02,0.12]){VK.clear();const segs=[];for(let i=0;i<5;i++){const w=word(HEYDUDE,amp),pad=new Float32Array(48000).map(()=>(rnd()-.5)*0.004);pad.set(w.subarray(0,Math.min(w.length,48000)));const r=VK.fromAudio(pad);assert.ok(r.seg,'take '+i+' amp '+amp+' peak '+r.peak);segs.push(r.seg)}
+  VK.save(VK.build(segs,1));const h=hits(HEYDUDE,8).filter(x=>x.ok).length,o=hits(OTHER1,8).filter(x=>x.ok).length;console.log('  amp',amp,'hits',h,'other',o);assert.ok(h>=6&&o===0)}
+ const silent=VK.fromAudio(new Float32Array(48000));assert.ok(!silent.seg)});
 t('clearing removes it',()=>{VK.clear();assert.ok(!VK.ready())});
 console.log(ok+'/'+(ok+bad)+' voice key tests passed');process.exit(bad?1:0);

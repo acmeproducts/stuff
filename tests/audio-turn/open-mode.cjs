@@ -638,7 +638,7 @@ test('slow connection: a connection that never opens is dropped after 4 s and re
 });
 
 test('hands-free pause (browser): the phrase pauses behind a full-screen cover, speech while paused never appears, the phrase plus resume continues (owner 16 Dec: waiter / other-phone use case)',async({page})=>{
- const s=await openKo(page,'PausePhrase');
+ const s=await openKo(page,'PausePhrase');await page.evaluate(()=>localStorage.setItem('chat_test_audio',JSON.stringify({hotPhrase:'hey dude'})));
  final(s.south,'Hey dude, pause.',.95);
  await page.locator('#pause-banner.show').waitFor({timeout:3000});
  assert.ok(/hey dude/i.test(await page.locator('#pb-h').textContent()),'the cover says how to continue');
@@ -672,15 +672,17 @@ test('hands-free pause (browser): two claps pause and three resume; speech, a su
 });
 test('hands-free pause: settings hold the phrase and the clap switch',async({page})=>{
  await create(page,'PauseSettings');await menu(page);await page.locator('#cl-settings').click();
- await page.getByLabel(/Pause phrase/).fill('Okay Jarvis');await page.getByLabel(/Clap twice/).selectOption('on');
+ await page.getByLabel(/Clap twice/).selectOption('on');
  await page.getByRole('button',{name:'Save device settings',exact:true}).click();
- assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.hotPhrase,c.claps]}),['okay jarvis',true]);
+ assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.hotPhrase,c.claps]}),['',true]);
 });
 test('learned pause word: settings offer it, the panel opens, a saved fingerprint pauses and resumes',async({page})=>{
  await create(page,'VoiceKey');await menu(page);await page.locator('#cl-settings').click();
  await page.getByRole('button',{name:'Teach it',exact:true}).click();
  await page.locator('#vk-panel').waitFor();
+ await page.locator('#vk-go').click();await page.waitForFunction(()=>typeof window.clVoiceKeyTap==='function',null,{timeout:3000});     // listens through the room microphones
  await page.locator('#vk-x').click();assert.equal(await page.locator('#vk-panel').count(),0);
+ assert.equal(await page.evaluate(()=>window.clVoiceKeyTap),null,'closing lets go of the tap');
  const ok=await page.evaluate(()=>{const f=(n,s)=>{const o=[];for(let i=0;i<n;i++){const r=new Float32Array(20);for(let b=0;b<20;b++)r[b]=Math.sin(i*s+b);o.push(r)}return o};
   const takes=[1,2,3,4,5].map(()=>f(40,.3));const rec=clVoiceKey.build(takes,1);clVoiceKey.save(rec);
   const before=audioTurn.state().paused;audioTurn.voiceKey(Date.now(),{score:.5,thr:.8});const mid=audioTurn.state().paused;return [clVoiceKey.ready(),before,mid]});

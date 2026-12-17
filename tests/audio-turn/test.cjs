@@ -23,7 +23,7 @@ function world(opts){
 }
 const tests=[];const test=(n,f)=>tests.push([n,f]);
 test('Hands-free pause: the phrase plus a command word pauses, is never sent or spoken, and what is said while paused is dropped (no message, no compose text)',async()=>{
- const t=world();t.a.sync();await t.tick();
+ const t=world();t.store.chat_test_audio=JSON.stringify({hotPhrase:'hey dude'});t.a.sync();await t.tick();
  t.a.heard('south','Hey dude, pause.','en',{confidence:.95});t.advance(2000);
  assert.equal(t.a.state().paused,true);assert.equal(t.sent.length,0,'the command is not a message');assert.equal(t.composed.length,0);
  t.a.heard('south','we are talking about private things','en',{confidence:.97});t.advance(2000);
@@ -35,7 +35,7 @@ test('Hands-free pause: the phrase plus a command word pauses, is never sent or 
  t.a.heard('south','good morning everyone','en',{confidence:.97});t.advance(2000);assert.equal(t.sent.length,1,'normal speech flows again');
 });
 test('Hands-free pause: the phrase is matched loosely (mishearing by one letter), the phrase alone is ordinary speech, and the user can choose another phrase',async()=>{
- const t=world();t.a.sync();await t.tick();
+ const t=world();t.store.chat_test_audio=JSON.stringify({hotPhrase:'hey dude'});t.a.sync();await t.tick();
  t.a.heard('south','hey dud pause','en',{confidence:.9});t.advance(1000);assert.equal(t.a.state().paused,true,'one letter off still counts');
  t.a.setPaused(false,'tap');
  t.a.heard('south','hey dude what do you think','en',{confidence:.97});t.advance(2000);assert.equal(t.sent.length,1,'phrase without a command word is just speech');
