@@ -1696,37 +1696,37 @@
             + 'S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
           shStatus('Add your guest in your calendar, then Save.');
         } else {
-          shareIcs();
+          if (IS_IOS) {
+            window.location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(buildIcs());
+            shStatus('Tap Add to Calendar, then Save.');
+          } else shareIcs();
         }
       }
 
-      async function shareIcs() {
+      let shareStage = 0;
+      const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const SHARE_TYPES = ['text/calendar', 'text/plain'];
+
+      function shareIcs() {
         const ev = evData();
-        const ics = buildIcs();
         const text = ev.title + '\n' + bodyText(ev);
         if (!navigator.share) { shStatus('This browser has no share menu.'); return; }
-        const files = [
-          new File([ics], 'invite.ics', { type: 'text/calendar' }),
-          new File([ics], 'invite.ics', { type: 'text/plain' })
-        ];
-        let lastErr = '';
-        for (let k = 0; k < files.length; k += 1) {
-          try {
-            if (navigator.canShare && !navigator.canShare({ files: [files[k]] })) { lastErr = 'cannot attach ' + files[k].type; continue; }
-            await navigator.share({ files: [files[k]], title: ev.title });
-            shStatus('');
-            return;
-          } catch (e) {
-            if (e && e.name === 'AbortError') return;
-            lastErr = (e && e.name) || 'error';
-          }
+        const done = function () { shareStage = 0; shStatus(''); };
+        const fail = function (e, what) {
+          if (e && e.name === 'AbortError') return;
+          shareStage += 1;
+          shStatus(what + ' refused (' + ((e && e.name) || 'error') + '). Tap Share again to try another way.');
+        };
+        while (shareStage < SHARE_TYPES.length) {
+          const f = new File([buildIcs()], 'invite.ics', { type: SHARE_TYPES[shareStage] });
+          if (navigator.canShare && !navigator.canShare({ files: [f] })) { shareStage += 1; continue; }
+          navigator.share({ files: [f] }).then(done, function (e) { fail(e, 'File (' + f.type + ')'); });
+          return;
         }
-        try {
-          await navigator.share({ title: ev.title, text: text });
-          shStatus('File could not be attached (' + lastErr + '); shared the time as text.');
-        } catch (e) {
-          if (!e || e.name !== 'AbortError') shStatus('Share failed: ' + ((e && e.name) || lastErr));
-        }
+        navigator.share({ title: ev.title, text: text }).then(function () { shareStage = 0; shStatus('Sent the time as text; this browser would not attach a calendar file.'); }, function (e) {
+          shareStage = 0;
+          if (!e || e.name !== 'AbortError') shStatus('Text share failed: ' + ((e && e.name) || 'error'));
+        });
       }
 
       function bindShare() {
