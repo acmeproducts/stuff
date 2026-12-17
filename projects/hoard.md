@@ -11,3 +11,4 @@
 | 2026-12-16 18:23 | Main | built projects/hoard.html | Implemented a basic army demo with a placeholder soldier count and UI buttons for adding soldiers and starting the demo. The WebGPU detectio | 095a85f |
 | 2026-12-17 01:03 | Main | built projects/hoard.html | The code displays a basic HTML page with a header, a soldier count, and two buttons ("Add Soldier" and "Start Demo"). The "Add Soldier" butt | 2b39131 |
 | 2026-12-17 01:14 | retry | built projects/hoard.html | The user wants to implement the army demo from the referenced three.js pull request #35954. This demo uses WebGPU compute shaders to render  | 5a5dc2b |
+| 2026-12-17 07:03 | Test | built projects/hoard.html | The user wants to replace the current placeholder army demo with the WebGPU army demo from the referenced pull request and test it against a | 508e1b1 |
