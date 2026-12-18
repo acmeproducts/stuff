@@ -1359,7 +1359,7 @@ function dgLangParam(room) {
             P.src.connect(P.gain);P.gain.connect(P.comp);P.comp.connect(P.analyser);
             var silent=ctx.createGain();silent.gain.value=0;silent.connect(ctx.destination);
             function feed(f){P.detectClaps(f,Date.now());if(window.clVoiceKeyTap)window.clVoiceKeyTap(f,side);
-                if(!P.vk&&window.clVoiceKey&&window.clVoiceKey.ready())P.vk=window.clVoiceKey.listener(function(r){if(r.ok&&!window.clVoiceKeyTap)window.audioTurn.voiceKey(Date.now(),r);else if(r.score<r.thr*1.6)window.audioTurn.note('voicekey','blocked',{score:Math.round(r.score*100)/100,thr:Math.round(r.thr*100)/100})});
+                if(!P.vk&&window.clVoiceKey&&window.clVoiceKey.ready())P.vk=window.clVoiceKey.listener(function(r){if(r.ok&&!window.clVoiceKeyTap)window.audioTurn.voiceKey(Date.now(),r);else if(r.score<r.thr*1.6)window.audioTurn.note('voicekey','blocked',{score:Math.round(r.score*100)/100,thr:Math.round(r.thr*100)/100,len:r.len,ratio:Math.round((r.ratio||0)*100)/100})});
                 if(P.vk)P.vk.feed(f);
                 if(P.sendFrame)P.sendFrame(f)}
             function scriptProc(){
@@ -2172,7 +2172,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r31';
+    var CHAT_BUILD='chat-test-audio-r32';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3076,8 +3076,8 @@ function dgLangParam(room) {
                 out[b]=Math.log(e+1e-5)}
             return out;
         }
-        /* both teaching and listening cut a phrase the same way: from the first to the last part louder than 15% of its own peak */
-        function trim(fr){var pk=0,i;for(i=0;i<fr.length;i++)if(fr[i].r>pk)pk=fr[i].r;var th=Math.max(0.003,0.15*pk),a0=-1,b0=-1;for(i=0;i<fr.length;i++)if(fr[i].r>th){if(a0<0)a0=i;b0=i}
+        /* both teaching and listening cut a phrase the same way: from the first to the last part louder than 7% of its own peak */
+        function trim(fr){var pk=0,i;for(i=0;i<fr.length;i++)if(fr[i].r>pk)pk=fr[i].r;var th=Math.max(0.003,0.07*pk),a0=-1,b0=-1;for(i=0;i<fr.length;i++)if(fr[i].r>th){if(a0<0)a0=i;b0=i}
             if(a0<0)return fr;return fr.slice(Math.max(0,a0-2),Math.min(fr.length-1,b0+2)+1)}
         function norm(fr){var n=fr.length,m=new Float32Array(NB),out=[],mx=-1e9,i,b;
             for(i=0;i<n;i++)for(b=0;b<NB;b++)if(fr[i][b]>mx)mx=fr[i][b];
@@ -3132,7 +3132,7 @@ function dgLangParam(room) {
             if(n>=5){var sp=per.slice().sort(function(a,b){return a-b}),md=sp[Math.floor(n/2)],wi=per.indexOf(Math.max.apply(null,per));
                 if(per[wi]>1.8*md){segs=segs.slice();segs.splice(wi,1);return build(segs,mult)}}
             var mx=Math.max.apply(null,per),lens=T.map(function(t){return t.length}).sort(function(a,b){return a-b});
-            return {v:1,mult:mult||1,thr:mx*1.35+0.02,spread:mx,medLen:lens[Math.floor(n/2)],takes:T.map(function(t){var o=[];t.forEach(function(f){for(var b=0;b<NB;b++)o.push(Math.round(f[b]*100)/100)});return {n:t.length,d:o}})};
+            return {v:1,mult:mult||1,thr:Math.max(mx*1.35+0.02,0.7),spread:mx,medLen:lens[Math.floor(n/2)],takes:T.map(function(t){var o=[];t.forEach(function(f){for(var b=0;b<NB;b++)o.push(Math.round(f[b]*100)/100)});return {n:t.length,d:o}})};
         }
         function save(rec){try{localStorage.setItem(KEY,JSON.stringify(rec))}catch(e){return false}cacheOk=false;return true}
         function setMult(m){var r=load();if(!r)return;var o=JSON.parse(localStorage.getItem(KEY));o.mult=m;save(o)}
@@ -3140,7 +3140,7 @@ function dgLangParam(room) {
         function score(seg){
             var r=load();if(!r)return null;var T=norm(seg),ds=r.t.map(function(t){return dist(T,t)}).sort(function(a,b){return a-b});
             var sc=(ds[0]+(ds[1]===undefined?ds[0]:ds[1]))/2,ratio=T.length/r.medLen,lim=r.thr*r.mult;
-            return {score:sc,thr:lim,ok:sc<=lim&&ratio>0.6&&ratio<1.7,len:T.length};
+            return {ratio:ratio,score:sc,thr:lim,ok:sc<=lim&&ratio>0.4&&ratio<2.5,len:T.length};
         }
         /* a listener for one microphone; onResult gets every phrase that came close, and hit=true when it was the pause word */
         function listener(onResult){return segmenter(function(seg){var s=score(seg);if(!s)return;onResult(s)})}
