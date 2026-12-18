@@ -155,7 +155,7 @@
   window.addEventListener("error",e=>dbg("JS-ERROR "+(e.message||"")));
   window.addEventListener("unhandledrejection",e=>dbg("PROMISE-ERROR "+String(e.reason&&e.reason.message||e.reason).slice(0,120)));
   window.addEventListener("pagehide",()=>{ try{ if(outQ.length) navigator.sendBeacon("https://wradio-pair.myacctfortracking.workers.dev/log",new Blob([JSON.stringify({lines:outQ.splice(0,40)})],{type:"text/plain"})); }catch(e){} });
-  lss("wradio_probe",Date.now()); const BUILD="w9"; $("ver").textContent=BUILD;
+  lss("wradio_probe",Date.now()); const BUILD="w10"; $("ver").textContent=BUILD;
   dbg("page load "+BUILD+" "+innerWidth+"x"+innerHeight+" storage "+storeMode);
   // pick up a newer build without relying on the browser's cache
   (async()=>{ try{ if(!/^https?:/.test(location.protocol)||new URLSearchParams(location.search).get("code")) return; const t=await (await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"})).text(); const m=t.match(/const BUILD="(w\d+)"/);
@@ -243,14 +243,24 @@
   const redirect=()=>location.origin+location.pathname;
   const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   let tokKey=TK; const tokGet=()=>lsj(tokKey,null);
-  function putVer(v){ try{ localStorage.setItem(VER,v); }catch(e){} try{ sessionStorage.setItem(VER,v); }catch(e){} try{ document.cookie=VER+"="+v+";path=/;max-age=900;SameSite=Lax;Secure"; }catch(e){} }
-  function getVer(){ let v=""; try{ v=localStorage.getItem(VER)||""; }catch(e){} if(!v){ try{ v=sessionStorage.getItem(VER)||""; }catch(e){} } if(!v){ const m=document.cookie.match(new RegExp(VER+"=([^;]+)")); v=m?m[1]:""; } return v; }
+  const VERK=VER;
+  // the one-time sign-in note is filed under this attempt's own id and kept in three places:
+  // an older or half-saved note can then never be sent by mistake, and a browser that drops one store still has the others
+  const verKey=id=>VERK+"_"+id;
+  function verPut(id,v){ try{ localStorage.setItem(verKey(id),v); }catch(e){} try{ sessionStorage.setItem(verKey(id),v); }catch(e){} try{ document.cookie=verKey(id)+"="+v+";path=/;max-age=900;SameSite=Lax"+(location.protocol==="https:"?";Secure":""); }catch(e){} }
+  function verGet(id){ if(!/^[a-z0-9]{6,20}$/.test(id||"")) return ""; let v=""; try{ v=localStorage.getItem(verKey(id))||""; }catch(e){} if(!v){ try{ v=sessionStorage.getItem(verKey(id))||""; }catch(e){} }
+    if(!v){ try{ const m=document.cookie.match(new RegExp("(?:^|; )"+verKey(id)+"=([^;]+)")); v=m?m[1]:""; }catch(e){} } return v; }
+  function verDrop(id){ try{ localStorage.removeItem(verKey(id)); }catch(e){} try{ sessionStorage.removeItem(verKey(id)); }catch(e){} try{ document.cookie=verKey(id)+"=;path=/;max-age=0"; }catch(e){} }
+  const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>(b%36).toString(36)).join("");
+  // if the note is missing when Spotify sends us back (the trip ended in a different browser or app), start again once from here
+  function retryOnce(){ let last=0; try{ last=+(sessionStorage.getItem(VERK+"_retry")||0); }catch(e){} if(!last){ const m=document.cookie.match(new RegExp(VERK+"_retry=(\\d+)")); last=m?+m[1]:0; }
+    if(Date.now()-last<120000) return false; try{ sessionStorage.setItem(VERK+"_retry",String(Date.now())); }catch(e){} try{ document.cookie=VERK+"_retry="+Date.now()+";path=/;max-age=120;SameSite=Lax"; }catch(e){} return true; }
   let loginBusy=false;
   async function login(state){
     if(loginBusy) return; loginBusy=true;
-    const ver=b64u(crypto.getRandomValues(new Uint8Array(48))), ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver))); putVer(ver);
+    const sid=newId(), ver=b64u(crypto.getRandomValues(new Uint8Array(48))), ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver))); verPut(sid,ver);
     dbg("login start "+(state||"signin"));
-    location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:redirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch,state:state||"signin"});
+    location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:redirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch,state:(state||"signin")+"."+sid});
   }
   async function tokenCall(params,store){
     let r; try{ r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(Object.assign({client_id:SP_ID},params))}); }
@@ -395,10 +405,10 @@
     hint(box,tokGet()?"This device is signed in to Spotify.":"Phone: tap Show, approve Spotify, read the code. Watch: tap Enter and tap the numbers.");
     row(box,"Sign in here (typing)",()=>login(),"act");
   }
-  async function offerPairing(authCode){
+  async function offerPairing(authCode,ver){
     go("sPair"); const box=$("pairBox"); box.innerHTML=""; hint(box,"Preparing…");
     try{
-      const t=await tokenCall({grant_type:"authorization_code",code:authCode,redirect_uri:redirect(),code_verifier:getVer()},false);
+      const t=await tokenCall({grant_type:"authorization_code",code:authCode,redirect_uri:redirect(),code_verifier:ver},false);
       if(!t.refresh) throw new Error("Spotify sent no refresh token");
       const code=newCode(), id=await pairId(code), blob=await seal(code,{v:2,refresh:t.refresh,access:t.access,exp:t.exp,scope:t.scope||""});
       const r=await fetch(PAIR+"/offer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,blob})}); dbg("pair offer -> "+r.status);
@@ -443,11 +453,13 @@
 
   // ---- returning from Spotify's login page ----
   (async()=>{
-    const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error"), st=q.get("state"); if(!code&&!err) return;
-    history.replaceState(null,"",redirect()); dbg("returned from Spotify "+(err?"error "+err:"state "+st)); if(err){ toast("Spotify sign-in cancelled"); return; }
-    if(st==="pair"){ await offerPairing(code); return; }
-    try{ tokKey=TK; await tokenCall({grant_type:"authorization_code",code,redirect_uri:redirect(),code_verifier:getVer()}); toast("Signed in to Spotify"); go("sPlaylists"); }
-    catch(e){ toast(getVer()?"Sign-in failed: "+e.message:"This browser lost its sign-in note — use Pair with your phone instead"); }
+    const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error"), raw=q.get("state")||"", st=raw.split(".")[0], sid=raw.split(".")[1]||""; if(!code&&!err) return;
+    history.replaceState(null,"",redirect()); if(err){ dbg("returned from Spotify error "+err); toast("Spotify sign-in cancelled"); return; }
+    const ver=verGet(sid); dbg("returned from Spotify state "+st+" note "+(ver?"found":"MISSING"));
+    if(!ver){ if(retryOnce()){ toast("Finishing Spotify sign-in…"); setTimeout(()=>login(st==="pair"?"pair":undefined),600); } else toast("Sign-in could not finish in this browser — use Pair with your phone instead"); return; }
+    if(st==="pair"){ await offerPairing(code,ver); verDrop(sid); return; }
+    try{ tokKey=TK; await tokenCall({grant_type:"authorization_code",code,redirect_uri:redirect(),code_verifier:ver}); verDrop(sid); toast("Signed in to Spotify"); go("sPlaylists"); }
+    catch(e){ toast("Sign-in failed: "+e.message); }
   })();
 
   drawStations(); ui();
