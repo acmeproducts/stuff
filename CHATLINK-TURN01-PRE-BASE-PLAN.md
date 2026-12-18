@@ -1106,3 +1106,52 @@ Start/Done Speaking tone rows (and custom .mp3 upload) removed from Settings; th
 **Change (sensitivity).** Long-press (0.55 s) a microphone: a panel opens with a live level bar and a slider, Normal on the left, Boost in the middle, Far or soft voice on the right. Normal is 1×, the far end is 4×; from 80% the phone's noise trimming is also switched off (best effort; not every phone allows it). Each side has its own setting, saved on this device (`chat_test_sens`); the release after a long press does not mute. A limiter keeps loud speech from distorting when boosted.
 **Checks.** Three new scenarios: one path (the bar reads the same chain; the engine survives a reconnect); no connection while the audio engine is asleep, connects on the tap with no hang-up; long-press opens the slider, sets 4× / 1×, leaves the other side alone, saves, and the release does not mute while an ordinary tap still does. All suites pass (controller 23, open 97, ask 34, keyboard 32). Also: a failure while setting up audio is now logged as `engine_error` with its reason instead of being reported as "microphone permission needed".
 **Not verified.** Real phone: whether the phone honours switching noise trimming off, whether the long-press clashes with the phone's own long-press behaviour, and whether the 12 s dead start is gone. The next log should show `engine_running` (with waitedMs) before `dg_open`, no 1011 closes, and `mic_sens` entries when the slider is used.
+
+### 2026-12-14 — owner: "sensitivity should be one setting in SBS; I set the level, tapped Done, and it didn't persist" (build r22)
+**Cause.** The setting was stored per side. In SBS only one microphone button exists (South's), so the slider changed South's gain and left North's listener untouched; speaking to the North listener sounded like "it didn't take".
+**Change.** In SBS there is one setting for the table (stored as `all`), applied live to both listeners; in the two-screen layout each side keeps its own. The slider also saves on release (`change`) as well as while dragging. Old per-side values are used until a shared value is set.
+**Checks.** New scenario: in SBS, slider to 70% sets both listeners to 3.1×, still set after Done and after a page reload, and the slider reopens at 70. All suites pass (controller 23, open 98, ask 34, keyboard 32).
+**Not verified.** Real phone.
+
+### 2026-12-14 — owner: "r22 SBS microphone setting doesn't persist; make it room specific, a button on the room card" (build r23)
+**Change.** The sensitivity setting now belongs to the conversation: a **Mic** button on each conversation card (beside the layout button; it shows the level, e.g. "Mic 70%") opens the slider; the value is saved on the conversation itself (`micSens`) and used by both listeners whenever that conversation is open. It applies live to the open conversation, survives Done and reloads, and another conversation starts at Normal. The long-press on the microphone and the device-wide storage (`chat_test_sens`) are removed, since they were the source of the lost setting.
+**Limits.** Opening the conversation list stops the microphones (existing behaviour), so the live level bar shows only if a microphone is running; the panel says the change applies when you are back in the conversation.
+**Checks.** New scenario: open the card's Mic button, set 70%; the open conversation has it at once, the card shows 70%, both listeners use 3.1× after returning, still after a reload, the slider reopens at 70, and a second conversation starts at 1×. All suites pass (controller 23, open 97, ask 34, keyboard 32).
+**Not verified.** Real phone. I could not reproduce from the log why r22 lost the value (no `mic_sens` or error entries explain it); the room-based storage removes the moving parts rather than fixing a proven cause.
+
+### 2026-12-16 — owner: "go (continuous mode + connection timeout), and use icons with tooltips on the room card buttons" (build r24)
+**From the logs (14–15 Dec).** (1) Startup: normal connections open in about 0.8 s (30 samples, max 1.4 s), but one page load requested both connections at 15:07:35 and neither ever opened; nothing noticed for 43 s until a reload. There was no timeout. (2) News: translation kept up (Chinese to English median 0.47 s per call, finished messages about 0.1 s after the pause); the trouble is continuous speech with no pauses, so one "turn" ran 7–14 s and the growing live preview was rewritten as the recognizer revised itself.
+**Change.** (a) A connection that has not opened after 4 s is dropped and retried (logged `dg_connect_slow`; a toast after the third); `dg_open` now logs how many ms it took. (b) New per-conversation **listening style**, Turn-taking (unchanged) or Continuous: no live typing; a chunk is committed at a sentence end, or at the first sentence end after 6 s, translated once and shown finished; no patience wait. Stored on the room (`listen`). Read-aloud is unchanged: if it is on, the microphone is still silent while it speaks, so Continuous is meant for reading. (c) Room card buttons are now icons with tooltips and accessible names: layout (arrows up and down = head to head, two panes = side by side), mic (five bars filled by level), listening style (two speech bubbles = turn-taking, running wave = continuous).
+**Checks.** New scenarios (icons and tooltips; continuous chunks; slow connection retried), each failing on the old code. Layout and mic tests now read `data-layout` / `data-mic` instead of button text. All suites pass (controller 23, open 100, ask 34, keyboard 32).
+**Not verified.** Real phone and real news audio; whether 6 s is the right chunk length; whether the icons read clearly at phone size.
+
+### 2026-12-16 — owner: "make the wave icon an actual wave" (build r25)
+The continuous-listening icon is now a plain sine wave (it had a stray arrow). Open 100 and ask 34 scenarios pass. Not verified on a phone.
+
+## 2026-12-16 — owner: hands-free pause (hot phrase + claps), build r26
+- Say "<phrase>, pause/stop/hold/quiet/mute/freeze" to pause; while paused nothing is heard, translated or spoken. Resume with "<phrase>, resume/continue/start/listen/unpause/go", the Resume button, or three claps. No auto-resume.
+- Settings: pause phrase (default "hey dude"); clap control (off by default; two claps pause, three resume).
+- Lab-tested only. Not verified on phones: clap detection through phone noise suppression.
+
+- r26 deploy failed once on a duplicate-artifact error after a re-run; redeployed with a fresh push.
+
+## 2026-12-16 — owner: typed pause phrase needed repeating; wanted a trained phrase on the device (build r27)
+- New: "Teach it" in Settings records the phrase five times in the owner's voice, saves a small fingerprint on the device, and matches every short phrase heard against it. No audio leaves the phone for this; it works offline. Say it alone to pause, again to resume. A try-it step shows match scores; strictness Looser/Normal/Stricter. A wild take is dropped. Words that Deepgram hears from the phrase right after resuming are ignored for 2.5 s.
+- Near misses and hits are logged (score vs limit) to tune from real phones. Tested on synthetic voices only; real-voice accuracy unknown.
+
+## 2026-12-17 — owner: "Teach it" sat there, dots never lit (build r28)
+- The teaching panel now starts its audio on the tap itself (phones refuse otherwise), uses the phone's normal mic settings, hears quieter voices (lower start level), shows a live level bar, and says "I cannot hear you" after 4 s of silence. Not verified on a phone.
+- r28 deploy hit a GitHub Pages API error; redeployed with a fresh push.
+
+## 2026-12-17 — owner: teaching still did not hear the phrase from the settings drawer (build r29)
+- Teaching is now five timed recordings (3 s each, "say it now") instead of waiting to catch speech; the phrase is found by its own loudest part, so quiet phones work. Listening cuts phrases the same way. Room noise far below the phrase no longer counts in matching (separation of the owner-word vs other words improved ~5x in synthetic tests). Teaching logs `vk_start/vk_mic/vk_take/vk_mic_err/vk_saved` to the device log (peak level, length) to see what the phone's mic gives.
+- Open questions: whether the drawer (which stops the room mics) blocks a fresh mic request on the owner's phone; the log will show `vk_mic_err` or low peaks.
+- r29 deploy hit a GitHub Pages API error; redeployed with a fresh push.
+
+## 2026-12-17 — owner: still heard nothing; no typed phrase field; show what was heard and verify five times (build r30)
+- Device log showed teaching captured zero audio (mic opened, "running", but the old audio path delivered nothing). Teaching now uses the same capture path as the room microphones (worklet first), and logs how it captured.
+- Typed pause phrase removed from Settings (text matching stays only if a phrase is set; default none). Teaching shows a picture of each take's sound shape, then five check takes that each show Matched/Not matched with scores; the limit adjusts to the owner's own voice from those checks. Not verified on a phone.
+
+## 2026-12-17 — owner: "check the logs" — teaching still heard nothing (build r31)
+- Log (r30): teaching's own microphone opened ("running", worklet) but delivered zero audio frames in 3 s, while the room's microphones worked fine minutes earlier in the same session. A second microphone request made while the drawer is open gets no sound on that phone.
+- Fix: teaching now closes the drawer, waits for the room's own microphones to come back, and listens through them (same sound the pause word will be matched against, including the room's sensitivity). Falls back to its own microphone after 5 s only when no room is open; that path logs the track state. While teaching or testing, a hit does not pause the app.

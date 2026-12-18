@@ -218,13 +218,13 @@ test('device log: the token saved on the Share tab is enough to write the log',a
  await page.evaluate(()=>window.clRemoteFlush());await page.waitForTimeout(600);
  assert.ok(puts.length>=1&&puts[0].auth==='Bearer ghp_share','the log is written with the Share-tab token');
 });
-async function setLayout(page,name,want){await menu(page);const btn=page.locator('.cl-room',{hasText:name}).locator('.cl-layout');if((await btn.textContent()).trim().toLowerCase()!==want){await btn.click();await page.waitForFunction(w=>window.ROOM&&window.ROOM.layout===w,want)}await page.locator('#cl-close').click();await page.waitForFunction(()=>!document.body.classList.contains('cl-open'))}
+async function setLayout(page,name,want){await menu(page);const btn=page.locator('.cl-room',{hasText:name}).locator('.cl-layout');if((await btn.getAttribute('data-layout'))!==want){await btn.click();await page.waitForFunction(w=>window.ROOM&&window.ROOM.layout===w,want)}await page.locator('#cl-close').click();await page.waitForFunction(()=>!document.body.classList.contains('cl-open'))}
 test('layout: a chat card toggles H2H and SBS; SBS shows one transcript and one composer; it survives a reload',async({page})=>{
  await create(page,'Layout');await menu(page);
  const btn=()=>page.locator('.cl-room',{hasText:'Layout'}).locator('.cl-layout');
- assert.equal((await btn().textContent()).trim(),'H2H');assert.equal(await page.evaluate(()=>document.body.classList.contains('sbs')),false);
+ assert.equal(await btn().getAttribute('data-layout'),'h2h');assert.ok(/head to head/i.test(await btn().getAttribute('title')),'tooltip names the layout');assert.equal(await page.evaluate(()=>document.body.classList.contains('sbs')),false);
  await btn().click();await page.waitForFunction(()=>document.body.classList.contains('sbs'));
- assert.equal((await records(page)).find(r=>r.label==='Layout').layout,'sbs');assert.equal((await btn().textContent()).trim(),'SBS');
+ assert.equal((await records(page)).find(r=>r.label==='Layout').layout,'sbs');assert.equal(await btn().getAttribute('data-layout'),'sbs');assert.ok(/side by side/i.test(await btn().getAttribute('title')));
  await page.locator('#cl-close').click();await page.waitForFunction(()=>!document.body.classList.contains('cl-open'));
  assert.equal(await page.locator('#tx-north').isHidden(),true,'one transcript only');assert.equal(await page.locator('#tx-south').isVisible(),true);
  assert.equal(await page.locator('#strip-south').isVisible(),true,'one composer');assert.equal(await page.locator('#strip-north').isHidden(),true);
@@ -579,21 +579,113 @@ test('one path: the speech service is connected only after audio is really runni
  await page.waitForFunction(()=>mic.south.active&&mic.north.active,null,{timeout:5000});
  assert.equal(await page.evaluate(()=>debugLog.filter(e=>e.ev==='dg_close').length),0,'no hang-up for lack of audio');
 });
-test('sensitivity: long-press a microphone opens a slider; it sets the gain, persists, and the release is not a mute toggle',async({page})=>{
- await openRoom(page,'Sens');
- const b=await page.locator('#strip-south .micbtn').boundingBox();
- await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(800);await page.mouse.up();
+
+test('sensitivity: a Mic button on the conversation card opens the slider; the value is saved on that conversation, applies to both listeners, survives Done and a reload, and does not leak into another conversation (owner 14 Dec)',async({page})=>{
+ await openRoom(page,'SensRoom');
+ await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:5000});
+ await menu(page);
+ await page.locator('.cl-room',{hasText:'SensRoom'}).locator('.cl-mic').click();
  await page.locator('#sens-panel').waitFor();
- assert.equal(await page.evaluate(()=>audioTurn.state().muted.south),false,'still listening after the long press');
- await page.locator('#sp-range').fill('100');
- assert.equal(await page.evaluate(()=>mic.south.gain.gain.value),4,'far end = 4x');
- assert.equal(await page.evaluate(()=>mic.north.gain.gain.value),1,'the other side is untouched');
- await page.locator('#sp-range').fill('0');
- assert.equal(await page.evaluate(()=>mic.south.gain.gain.value),1,'Normal = 1x');
- await page.locator('#sp-range').fill('50');
+ await page.locator('#sp-range').fill('70');
+ assert.equal(await page.evaluate(()=>ROOM.micSens),70,'the open conversation has the setting at once');
  await page.locator('#sp-done').click();
  assert.equal(await page.locator('#sens-panel').count(),0,'closed');
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('chat_test_sens')).south),50,'saved on this device');
- await page.locator('#strip-south .micbtn').click();                    // an ordinary tap still mutes
- assert.equal(await page.evaluate(()=>audioTurn.state().muted.south),true);
+ await page.waitForFunction(()=>{const el=[...document.querySelectorAll('.cl-room')].find(e=>e.textContent.includes('SensRoom'));return el&&el.querySelector('.cl-mic').dataset.mic==='70'&&/70%/.test(el.querySelector('.cl-mic').title)},null,{timeout:4000});
+ await page.locator('#cl-close').click();await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:6000});
+ assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value].map(x=>Math.round(x*100)/100)),[3.1,3.1],'both listeners use it when you are back in the conversation');
+ await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.chatlinkReady==='true');
+ await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:8000});
+ assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value].map(x=>Math.round(x*100)/100)),[3.1,3.1],'still set after a reload');
+ await menu(page);
+ await page.locator('.cl-room',{hasText:'SensRoom'}).locator('.cl-mic').click();
+ await page.locator('#sens-panel').waitFor();
+ assert.equal(await page.locator('#sp-range').inputValue(),'70','the slider reopens where it was left');
+ await page.locator('#sp-done').click();
+ await create(page,'OtherRoom');
+ await page.waitForFunction(()=>mic.south.gain&&mic.north.gain,null,{timeout:6000});
+ assert.deepEqual(await page.evaluate(()=>[mic.south.gain.gain.value,mic.north.gain.gain.value]),[1,1],'another conversation starts at Normal');
+});
+
+test('room card buttons are icons with tooltips and accessible names (layout, mic, listening style)',async({page})=>{
+ await openRoom(page,'Icons');await menu(page);
+ const row=page.locator('.cl-room',{hasText:'Icons'});
+ for(const c of ['.cl-layout','.cl-mic','.cl-listen']){const b=row.locator(c);assert.ok((await b.getAttribute('title')).length>10,c+' has a tooltip');assert.equal(await b.getAttribute('title'),await b.getAttribute('aria-label'));assert.equal((await b.textContent()).trim(),'','icon only, no text');assert.ok(await b.locator('svg').count()===1,c+' has an icon')}
+ assert.equal(await row.locator('.cl-listen').getAttribute('data-listen'),'turns');
+ await row.locator('.cl-listen').click();await page.waitForFunction(()=>window.ROOM&&window.ROOM.listen==='continuous');
+ assert.equal(await page.locator('.cl-room',{hasText:'Icons'}).locator('.cl-listen').getAttribute('data-listen'),'continuous');
+ assert.ok(/continuous/i.test(await page.locator('.cl-room',{hasText:'Icons'}).locator('.cl-listen').getAttribute('title')));
+});
+test('continuous listening: no live typing; a finished sentence appears at once; a long run without a sentence end is cut into chunks (owner 15 Dec: news overran the screen)',async({page})=>{
+ const s=await openKo(page,'News');
+ await page.evaluate(()=>{ROOM.listen='continuous'});
+ const fin=(ws,t,c)=>ws.send(JSON.stringify({is_final:true,channel:{alternatives:[{transcript:t,confidence:c}]}}));
+ const interim=(ws,t)=>ws.send(JSON.stringify({is_final:false,channel:{alternatives:[{transcript:t,confidence:.95}]}}));
+ interim(s.south,'the prime minister said today');await page.waitForTimeout(300);
+ assert.equal(await page.evaluate(()=>document.querySelectorAll('.live-bubble,[data-live]').length),0,'nothing typed while speaking');
+ assert.equal(await page.evaluate(()=>typeof liveShown==='undefined'?0:(window.__liveShown?1:0)),0);
+ fin(s.south,'the prime minister said today that talks will resume.',.97);          // sentence end: no waiting for a pause
+ await page.waitForFunction(()=>HIST.length>=1,null,{timeout:2500});
+ for(let i=0;i<4;i++){fin(s.south,'and then more news about the markets, number '+i+',',.96);await page.waitForTimeout(1700)}   // no sentence end for 7 s
+ await page.waitForFunction(()=>HIST.length>=2,null,{timeout:3000});
+ assert.equal(await page.evaluate(()=>HIST.length),2,'one chunk cut after 6 s without a sentence end, not one per phrase and not waiting forever');
+});
+test('slow connection: a connection that never opens is dropped after 4 s and retried (owner 15 Dec: 43 s of nothing at startup)',async({page})=>{
+ await page.evaluate(()=>{window.__n=0;const Real=window.WebSocket;window.WebSocket=class extends Real{constructor(u,p){if(/deepgram/.test(u)&&window.__n++<2){const f={readyState:0,close(){f.readyState=3},send(){},addEventListener(){},removeEventListener(){},url:u};return f}super(u,p)}}});
+ await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
+ await create(page,'Slow');
+ await page.waitForFunction(()=>debugLog.some(e=>e.ev==='dg_connect_slow'),null,{timeout:8000});
+ await page.waitForFunction(()=>mic.south.active||mic.north.active,null,{timeout:12000});
+});
+
+test('hands-free pause (browser): the phrase pauses behind a full-screen cover, speech while paused never appears, the phrase plus resume continues (owner 16 Dec: waiter / other-phone use case)',async({page})=>{
+ const s=await openKo(page,'PausePhrase');await page.evaluate(()=>localStorage.setItem('chat_test_audio',JSON.stringify({hotPhrase:'hey dude'})));
+ final(s.south,'Hey dude, pause.',.95);
+ await page.locator('#pause-banner.show').waitFor({timeout:3000});
+ assert.ok(/hey dude/i.test(await page.locator('#pb-h').textContent()),'the cover says how to continue');
+ final(s.south,'this private sentence must not appear anywhere',.97);
+ await page.waitForTimeout(1800);
+ assert.equal(await page.evaluate(()=>HIST.length),0,'nothing recorded while paused');
+ assert.equal(await page.evaluate(()=>document.body.innerText.includes('private sentence')),false,'nothing on screen');
+ final(s.south,'hey dude, resume',.95);
+ await page.waitForFunction(()=>!document.getElementById('pause-banner').classList.contains('show'),null,{timeout:3000});
+ final(s.south,'welcome back everyone',.97);
+ await page.waitForFunction(()=>HIST.length===1,null,{timeout:4000});
+ final(s.south,'hey dude pause',.95);await page.locator('#pause-banner.show').waitFor();
+ await page.locator('#pb-resume').click();                                   // the tap always works
+ await page.waitForFunction(()=>!document.getElementById('pause-banner').classList.contains('show'));
+});
+test('hands-free pause (browser): two claps pause and three resume; speech, a sustained shout and a single clap do not (clap detector on the device)',async({page})=>{
+ const s=await openKo(page,'PauseClap');
+ await page.evaluate(()=>{const c=JSON.parse(localStorage.getItem('chat_test_audio')||'{}');c.claps=true;localStorage.setItem('chat_test_audio',JSON.stringify(c));
+  window.__t=Date.now();window.__feed=(clicks,fn)=>{const f=new Float32Array(4096);for(let i=0;i<4096;i++)f[i]=(Math.random()-.5)*0.01+(fn?fn(i):0);for(const k of clicks)for(let j=0;j<200&&k+j<4096;j++)f[k+j]+=(Math.random()*2-1)*0.9*Math.exp(-j/40);window.__t+=256;mic.south.detectClaps(f,window.__t);mic.north.detectClaps(f,window.__t)}});
+ const shown=()=>page.evaluate(()=>!!(document.getElementById('pause-banner')&&document.getElementById('pause-banner').classList.contains('show')));
+ await page.evaluate(()=>{for(let i=0;i<4;i++)window.__feed([],i=>0.2*Math.sin(i/9))});              // ordinary loud speech
+ await page.evaluate(()=>{for(let i=0;i<3;i++)window.__feed([],i=>0.6*Math.sin(i/7))});              // a sustained shout
+ await page.waitForTimeout(1100);assert.equal(await shown(),false,'speech and shouting are not claps');
+ await page.evaluate(()=>{for(let i=0;i<10;i++)window.__feed([])});                                   // the room goes quiet again
+ await page.evaluate(()=>{window.__feed([100]);window.__feed([])});await page.waitForTimeout(1100);assert.equal(await shown(),false,'one clap does nothing');
+ await page.evaluate(()=>{window.__feed([100]);window.__feed([800]);window.__feed([])});
+ await page.waitForFunction(()=>document.getElementById('pause-banner')&&document.getElementById('pause-banner').classList.contains('show'),null,{timeout:3000});
+ await page.evaluate(()=>{window.__feed([100]);window.__feed([800]);window.__feed([])});await page.waitForTimeout(1100);assert.equal(await shown(),true,'two claps do not resume');
+ await page.evaluate(()=>{window.__feed([100]);window.__feed([800]);window.__feed([1500]);window.__feed([])});
+ await page.waitForFunction(()=>!document.getElementById('pause-banner').classList.contains('show'),null,{timeout:3000});
+});
+test('hands-free pause: settings hold the phrase and the clap switch',async({page})=>{
+ await create(page,'PauseSettings');await menu(page);await page.locator('#cl-settings').click();
+ await page.getByLabel(/Clap twice/).selectOption('on');
+ await page.getByRole('button',{name:'Save device settings',exact:true}).click();
+ assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.hotPhrase,c.claps]}),['',true]);
+});
+test('learned pause word: settings offer it, the panel opens, a saved fingerprint pauses and resumes',async({page})=>{
+ await create(page,'VoiceKey');await menu(page);await page.locator('#cl-settings').click();
+ await page.getByRole('button',{name:'Teach it',exact:true}).click();
+ await page.locator('#vk-panel').waitFor();
+ await page.locator('#vk-go').click();await page.waitForFunction(()=>typeof window.clVoiceKeyTap==='function',null,{timeout:3000});     // listens through the room microphones
+ await page.locator('#vk-x').click();assert.equal(await page.locator('#vk-panel').count(),0);
+ assert.equal(await page.evaluate(()=>window.clVoiceKeyTap),null,'closing lets go of the tap');
+ const ok=await page.evaluate(()=>{const f=(n,s)=>{const o=[];for(let i=0;i<n;i++){const r=new Float32Array(20);for(let b=0;b<20;b++)r[b]=Math.sin(i*s+b);o.push(r)}return o};
+  const takes=[1,2,3,4,5].map(()=>f(40,.3));const rec=clVoiceKey.build(takes,1);clVoiceKey.save(rec);
+  const before=audioTurn.state().paused;audioTurn.voiceKey(Date.now(),{score:.5,thr:.8});const mid=audioTurn.state().paused;return [clVoiceKey.ready(),before,mid]});
+ assert.deepEqual(ok,[true,false,true]);
+ assert.ok(await page.locator('#pause-banner.show').count());
 });

@@ -6,8 +6,8 @@ Deploy target: `https://acmeproducts.github.io/stuff/devstream.html`
 Test target: `https://acmeproducts.github.io/stuff/devstream-test.html`
 
 ## Status
-- Current release: v1.0 b88 on devstream-test.html (2026-10-22)
-- Stage: TEST (b88)
+- Current release: v1.0 b89 on devstream-test.html (2026-10-22)
+- Stage: TEST (b89)
 
 ## Release Rules (inherited, proven)
 1. Mobile-first. All diagnostics in-app. No DevTools ever.
@@ -257,6 +257,12 @@ b39 incorrectly changed stationary hold into context-menu activation. Devstream 
 - **G-DS-14 — Legacy generic #tabContext button styling:** rejected; it corrupts the donor context-menu appearance.
 
 ---
+
+# 2026-12-16 — b89 build the real app, not a demo
+- Owner: the AI keeps simplifying, dropping features or producing a demo instead of developing the app.
+- Evidence: hoard and quilt threads (Dec 16) — builds of 3-4k characters replacing a larger file, "placeholder" and "basic demo" in the replies. Causes: the always-on coach prompt tells the AI it is helping a beginner make "small playable improvements" and "a playable first version"; the default suggestion buttons say "smallest playable improvement/first version"; nothing stopped a rewrite that shrinks the app.
+- Plan: (1) coach prompt gets a BUILD STANDARD: real application, no demo/placeholder/stub/reduced scope, never drop existing features, implement the next complete feature; (2) suggestion buttons reworded to ask for the real, fully working feature; (3) a full-file rewrite that is under 60% of the current app (when the app is over 4k) is refused and retried with that reason, in both the page and the cloud runner.
+- Note for the owner: the models picked lately (gemma-3-27b, glm-4.7-flash-heretic) are small and weak at large builds; a larger code model gives better results, the AI chooser shows price.
 
 # 2026-11-30 — b88 stop burning the GitHub limit
 - Evidence: "GitHub 403: API rate limit exceeded for user ID 182510693" (2026-11-30 09:18 UTC) with no recent hands-on use. Every open DevStream tab re-read the status file every 15 s; invited guests and the cloud runner use the same account limit.
