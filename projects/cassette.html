@@ -360,7 +360,7 @@
   }
   window.addEventListener("error",e=>lg("JS-ERROR",(e.message||"")+" @"+(e.lineno||"")));
   window.addEventListener("unhandledrejection",e=>lg("PROMISE-ERROR",String(e.reason&&e.reason.message||e.reason)));
-  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v5"});
+  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v6"});
   ["loadstart","loadedmetadata","canplay","playing","pause","waiting","stalled","suspend","emptied","abort"].forEach(n=>audio.addEventListener(n,()=>lg("audio:"+n,{src:(audio.currentSrc||audio.src||"").slice(0,90)})));
   audio.addEventListener("error",()=>lg("audio:ERROR",{code:audio.error&&audio.error.code,msg:audio.error&&audio.error.message,src:(audio.src||"").slice(0,120)}));
 
@@ -462,8 +462,15 @@
     {name:"KROQ",rev:2,url:"https://live.amperwave.net/direct/audacy-kroqfmaac-imc",urls:["https://live.amperwave.net/direct/audacy-kroqfmaac-imc","https://playerservices.streamtheworld.com/api/livestream-redirect/KROQFMAAC.aac","https://playerservices.streamtheworld.com/api/livestream-redirect/KROQFM.mp3"],search:"KROQ",match:"kroq"}
   ];
   const CHIPKEY="cassette_chips_v2", HISTKEY="cassette_hist_v1";
-  const lsj=(k,d)=>{ try{ const v=JSON.parse(localStorage.getItem(k)||"null"); return v==null?d:v; }catch(e){ return d; } };
-  const lss=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+  // storage that still works when a browser will not keep localStorage: memory first, then localStorage (checked), then a cookie for small things
+  const MEM={}; let storeMode="local";
+  const ckGet=k=>{ try{ const m=document.cookie.match(new RegExp("(?:^|; )"+k+"=([^;]*)")); return m?decodeURIComponent(m[1]):null; }catch(e){ return null; } };
+  const ckSet=(k,t)=>{ try{ const v=encodeURIComponent(t); if(v.length>3600) return false; document.cookie=k+"="+v+";path=/;max-age=31536000;SameSite=Lax"+(location.protocol==="https:"?";Secure":""); return ckGet(k)===t; }catch(e){ return false; } };
+  const lsRaw=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } };
+  const lsj=(k,d)=>{ let t=k in MEM?MEM[k]:lsRaw(k); if(t==null) t=ckGet(k); if(t==null) return d; try{ const v=JSON.parse(t); return v==null?d:v; }catch(e){ return d; } };
+  const lss=(k,v)=>{ const t=JSON.stringify(v); MEM[k]=t; let ok=false; try{ localStorage.setItem(k,t); ok=localStorage.getItem(k)===t; }catch(e){}
+    if(!ok){ const was=storeMode; storeMode=ckSet(k,t)?"cookie":(storeMode==="cookie"?"cookie":"memory only"); if(was!==storeMode) lg("storage","localStorage not kept on this device; using "+storeMode); } };
+  const lsdel=k=>{ delete MEM[k]; try{ localStorage.removeItem(k); }catch(e){} try{ document.cookie=k+"=;path=/;max-age=0"; }catch(e){} };
   let PRESETS=lsj(CHIPKEY,null); if(!Array.isArray(PRESETS)||!PRESETS.length) PRESETS=DEFAULT_CHIPS.map(x=>Object.assign({},x));
   { // one-time: add newly shipped default chips to an existing saved list
     const SEEN="cassette_chips_seen", seen=lsj(SEEN,[]);
@@ -1252,7 +1259,7 @@
   const SP_ID="061da0d2063a4985a6cf0da751222537", SP_SCOPE="user-modify-playback-state user-read-playback-state streaming user-read-email user-read-private", SP_TOK="cassette_sp_tok", SP_VER="cassette_sp_ver";
   const spRedirect=()=>location.origin+location.pathname;
   const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-  const spGet=()=>{ try{ return JSON.parse(localStorage.getItem(SP_TOK)||"null"); }catch(e){ return null; } };
+  const spGet=()=>lsj(SP_TOK,null);
   const spHas=()=>!!spGet();
   const spStream=()=>{ const t=spGet(); return !!(t&&/streaming/.test(t.scope||"")); };
   const VERK=SP_VER;
@@ -1283,14 +1290,14 @@
     if(!r.ok) throw new Error(j.error_description||j.error||("HTTP "+r.status));
     const old=spGet()||{};
     const tok={access:j.access_token,refresh:j.refresh_token||old.refresh,exp:Date.now()+(j.expires_in-60)*1000,scope:j.scope||old.scope||""};
-    try{ localStorage.setItem(SP_TOK,JSON.stringify(tok)); }catch(e){}
+    lss(SP_TOK,tok);
     return tok;
   }
   async function spAccess(){
     let tok=spGet(); if(!tok) return null;
     if(Date.now()<tok.exp) return tok.access;
     try{ tok=await spToken({grant_type:"refresh_token",refresh_token:tok.refresh}); lg("spotify-token","refreshed"); return tok.access; }
-    catch(e){ lg("spotify-token","refresh failed: "+e.message); try{localStorage.removeItem(SP_TOK)}catch(x){} spUi(); return null; }
+    catch(e){ lg("spotify-token","refresh failed: "+e.message); lsdel(SP_TOK); spUi(); return null; }
   }
   async function spApi(method,path,body,quiet){
     const tok=await spAccess(); if(!tok) return {ok:false,status:401,j:null};
@@ -1452,7 +1459,7 @@
     try{ if(embedOn==="Spotify"&&spot&&spot.remote){ const t=spGet(); if(t) fetch("https://api.spotify.com/v1/me/player/pause",{method:"PUT",keepalive:true,headers:{Authorization:"Bearer "+t.access}}); lg("spotify","paused (page closed)"); }
       if(sdkPlayer) sdkPlayer.disconnect(); }catch(e){}
   });
-  $("spotLogin").addEventListener("click",()=>{ clack(); if(spHas()&&!spStream()){ spLogin(); return; } if(spHas()){ try{localStorage.removeItem(SP_TOK)}catch(e){} spUi(); toast("Signed out of Spotify"); } else spLogin(); });
+  $("spotLogin").addEventListener("click",()=>{ clack(); if(spHas()&&!spStream()){ spLogin(); return; } if(spHas()){ lsdel(SP_TOK); spUi(); toast("Signed out of Spotify"); } else spLogin(); });
   spUi();
   document.addEventListener("pointerdown",function f(){ document.removeEventListener("pointerdown",f); if(spStream()) spSdk(); });
   (async()=>{ // returning from Spotify's login page
@@ -1463,7 +1470,7 @@
     const ver=verGet(sid); lg("spotify-login","returned sid="+sid+" note="+(ver?"found":"MISSING")+" standalone="+(window.matchMedia&&matchMedia("(display-mode: standalone)").matches));
     if(!ver){ if(retryOnce()){ toast("Finishing Spotify sign-in…"); setTimeout(spLogin,600); } else toast("Spotify sign-in could not finish in this browser — open the page in Chrome or Samsung Internet directly and try again"); return; }
     try{ await spToken({grant_type:"authorization_code",code,redirect_uri:spRedirect(),code_verifier:ver}); verDrop(sid); lg("spotify-login","signed in"); toast("Signed in to Spotify"); spUi();
-      const pend=lsj("cassette_sp_pending",null); try{ localStorage.removeItem("cassette_sp_pending"); }catch(e){}
+      const pend=lsj("cassette_sp_pending",null); lsdel("cassette_sp_pending");
       if(pend&&Date.now()-pend.at<600000) setTimeout(()=>playSpotify(pend.s,pend.name),600); }
     catch(e){ lg("spotify-login","token exchange failed: "+e.message); toast("Spotify sign-in failed: "+e.message); }
   })();
