@@ -360,7 +360,7 @@
   }
   window.addEventListener("error",e=>lg("JS-ERROR",(e.message||"")+" @"+(e.lineno||"")));
   window.addEventListener("unhandledrejection",e=>lg("PROMISE-ERROR",String(e.reason&&e.reason.message||e.reason)));
-  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v4"});
+  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v5"});
   ["loadstart","loadedmetadata","canplay","playing","pause","waiting","stalled","suspend","emptied","abort"].forEach(n=>audio.addEventListener(n,()=>lg("audio:"+n,{src:(audio.currentSrc||audio.src||"").slice(0,90)})));
   audio.addEventListener("error",()=>lg("audio:ERROR",{code:audio.error&&audio.error.code,msg:audio.error&&audio.error.message,src:(audio.src||"").slice(0,120)}));
 
@@ -1255,12 +1255,26 @@
   const spGet=()=>{ try{ return JSON.parse(localStorage.getItem(SP_TOK)||"null"); }catch(e){ return null; } };
   const spHas=()=>!!spGet();
   const spStream=()=>{ const t=spGet(); return !!(t&&/streaming/.test(t.scope||"")); };
+  const VERK=SP_VER;
+  // the one-time sign-in note is filed under this attempt's own id and kept in three places:
+  // an older or half-saved note can then never be sent by mistake, and a browser that drops one store still has the others
+  const verKey=id=>VERK+"_"+id;
+  function verPut(id,v){ try{ localStorage.setItem(verKey(id),v); }catch(e){} try{ sessionStorage.setItem(verKey(id),v); }catch(e){} try{ document.cookie=verKey(id)+"="+v+";path=/;max-age=900;SameSite=Lax"+(location.protocol==="https:"?";Secure":""); }catch(e){} }
+  function verGet(id){ if(!/^[a-z0-9]{6,20}$/.test(id||"")) return ""; let v=""; try{ v=localStorage.getItem(verKey(id))||""; }catch(e){} if(!v){ try{ v=sessionStorage.getItem(verKey(id))||""; }catch(e){} }
+    if(!v){ try{ const m=document.cookie.match(new RegExp("(?:^|; )"+verKey(id)+"=([^;]+)")); v=m?m[1]:""; }catch(e){} } return v; }
+  function verDrop(id){ try{ localStorage.removeItem(verKey(id)); }catch(e){} try{ sessionStorage.removeItem(verKey(id)); }catch(e){} try{ document.cookie=verKey(id)+"=;path=/;max-age=0"; }catch(e){} }
+  const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>(b%36).toString(36)).join("");
+  // if the note is missing when Spotify sends us back (the trip ended in a different browser or app), start again once from here
+  function retryOnce(){ let last=0; try{ last=+(sessionStorage.getItem(VERK+"_retry")||0); }catch(e){} if(!last){ const m=document.cookie.match(new RegExp(VERK+"_retry=(\\d+)")); last=m?+m[1]:0; }
+    if(Date.now()-last<120000) return false; try{ sessionStorage.setItem(VERK+"_retry",String(Date.now())); }catch(e){} try{ document.cookie=VERK+"_retry="+Date.now()+";path=/;max-age=120;SameSite=Lax"; }catch(e){} return true; }
+  let spLoginBusy=false;
   async function spLogin(){
+    if(spLoginBusy) return; spLoginBusy=true; const sid=newId();
     const ver=b64u(crypto.getRandomValues(new Uint8Array(48)));
     const ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
-    try{ localStorage.setItem(SP_VER,ver); }catch(e){}
-    const q=new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:spRedirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch});
-    lg("spotify-login",{redirect:spRedirect()});
+    verPut(sid,ver);
+    const q=new URLSearchParams({client_id:SP_ID,response_type:"code",redirect_uri:spRedirect(),scope:SP_SCOPE,code_challenge_method:"S256",code_challenge:ch,state:sid});
+    lg("spotify-login",{redirect:spRedirect(),sid});
     location.href="https://accounts.spotify.com/authorize?"+q;
   }
   async function spToken(params){
@@ -1442,11 +1456,13 @@
   spUi();
   document.addEventListener("pointerdown",function f(){ document.removeEventListener("pointerdown",f); if(spStream()) spSdk(); });
   (async()=>{ // returning from Spotify's login page
-    const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error");
+    const q=new URLSearchParams(location.search), code=q.get("code"), err=q.get("error"), sid=q.get("state")||"";
     if(!code&&!err) return;
     history.replaceState(null,"",spRedirect());
     if(err){ lg("spotify-login","denied: "+err); toast("Spotify sign-in cancelled"); return; }
-    try{ await spToken({grant_type:"authorization_code",code,redirect_uri:spRedirect(),code_verifier:localStorage.getItem(SP_VER)||""}); lg("spotify-login","signed in"); toast("Signed in to Spotify"); spUi();
+    const ver=verGet(sid); lg("spotify-login","returned sid="+sid+" note="+(ver?"found":"MISSING")+" standalone="+(window.matchMedia&&matchMedia("(display-mode: standalone)").matches));
+    if(!ver){ if(retryOnce()){ toast("Finishing Spotify sign-in…"); setTimeout(spLogin,600); } else toast("Spotify sign-in could not finish in this browser — open the page in Chrome or Samsung Internet directly and try again"); return; }
+    try{ await spToken({grant_type:"authorization_code",code,redirect_uri:spRedirect(),code_verifier:ver}); verDrop(sid); lg("spotify-login","signed in"); toast("Signed in to Spotify"); spUi();
       const pend=lsj("cassette_sp_pending",null); try{ localStorage.removeItem("cassette_sp_pending"); }catch(e){}
       if(pend&&Date.now()-pend.at<600000) setTimeout(()=>playSpotify(pend.s,pend.name),600); }
     catch(e){ lg("spotify-login","token exchange failed: "+e.message); toast("Spotify sign-in failed: "+e.message); }
