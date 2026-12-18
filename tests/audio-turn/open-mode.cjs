@@ -639,18 +639,18 @@ test('slow connection: a connection that never opens is dropped after 4 s and re
 
 test('hands-free pause (browser): the phrase pauses behind a full-screen cover, speech while paused never appears, the phrase plus resume continues (owner 16 Dec: waiter / other-phone use case)',async({page})=>{
  const s=await openKo(page,'PausePhrase');
- final(s.south,'Hey Jarvis.',.95);
+ final(s.south,'Pause now.',.95);
  await page.locator('#pause-banner.show').waitFor({timeout:3000});
- assert.ok(/hey jarvis/i.test(await page.locator('#pb-h').textContent()),'the cover says how to continue');
+ assert.ok(/wake up/i.test(await page.locator('#pb-h').textContent()),'the cover says how to continue');
  final(s.south,'this private sentence must not appear anywhere',.97);
  await page.waitForTimeout(1800);
  assert.equal(await page.evaluate(()=>HIST.length),0,'nothing recorded while paused');
  assert.equal(await page.evaluate(()=>document.body.innerText.includes('private sentence')),false,'nothing on screen');
- await page.waitForTimeout(1700);final(s.south,'hey jarvis',.95);
+ await page.waitForTimeout(1700);final(s.south,'wake up',.95);
  await page.waitForFunction(()=>!document.getElementById('pause-banner').classList.contains('show'),null,{timeout:3000});
  final(s.south,'welcome back everyone',.97);
  await page.waitForFunction(()=>HIST.length===1,null,{timeout:4000});
- await page.waitForTimeout(3000);final(s.south,'Hey Jarvis',.95);await page.locator('#pause-banner.show').waitFor();
+ await page.waitForTimeout(3000);final(s.south,'Go to sleep',.95);await page.locator('#pause-banner.show').waitFor();
  await page.locator('#pb-resume').click();                                   // the tap always works
  await page.waitForFunction(()=>!document.getElementById('pause-banner').classList.contains('show'));
 });
@@ -672,7 +672,7 @@ test('hands-free pause (browser): two claps pause and three resume; speech, a su
 });
 test('hands-free pause: settings hold the phrase and the clap switch',async({page})=>{
  await create(page,'PauseSettings');await menu(page);await page.locator('#cl-settings').click();
- await page.getByLabel(/Pause word/).selectOption('okay-dude');await page.getByLabel(/Clap twice/).selectOption('on');
+ await page.getByLabel(/Clap twice/).selectOption('on');
  await page.getByRole('button',{name:'Save device settings',exact:true}).click();
- assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.hotWord,c.claps]}),['okay-dude',true]);
+ assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.claps]}),[true]);
 });
