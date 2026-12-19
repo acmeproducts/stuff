@@ -1,6 +1,6 @@
 # TalkBridge activity log
 
-Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-19T10:50:44Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
+Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-19T13:20:55Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
 
 ```
 2026-10-19 07:05:25  room wvshos  voice call from miko — answered by text
@@ -462,4 +462,11 @@ Who created, joined, called and chatted, one line per event, no message text (§
 2026-12-17 07:30:06  room gaz1tl  text chat
 2026-12-17 07:30:08  room gaz1tl  text chat
 2026-12-17 07:32:11  room gaz1tl  video call from mike — answered by text  started 07:31:13  ended 07:32:11  lasted 58s
-2026-12-19 10:50:30  room sgql89 Noon  mike created  en → th```
+2026-12-19 10:50:30  room sgql89 Noon  mike created  en → th
+2026-12-19 10:50:50  room xcnw92 Chat with Noon  noon joined  th → en
+2026-12-19 10:50:51  room 4k16dd Noon Mike  noon joined  th → en
+2026-12-19 10:50:52  room 6s17ol Chat with Noon  noon joined  th → en
+2026-12-19 10:50:52  room sgql89 Noon  noon joined  th → en
+2026-12-19 10:51:41  room sgql89  mike chat
+2026-12-19 10:51:56  room sgql89  video call from noon — answered by mike  started 10:51:03  ended 10:51:56  lasted 53s
+2026-12-19 10:53:01  room sgql89  video call from mike — answered by noon  started 10:52:01  ended 10:53:01  lasted 59s```
