@@ -1,16 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-19T10:49:08Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-19T10:49:40Z, every 30s. Newest at the bottom.
 
 ```
-01:51:59.119 [android-v0m] rc_home_rendered {"cards":0,"wired":0,"dropped":5}
-01:51:59.120 [android-v0m] joiner_create_control {"shown":true,"dropped":5}
-01:51:59.121 [android-v0m] storage_estimate {"usage":3059828464,"quota":12882385305}
-01:51:59.734 [android-v0m] pr3_dot {"others":0,"dropped":3}
-01:51:59.810 [android-v0m] r8_name_msg {"type":"hello","name":"mike","had":""}
-01:51:59.813 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":726}
-01:51:59.823 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":725}
-01:51:59.824 [android-v0m] storage_write_failed {"key":"tba_tr_f848c7a1-mx9rb44debglqb","e":"QuotaExceededError","bytes":111}
 01:51:59.849 [android-v0m] storage_estimate {"usage":3059829545,"quota":12882385305}
 01:51:59.851 [android-v0m] storage_estimate {"usage":3059829545,"quota":12882385305}
 01:51:59.852 [android-v0m] storage_estimate {"usage":3059829545,"quota":12882385305}
@@ -4002,4 +3994,12 @@ Both handsets write here. Drained 2026-12-19T10:49:08Z, every 30s. Newest at the
 10:48:46.946 [android-uc7] joiner_create_control {"shown":true,"dropped":1}
 10:48:46.964 [android-uc7] cr3_announce {"why":"focus","visible":true,"lanes":1,"dropped":1}
 10:48:46.964 [android-uc7] cr3_recover {"why":"focus","n":2,"inRoom":false}
-10:48:47.524 [android-uc7] t1_coalesced {"fn":"renderPanel","n":1}```
+10:48:47.524 [android-uc7] t1_coalesced {"fn":"renderPanel","n":1}
+10:49:06.932 [android-uc7] rc_panel_rendered {"live":1,"bin":0,"wired":1,"dropped":2}
+10:49:06.932 [android-uc7] rc_home_rendered {"cards":0,"wired":0,"dropped":2}
+10:49:06.932 [android-uc7] joiner_create_control {"shown":true,"dropped":2}
+10:49:14.769 [android-uc7] cr3_attended {"on":false,"why":"blur"}
+10:49:14.769 [android-uc7] cr3_announce {"why":"blur","visible":false,"lanes":1}
+10:49:15.311 [android-uc7] rc_panel_rendered {"live":1,"bin":0,"wired":1}
+10:49:15.311 [android-uc7] rc_home_rendered {"cards":0,"wired":0}
+10:49:15.311 [android-uc7] joiner_create_control {"shown":true}```
