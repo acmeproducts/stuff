@@ -1,20 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-19T10:48:36Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-19T10:49:08Z, every 30s. Newest at the bottom.
 
 ```
-01:51:50.461 [android-v0m] cr3_recover {"why":"visible","n":9,"inRoom":true}
-01:51:50.467 [android-v0m] p4_sw_receipt {"ev":"app_announced","at":1796435389458,"room":null,"kind":null,"e":null}
-01:51:50.467 [android-v0m] p4_sw_drained {"n":1}
-01:51:50.476 [android-v0m] t1_coalesced {"fn":"renderPanel","n":3}
-01:51:51.006 [android-v0m] t1_coalesced {"fn":"renderPanel","n":1}
-01:51:51.028 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":695}
-01:51:51.034 [android-v0m] storage_estimate {"usage":3059827383,"quota":12882385305}
-01:51:51.035 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":695}
-01:51:51.036 [android-v0m] storage_estimate {"usage":3059827383,"quota":12882385305}
-01:51:51.039 [android-v0m] t1_coalesced {"fn":"renderPanel","n":3}
-01:51:59.115 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":695}
-01:51:59.119 [android-v0m] rc_panel_rendered {"live":2,"bin":0,"wired":2,"dropped":5}
 01:51:59.119 [android-v0m] rc_home_rendered {"cards":0,"wired":0,"dropped":5}
 01:51:59.120 [android-v0m] joiner_create_control {"shown":true,"dropped":5}
 01:51:59.121 [android-v0m] storage_estimate {"usage":3059828464,"quota":12882385305}
@@ -4002,4 +3990,16 @@ Both handsets write here. Drained 2026-12-19T10:48:36Z, every 30s. Newest at the
 10:48:26.931 [android-uc7] rc_home_rendered {"cards":0,"wired":0,"dropped":2}
 10:48:26.931 [android-uc7] joiner_create_control {"shown":true,"dropped":2}
 10:48:27.184 [android-uc7] cr3_attended {"on":false,"why":"blur"}
-10:48:27.185 [android-uc7] cr3_announce {"why":"blur","visible":false,"lanes":1,"dropped":1}```
+10:48:27.185 [android-uc7] cr3_announce {"why":"blur","visible":false,"lanes":1,"dropped":1}
+10:48:46.922 [android-uc7] net_returned {"why":"visible","awayMs":19163,"inRoom":false,"inCall":false}
+10:48:46.941 [android-uc7] cr3_attended {"on":true,"why":"visible"}
+10:48:46.941 [android-uc7] cr3_announce_window {"why":"visible"}
+10:48:46.943 [android-uc7] net_returned {"why":"focus","awayMs":21,"inRoom":false,"inCall":false}
+10:48:46.944 [android-uc7] p4_sw_drained {"n":0}
+10:48:46.945 [android-uc7] t1_coalesced {"fn":"renderPanel","n":1}
+10:48:46.946 [android-uc7] rc_panel_rendered {"live":1,"bin":0,"wired":1,"dropped":1}
+10:48:46.946 [android-uc7] rc_home_rendered {"cards":0,"wired":0,"dropped":1}
+10:48:46.946 [android-uc7] joiner_create_control {"shown":true,"dropped":1}
+10:48:46.964 [android-uc7] cr3_announce {"why":"focus","visible":true,"lanes":1,"dropped":1}
+10:48:46.964 [android-uc7] cr3_recover {"why":"focus","n":2,"inRoom":false}
+10:48:47.524 [android-uc7] t1_coalesced {"fn":"renderPanel","n":1}```
