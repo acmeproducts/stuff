@@ -1,6 +1,6 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-19T10:46:28Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-19T10:47:00Z, every 30s. Newest at the bottom.
 
 ```
 01:50:53.463 [android-v0m] cr3_attended {"on":true,"why":"focus"}
