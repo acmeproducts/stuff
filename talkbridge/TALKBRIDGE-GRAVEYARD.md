@@ -1,7 +1,7 @@
 <!-- v5.8.2.42 -->
 # TALKBRIDGE — THE GRAVEYARD (living; keep in project knowledge)
 ## Approaches PROVEN to fail. Scanned before every change and at every exit condition. Never resurrect.
-**Version: 2.40 | 2026-12-03 | G80 every Deepgram final its own message; G81 a background re-open counted as a key failure | Maintained in GitHub by the build process (raw.githubusercontent.com/acmeproducts/stuff/main/talkbridge/TALKBRIDGE-GRAVEYARD.md). Updated on every exit-condition burial.**
+**Version: 2.41 | 2026-12-19 | G82 keys mixed field by field; a room created without all three keys | Maintained in GitHub by the build process (raw.githubusercontent.com/acmeproducts/stuff/main/talkbridge/TALKBRIDGE-GRAVEYARD.md). Updated on every exit-condition burial.**
 
 
 Each entry: the approach, its failure signature, what replaces it. A change matching a signature is forbidden BEFORE it is attempted — not rediscovered as if new.
@@ -154,6 +154,7 @@ Each entry: the approach, its failure signature, what replaces it. A change matc
 | G79 | 2026-10-27 | The call's video as a FLOATING, draggable window over the chat (30·base c2/c3, VB-1) — superseded by the strip you pull down |
 | G80 | 2026-12-03 | Every Deepgram final sent as its own message, with a 0.4 s pause ending a final (sentences chopped and translated in pieces) |
 | G81 | 2026-12-03 | Transcription re-opened while the app was hidden, each starved socket counted toward the KEY banner ("check your Deepgram key" with a working key) |
+| G82 | 2026-12-19 | Keys mixed FIELD BY FIELD across the link, the device's own and a granted set; a room created with a Deepgram key alone; a grant link writing only the keys it carries |
 | E134 | 2026-10-07 | Annotation · 2026-10-07: E076's corollary superseded by owner ruling (install optional) |
 
 </details>
@@ -2624,3 +2625,18 @@ re-opened for 25 s and the first sentence was lost.
 banner only when the socket never opened while on screen and online; other failures stop quietly within the same bound (TP-1).
 
 **Buried by.** 30·ship candidate 5 (plan v21.132.0).
+
+## G82 — 2026-12-19 — Keys mixed field by field; a room without all three keys
+
+**The approach.** `CALL.keys` filled each of the three keys (Deepgram, TURN token ID, TURN API token) separately from whichever source
+had it — the link in memory, the device's own storage, a granted set; creating a room needed only a Deepgram key; a creator-rights
+link wrote only the keys it carried; links carried the device's own keys only.
+
+**What happened.** 2026-12-19 10:51 UTC (prod): an owner with a Deepgram key and no TURN keys created a room and granted it; the other
+phone inherited the same incomplete set; both `turn_unavailable {hasCreds:false}`; ICE failed; no video. Owner: "It should not let you
+create a room if you don't have all the requisite keys … I don't want there to be any contention."
+
+**The rule.** The keys are one set: used whole (the first complete set), carried whole, replaced whole by a new link; no room without
+all three (KC-1, §7.27).
+
+**Buried by.** 30·pre-ship-h1, live 2026-12-19 (plan v21.133.0).

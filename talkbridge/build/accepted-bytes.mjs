@@ -28,9 +28,10 @@ function accepted(abs) {
   if (cache.has(rel)) return cache.get(rel);
   let head = ''; try { head = read0(abs, 'latin1').slice(0, 400); } catch (_) { return null; }
   if (head.indexOf('TB-FORWARDER') === -1) { cache.set(rel, null); return null; }          /* restored or never forwarded: read as is */
-  const bytes = execFileSync('git', ['show', manifest.accepted_ref + ':' + rel], { cwd: root, maxBuffer: 256 * 1024 * 1024 });
+  const ref = entry.ref || manifest.accepted_ref;   /* per-entry ref (§7.27): a page accepted after the manifest's commit pins its own */
+  const bytes = execFileSync('git', ['show', ref + ':' + rel], { cwd: root, maxBuffer: 256 * 1024 * 1024 });
   const got = crypto.createHash('sha256').update(bytes).digest('hex');
-  if (got !== entry.sha256) throw new Error('accepted-bytes: git ' + manifest.accepted_ref.slice(0, 8) + ':' + rel + ' is not the accepted bytes (' + got.slice(0, 12) + ' ≠ ' + entry.sha256.slice(0, 12) + ')');
+  if (got !== entry.sha256) throw new Error('accepted-bytes: git ' + ref.slice(0, 8) + ':' + rel + ' is not the accepted bytes (' + got.slice(0, 12) + ' ≠ ' + entry.sha256.slice(0, 12) + ')');
   cache.set(rel, bytes); return bytes;
 }
 fs.readFileSync = function (p, opts) {
