@@ -180,4 +180,10 @@ test('Built-in words: with the speaker on, pausing and resuming are confirmed ou
  t.a.heard('south','listening resumed','en',{confidence:.9});t.advance(2000);assert.equal(t.sent.length,0,'its echo is not translated');
 });
 
+test('Microphone whose sound stopped arriving (engine stalled, track still looks live) is restarted by the 5 s check, not left until the speech service hangs up',async()=>{
+ const t=world();t.a.sync();await t.tick();
+ const P=t.mic.south;P.on=true;P.stream={getAudioTracks:()=>[{readyState:'live',muted:false}]};P.audioCtx={state:'running'};
+ P.lastFrameAt=9000;t.a.keep('check');assert.equal(P.stopped||0,0,'sound arrived a second ago: fine');
+ P.lastFrameAt=3000;t.a.keep('check');assert.equal(P.stopped,1,'no sound for 6 s: restarted');
+});
 (async()=>{let fail=0;for(const [n,f] of tests){try{await f();console.log('PASS',n)}catch(e){fail++;console.log('FAIL',n);console.log(e)}}if(fail){process.exitCode=1;console.log(fail+' failed')}else console.log('all '+tests.length+' passed')})();

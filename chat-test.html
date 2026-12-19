@@ -716,6 +716,7 @@ function speakText(text,lang){
  }
  function micDead(P){
   const tr=P.stream&&P.stream.getAudioTracks?P.stream.getAudioTracks():[];
+  if(P.audioCtx&&P.lastFrameAt&&now()-P.lastFrameAt>4000)return true;      // the sound stopped arriving (the engine stalled while the track still looks fine; log 19 Dec: speech service closed it 10 s later)
   return !tr.length||tr.some(t=>t.readyState!=='live'||t.muted);
  }
  function recover(side,why,onlyIfDead){
@@ -1348,7 +1349,7 @@ function dgLangParam(room) {
             var tracks=(P.stream?P.stream.getAudioTracks():[]).filter(function(t){return t.readyState==='live'});
             if(!tracks.length)return false;
             var AC=window.AudioContext||window.webkitAudioContext,ctx=new AC({sampleRate:16000});
-            P.audioCtx=ctx;
+            P.audioCtx=ctx;P.lastFrameAt=0;
             P.src=ctx.createMediaStreamSource(new MediaStream(tracks));
             P.gain=ctx.createGain();
             P.comp=ctx.createDynamicsCompressor();      // limiter: only acts near full scale, so boosted loud speech does not distort
@@ -1356,7 +1357,7 @@ function dgLangParam(room) {
             P.analyser=ctx.createAnalyser();P.analyser.fftSize=512;
             P.src.connect(P.gain);P.gain.connect(P.comp);P.comp.connect(P.analyser);
             var silent=ctx.createGain();silent.gain.value=0;silent.connect(ctx.destination);
-            function feed(f){P.detectClaps(f,Date.now());
+            function feed(f){P.lastFrameAt=Date.now();P.detectClaps(f,Date.now());
                 if(P.sendFrame)P.sendFrame(f)}
             function scriptProc(){
                 if(P.audioCtx!==ctx)return;
@@ -1473,8 +1474,10 @@ function dgLangParam(room) {
                 P.slow=(P.slow||0)+1;
                 log('dg_connect_slow',{side:side,n:P.slow,ms:DG_CONNECT_MS},'warn');
                 if(P.slow===3)toastMsg('Slow connection to the speech service — still trying');
+                if(P.slow===6||P.slow===12)toastMsg('Cannot reach the speech service. Check the internet connection.');
                 stopSocket();
-                setTimeout(function(){if(P.on&&!P.active)connect()},300);
+                if(P.slow%4===0&&window.audioTurn.recover&&window.audioTurn.recover(side,'connect-stuck',false))return;      // every 4th failure start the microphone afresh
+                setTimeout(function(){if(P.on&&!P.active)connect()},P.slow>=6?4000:300);
             },DG_CONNECT_MS);
 
             P.ws.onopen=function(){
@@ -1552,7 +1555,7 @@ function dgLangParam(room) {
             }
             P.ws.onerror=function(){if(live())log('dg_error',{side:side,lang:lang},'error')};
             P.ws.onclose=function(ev){
-                if(P.ws===mySocket)log('dg_close',{side:side,lang:lang,code:ev&&ev.code,reason:String(ev&&ev.reason||'').slice(0,60),clean:!!(ev&&ev.wasClean)},ev&&ev.code===1000?'info':'warn');
+                if(P.ws===mySocket)log('dg_close',{side:side,lang:lang,code:ev&&ev.code,reason:String(ev&&ev.reason||'').slice(0,60),clean:!!(ev&&ev.wasClean),ctx:P.audioCtx&&P.audioCtx.state,quietMs:P.lastFrameAt?Date.now()-P.lastFrameAt:null,trk:(P.stream&&P.stream.getAudioTracks?P.stream.getAudioTracks().map(function(t){return t.readyState+(t.muted?'/muted':'')}):null),hidden:document.hidden},ev&&ev.code===1000?'info':'warn');
                 if(P.ws!==mySocket)return;
                 if(!P.gen.is(myGen))return;
                 var neverOpened=!P.active;
@@ -2169,7 +2172,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r34';
+    var CHAT_BUILD='chat-test-audio-r35';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
