@@ -11,6 +11,8 @@
    CANDIDATE 5 (owner 2026-12-02/03, chat mic: a false key banner, the first sentence lost, sentences chopped): TP-1 —
    transcription waits while the app is away and comes back with it, the key banner only for a key; SG-1 — Deepgram ends a
    sentence after a second of silence and the app sends the whole sentence as one line (SG edits below).
+   CANDIDATE 6 (owner 2026-12-19, live hotfix 30·pre-ship-h1, §7.27): KC-1 — the keys travel and apply as one complete set; no
+   room without all three; a new link replaces the granted set. The same part as the live hotfix.
 
    Input (sha-checked): the ACCEPTED 30·pre-ship page — immutable under §0c.
    Outputs, in talkbridge-app/ (nothing hand-written; no accepted file touched):
@@ -32,11 +34,11 @@ export const BASE_PAGE = FOLDER + '/bridge-turn30-pre-ship.html';
 export const BASE_PAGE_SHA256 = '4dddf3c35284dfc59e6681f7eb97e314f793bb5a9a144efb51d167b91f703c60';
 export const BASE_MANIFEST = FOLDER + '/tb-manifest-turn30-pre-ship.webmanifest';
 export const BASE_MANIFEST_IOS = FOLDER + '/tb-manifest-turn30-pre-ship-ios.webmanifest';
-export const PARTS = ['bl1-build-label', 'tn1-room-name', 'mc1-mute-card', 'ci1-camera-icon', 'rl1-rail-unread', 'rg1-ring-on-screen', 'rt1-route-in-call', 'gk1-grant-key', 'il1-invite-door', 'tp1-transcribe-return', 'sg1-sentence-group'].map((p) => 'talkbridge/parts/' + p + '.js');
+export const PARTS = ['bl1-build-label', 'tn1-room-name', 'mc1-mute-card', 'ci1-camera-icon', 'rl1-rail-unread', 'rg1-ring-on-screen', 'rt1-route-in-call', 'gk1-grant-key', 'il1-invite-door', 'tp1-transcribe-return', 'sg1-sentence-group', 'kc1-key-sets'].map((p) => 'talkbridge/parts/' + p + '.js');
 export const STAGE_PAGE = 'bridge-turn30-ship.html';
-export const STAGE_TAG = 'turn30-ship-c5';
-export const BUILT = '2026-12-03';
-export const BUILT_AT = '2026-12-03T18:00:00Z';
+export const STAGE_TAG = 'turn30-ship-c6';
+export const BUILT = '2026-12-19';
+export const BUILT_AT = '2026-12-19T18:00:00Z';
 export const MANIFEST_NAME = 'tb-manifest-turn30-ship.webmanifest';
 export const MANIFEST_IOS_NAME = 'tb-manifest-turn30-ship-ios.webmanifest';
 export const OUT = { page: FOLDER + '/' + STAGE_PAGE, manifest: FOLDER + '/' + MANIFEST_NAME, manifestIos: FOLDER + '/' + MANIFEST_IOS_NAME };
@@ -52,7 +54,8 @@ export const PART_DECL = [
   { file: PARTS[7], prefix: 'gk_', wraps: ['roomCardHtmlCore', 'wireRoomCards'], symbols: ['GKEY', 'gkLog', 'GK_CSS', 'GK_KEY', 'GK_L10N', 'gkGranted', 'gkDays', 'gkText', 'gkAfterName', '_gkCard', '_gkWire', 'gkInit'], markers: ['gk_shown', 'gk_failed'] },
   { file: PARTS[8], prefix: 'il_', wraps: ['invUrl', 'linkDeviceUrl', 'rhCarryUrl'], symbols: ['IL', 'ilLog', 'IL_DOOR_RE', 'ilDir', 'ilOwn', 'ilTarget', 'ilAsk', 'ilRewrite', 'ilRedraw', '_ilInv', '_ilDev', '_ilCarry'], markers: ['il_door', 'il_failed'] },
   { file: PARTS[9], prefix: 'tp_', wraps: ['startDeepgram', 'dgShowFailBanner'], symbols: ['TP', 'tpLog', 'tpWanted', 'tpBusy', 'tpResume', '_tpStart', '_tpBanner', 'tpInit'], markers: ['tp_waiting', 'tp_resumed', 'tp_stopped'] },
-  { file: PARTS[10], prefix: 'sg_', wraps: ['startDeepgram', 'stopDeepgram', 'CHATMIC.stop', 'onDGFinalCore', 'dgArbitrateEnglish'], symbols: ['SG', 'sgLog', 'SG_IDLE_MS', 'SG_BOTH_MS', 'SG_TAIL_MS', 'SG_MAX_CHARS', 'SG_MAX_MS', 'sgJoin', 'sgLane', 'sgArm', 'sgDual', 'sgEnd', 'sgFlush', 'sgRelease', 'sgTake', '_sgArbEn', '_sgStart', '_sgStop', '_sgMicStop', '_sgCore'], markers: ['sg_sent', 'sg_dropped', 'sg_failed'] }
+  { file: PARTS[10], prefix: 'sg_', wraps: ['startDeepgram', 'stopDeepgram', 'CHATMIC.stop', 'onDGFinalCore', 'dgArbitrateEnglish'], symbols: ['SG', 'sgLog', 'SG_IDLE_MS', 'SG_BOTH_MS', 'SG_TAIL_MS', 'SG_MAX_CHARS', 'SG_MAX_MS', 'sgJoin', 'sgLane', 'sgArm', 'sgDual', 'sgEnd', 'sgFlush', 'sgRelease', 'sgTake', '_sgArbEn', '_sgStart', '_sgStop', '_sgMicStop', '_sgCore'], markers: ['sg_sent', 'sg_dropped', 'sg_failed'] },
+  { file: PARTS[11], prefix: 'kc_', wraps: ['CALL.keys', 'writeGrantedCredentials', 'enterRoom', 'relaySend', 'openS3', 'encInv'], symbols: ['KC', 'kcLog', 'KC_L10N', 'kcTrim', 'kcOwn', 'kcGrant', 'kcLink', 'kcAny', 'kcFull', 'kcCreateSet', 'kcUseSet', 'kcBlock', '_kcKeys', '_kcWrite', '_kcEnter', '_kcSend', '_kcOpenS3', '_kcEnc', 'kcInit'], markers: ['kc_set', 'kc_grant_replaced', 'kc_grant_kept', 'kc_create_blocked', 'kc_link_keys', 'kc_failed'] }
 ];
 export const TAIL = '\n</script>\n</body>\n</html>';
 export const STAGE_RECORD = "window.TB_STAGE = { c: '" + STAGE_TAG + "', file: 'talkbridge-app/" + STAGE_PAGE + "', built: '" + BUILT + "', at: '" + BUILT_AT + "' }; log('build', window.TB_STAGE, 'ok');";

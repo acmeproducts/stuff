@@ -28,17 +28,17 @@ const read = (f) => fs.readFileSync(path.join(dir, f));
 const isFwd = (b) => b.slice(0, 400).toString('latin1').indexOf('TB-FORWARDER') !== -1;
 
 console.log('F1 · the manifest and the accepted bytes');
-await T('F1.1 the manifest lists exactly the fifteen live-era addresses plus the folder\'s forwarded earlier stage page, and none of the pages that must stay', () => {
+await T('F1.1 the manifest lists exactly the fifteen live-era addresses plus the folder\'s forwarded earlier stage pages, and none of the pages that must stay', () => {
   const names = manifest.files.map((f) => f.file).sort(); assert(JSON.stringify(names) === JSON.stringify([...LIST, ...FOLDER_LIST].sort()), 'manifest ≠ list: ' + names.join(','));
   for (const n of NOT_FORWARDED) assert(!names.includes(n), n + ' is in the manifest');
 });
 await T('F1.2 the accepted commit exists, and for every listed page git has exactly the bytes the manifest pins — and they are real pages, not forwarders', () => {
   git(['cat-file', '-e', manifest.accepted_ref + '^{commit}']);
-  for (const f of manifest.files) { const b = git(['show', manifest.accepted_ref + ':' + f.file]); assert(sha(b) === f.sha256 && b.length === f.bytes, f.file + ': git has ' + sha(b).slice(0, 12) + ', manifest pins ' + f.sha256.slice(0, 12)); assert(!isFwd(b), f.file + ' is already a forwarder at the accepted commit'); assert(/<script/i.test(b.toString('latin1')), f.file + ' is not an app page'); }
+  for (const f of manifest.files) { if (f.ref) git(['cat-file', '-e', f.ref + '^{commit}']); const b = git(['show', (f.ref || manifest.accepted_ref) + ':' + f.file]); assert(sha(b) === f.sha256 && b.length === f.bytes, f.file + ': git has ' + sha(b).slice(0, 12) + ', manifest pins ' + f.sha256.slice(0, 12)); assert(!isFwd(b), f.file + ' is already a forwarder at the accepted commit'); assert(/<script/i.test(b.toString('latin1')), f.file + ' is not an app page'); }
 });
 
 console.log('F2 · each forwarder is the generated page and only forwards');
-await T('F2.1 every listed address is exactly its generated forwarder', () => { for (const f of manifest.files) { const got = read(f.file).toString('utf8'), want = forwarderHtml(f.file, f.sha256, manifest.accepted_ref); assert(isFwd(Buffer.from(got)), f.file + ' is not a forwarder'); assert(got === want, f.file + ' differs from the generated forwarder'); } });
+await T('F2.1 every listed address is exactly its generated forwarder', () => { for (const f of manifest.files) { const got = read(f.file).toString('utf8'), want = forwarderHtml(f.file, f.sha256, f.ref || manifest.accepted_ref); assert(isFwd(Buffer.from(got)), f.file + ' is not a forwarder'); assert(got === want, f.file + ' differs from the generated forwarder'); } });
 await T('F2.2 a forwarder is at most 15 lines, holds one script whose text is exactly the redirect, and reaches for no network, storage or credential', () => {
   for (const f of manifest.files) { const t = read(f.file).toString('utf8'); assert(t.split('\n').length <= 16, f.file + ' is ' + t.split('\n').length + ' lines'); const sc = [...t.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)]; assert(sc.length === 1 && sc[0][1] === scriptFor(f.file), f.file + ': script is ' + JSON.stringify(sc.map((m) => m[1]))); assert(!/fetch\(|XMLHttpRequest|WebSocket|localStorage|sessionStorage|indexedDB|tb_/.test(t), f.file + ' reaches for a network, storage or key'); assert(!/<link rel="manifest"|serviceWorker/.test(t), f.file + ' would install or register something'); }
 });

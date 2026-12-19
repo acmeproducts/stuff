@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { assemblePage, PARTS } from './assemble-30s.mjs';
-const P = Object.fromEntries(['bl1', 'tn1', 'mc1', 'ci1', 'rl1', 'rg1', 'rt1', 'gk1', 'il1', 'tp1', 'sg1'].map((k, i) => [k, PARTS[i]]));
+const P = Object.fromEntries(['bl1', 'tn1', 'mc1', 'ci1', 'rl1', 'rg1', 'rt1', 'gk1', 'il1', 'tp1', 'sg1', 'kc1'].map((k, i) => [k, PARTS[i]]));
 const once = (s, a, b) => { const n = s.split(a).length - 1; if (n !== 1) throw new Error('mutation text found ' + n + 'x: ' + a.slice(0, 70)); return s.replace(a, () => b); };
 const M = [
   { part: 'bl1', by: 'browser', catches: 'BL2', name: 'the footer is not repainted after the old painter (turn27 shows)', m: (s) => once(s, "['m-s13', 'm-s11', 'm-about']", "['m-s11', 'm-about']") },

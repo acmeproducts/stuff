@@ -240,7 +240,9 @@ R.gk = await p.evaluate(async () => {
   o.wide = { key: R0(wk).width > 8 && R0(wk).right <= R0(wn).right + 1, bell: R0(wb).width > 8 && R0(wb).right <= R0(wk).left + 1, clipped: wt ? wt.scrollWidth > wt.clientWidth : null };
   if (wt) wt.click(); await wait(30); o.wideToast = $('toast').textContent; o.wideStay = S.roomId;
   r2.title = t2; saveRooms(); renderPanel(); await wait(30);
-  c1.querySelector('.rc2-key').click(); await wait(30);
+  /* the tap reads the real clock: give room-1 a grant that is still running today (the fixed dates above went past on 2026-12-16) */
+  r1.grantExpires = Date.now() + 31 * 86400000; saveRooms(); renderPanel(); await wait(30);
+  document.querySelector('#left-panel .rc2[data-room="room-1"] .rc2-key').click(); await wait(30);
   o.toast = $('toast').textContent; o.toastOn = $('toast').classList.contains('show'); o.stayed = S.roomId; o.panel = S.panelOpen;
   closePanel(); delete r1.grant; delete r1.grantExpires; delete r2.grant; delete r2.grantExpires; saveRooms();
   return o;
@@ -255,7 +257,10 @@ await T('GK5 a tap on the key shows the toast and does NOT open that room (the r
 /* PW (c3): every field, as the browser has it — after load, after the runtime-built ones appear, after a focus */
 R.pw = await p.evaluate(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  /* c6, KC-1: the create sheet opens only with all three keys — give this phone its own set for the sheet, then take it back */
+  const kc0 = ['tb_dg_key', 'tb_cf_tid', 'tb_cf_tok'].map((k) => localStorage.getItem(k)); ['tb_dg_key', 'tb_cf_tid', 'tb_cf_tok'].forEach((k) => localStorage.setItem(k, k + '-test'));
   try { openS3(); } catch (_) {} await wait(80);
+  ['tb_dg_key', 'tb_cf_tid', 'tb_cf_tok'].forEach((k, i) => { if (kc0[i] == null) localStorage.removeItem(k); else localStorage.setItem(k, kc0[i]); });
   try { if (typeof p6AskName === 'function') p6AskName('room-3'); } catch (_) {} await wait(80);
   const s0 = $('s0-name'); if (s0) { s0.focus(); s0.blur(); }
   await wait(1500);
