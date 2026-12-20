@@ -1,31 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-20T20:51:20Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-20T23:58:06Z, every 30s. Newest at the bottom.
 
 ```
-01:55:12.522 [android-v0m] t1_coalesced {"fn":"renderPanel","n":1}
-01:55:09.659 [android-flz] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":11864}
-01:55:09.664 [android-flz] storage_estimate {"usage":9522916065,"quota":20260334305}
-01:55:12.057 [android-flz] pr3_dot {"others":0}
-01:55:12.415 [android-flz] r8_name_msg {"type":"hello","name":"Moko","had":"Moko"}
-01:55:12.416 [android-flz] history_sync_sent {"n":14}
-01:55:13.654 [android-v0m] t1_coalesced {"fn":"renderPanel","n":1}
-01:55:15.242 [android-v0m] joiner_panel_opened {"rooms":2}
-01:55:16.416 [android-flz] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":11903}
-01:55:16.419 [android-flz] storage_estimate {"usage":9522918274,"quota":20260336514}
-01:55:17.508 [android-flz] pr3_dot {"others":1,"dropped":3}
-01:55:17.589 [android-flz] rc_panel_rendered {"live":12,"bin":16,"wired":12,"dropped":4}
-01:55:17.589 [android-flz] rc_home_rendered {"cards":1,"wired":1,"dropped":4}
-01:55:17.590 [android-flz] joiner_create_control {"shown":true,"dropped":4}
-01:55:17.601 [android-flz] t1_coalesced {"fn":"renderPanel","n":7}
-01:55:17.643 [android-flz] t1_coalesced {"fn":"renderPanel","n":3}
-01:55:17.685 [android-flz] t1_coalesced {"fn":"renderPanel","n":1}
-01:55:17.816 [android-flz] r8_name_msg {"type":"hello","name":"Moko","had":"Moko"}
-01:55:17.470 [android-v0m] gen_bump {"n":9,"r":"room_enter"}
-01:55:17.471 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":725}
-01:55:17.472 [android-v0m] cr3_announce {"why":"view_room","visible":true,"lanes":2,"dropped":2}
-01:55:17.472 [android-v0m] pr2_declared {"why":"view_room","inRoom":true,"view":"room","dropped":1}
-01:55:17.522 [android-v0m] room_enter {"id":"f848c7a1-mx9rb44debglqb","role":"creator"}
 01:55:17.522 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":725}
 01:55:17.523 [android-v0m] rc_home_rendered {"cards":0,"wired":0,"dropped":8}
 01:55:17.523 [android-v0m] joiner_room_switcher_restored {}
@@ -4002,4 +3979,27 @@ Both handsets write here. Drained 2026-12-20T20:51:20Z, every 30s. Newest at the
 18:14:48.841 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxuaq61lsgql89","explicit":true}
 18:14:48.894 [android-uc7] pr3_dot {"others":0}
 18:14:48.976 [android-uc7] listen_open {"room":"cf44a79a-mxr8kcangaz1tl"}
-18:14:48.976 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxr8kcangaz1tl","explicit":false}```
+18:14:48.976 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxr8kcangaz1tl","explicit":false}
+22:15:19.664 [android-uc7] relay_err {}
+22:15:19.664 [android-uc7] relay_close {"code":1006}
+22:15:19.665 [android-uc7] net_relay_closed {"code":1006,"livedMs":14425846,"hidden":false}
+22:15:19.999 [android-uc7] listen_open {"room":"cf44a79a-mxr8kcangaz1tl"}
+22:15:19.999 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxr8kcangaz1tl","explicit":false}
+22:15:20.265 [android-uc7] v2_retry {"n":2,"ms":600,"why":"close"}
+22:15:20.593 [android-uc7] relay_open {"room":"cf44a79a-mxuaq61lsgql89"}
+22:15:20.594 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxuaq61lsgql89","explicit":true}
+22:15:20.721 [android-uc7] pr3_dot {"others":0}
+22:15:40.026 [android-uc7] relay_close {"code":1006}
+22:15:40.026 [android-uc7] net_relay_closed {"code":1006,"livedMs":19760,"hidden":false}
+22:15:40.326 [android-uc7] v2_retry {"n":1,"ms":300,"why":"close"}
+22:16:40.276 [android-uc7] relay_open {"room":"cf44a79a-mxuaq61lsgql89"}
+22:16:40.277 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxuaq61lsgql89","explicit":true}
+22:16:40.406 [android-uc7] pr3_dot {"others":0}
+22:17:04.418 [android-uc7] relay_close {"code":1006}
+22:17:04.418 [android-uc7] net_relay_closed {"code":1006,"livedMs":84091,"hidden":false}
+22:17:15.002 [android-uc7] v2_retry {"n":1,"ms":300,"why":"close"}
+22:18:21.721 [android-uc7] relay_open {"room":"cf44a79a-mxuaq61lsgql89"}
+22:18:21.721 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxuaq61lsgql89","explicit":true}
+22:18:21.735 [android-uc7] listen_open {"room":"cf44a79a-mxr8kcangaz1tl"}
+22:18:21.735 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxr8kcangaz1tl","explicit":false}
+22:18:21.843 [android-uc7] pr3_dot {"others":0}```
