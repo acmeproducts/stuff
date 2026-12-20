@@ -1,14 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-20T17:44:02Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-20T20:45:58Z, every 30s. Newest at the bottom.
 
 ```
-01:55:12.149 [android-v0m] storage_estimate {"usage":3059878726,"quota":12882385305}
-01:55:12.155 [android-v0m] t1_coalesced {"fn":"renderPanel","n":2}
-01:55:12.402 [android-v0m] listen_open {"room":"f848c7a1-mx9rb44debglqb"}
-01:55:12.402 [android-v0m] cr3_lane_open {"room":"f848c7a1-mx9rb44debglqb","explicit":false}
-01:55:12.511 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":725}
-01:55:12.513 [android-v0m] storage_estimate {"usage":3059878726,"quota":12882385305}
 01:55:12.522 [android-v0m] t1_coalesced {"fn":"renderPanel","n":1}
 01:55:09.659 [android-flz] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":11864}
 01:55:09.664 [android-flz] storage_estimate {"usage":9522916065,"quota":20260334305}
@@ -4002,4 +3996,10 @@ Both handsets write here. Drained 2026-12-20T17:44:02Z, every 30s. Newest at the
 17:28:04.955 [android-uc7] pr3_dot {"others":0,"dropped":1}
 17:28:28.548 [android-uc7] pr3_dot {"others":0,"dropped":1}
 17:28:34.968 [android-uc7] pr3_dot {"others":0}
-17:28:48.649 [android-uc7] pr3_dot {"others":0}```
+17:28:48.649 [android-uc7] pr3_dot {"others":0}
+18:14:48.480 [android-uc7] v2_retry {"n":42,"ms":2000,"why":"close"}
+18:14:48.840 [android-uc7] relay_open {"room":"cf44a79a-mxuaq61lsgql89"}
+18:14:48.841 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxuaq61lsgql89","explicit":true}
+18:14:48.894 [android-uc7] pr3_dot {"others":0}
+18:14:48.976 [android-uc7] listen_open {"room":"cf44a79a-mxr8kcangaz1tl"}
+18:14:48.976 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxr8kcangaz1tl","explicit":false}```
