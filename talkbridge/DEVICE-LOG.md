@@ -1,6 +1,6 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-20T06:41:51Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-20T06:42:24Z, every 30s. Newest at the bottom.
 
 ```
 01:53:37.597 [android-flz] rc_panel_rendered {"live":12,"bin":16,"wired":12,"dropped":2}
