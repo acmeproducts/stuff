@@ -1,6 +1,6 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-20T23:58:39Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-20T23:59:11Z, every 30s. Newest at the bottom.
 
 ```
 01:55:17.522 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":725}
