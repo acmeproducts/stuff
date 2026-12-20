@@ -1,18 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-20T01:23:48Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-20T06:41:17Z, every 30s. Newest at the bottom.
 
 ```
-01:53:32.760 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":725}
-01:53:32.763 [android-v0m] storage_estimate {"usage":3059850735,"quota":12882385305}
-01:53:33.829 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":725}
-01:53:33.843 [android-v0m] storage_estimate {"usage":3059851816,"quota":12882385305}
-01:53:34.174 [android-v0m] pr3_dot {"others":1,"dropped":3}
-01:53:33.854 [android-flz] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":11864}
-01:53:33.857 [android-flz] storage_estimate {"usage":9522880714,"quota":20260298954}
-01:53:34.101 [android-flz] pr3_dot {"others":1,"dropped":3}
-01:53:38.219 [android-v0m] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":725}
-01:53:38.240 [android-v0m] storage_estimate {"usage":3059852897,"quota":12882385305}
 01:53:37.597 [android-flz] rc_panel_rendered {"live":12,"bin":16,"wired":12,"dropped":2}
 01:53:37.598 [android-flz] rc_home_rendered {"cards":1,"wired":1,"dropped":2}
 01:53:37.598 [android-flz] joiner_create_control {"shown":true,"dropped":2}
@@ -4002,4 +3992,14 @@ Both handsets write here. Drained 2026-12-20T01:23:48Z, every 30s. Newest at the
 01:14:41.486 [android-uc7] pr3_dot {"others":0}
 01:14:41.593 [android-uc7] listen_open {"room":"cf44a79a-mxr8kcangaz1tl"}
 01:14:41.593 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxr8kcangaz1tl","explicit":false}
-01:14:55.005 [android-uc7] pr3_dot {"others":0}```
+01:14:55.005 [android-uc7] pr3_dot {"others":0}
+04:45:44.776 [android-uc7] v2_retry {"n":28,"ms":2000,"why":"close"}
+04:45:44.788 [android-uc7] relay_err {}
+04:45:44.788 [android-uc7] relay_close {"code":1006}
+04:45:44.789 [android-uc7] net_relay_closed {"code":1006,"livedMs":12,"hidden":false}
+05:01:03.880 [android-uc7] v2_retry {"n":29,"ms":2000,"why":"close"}
+05:01:04.046 [android-uc7] relay_open {"room":"cf44a79a-mxuaq61lsgql89"}
+05:01:04.046 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxuaq61lsgql89","explicit":true}
+05:01:04.070 [android-uc7] pr3_dot {"others":0}
+05:01:04.130 [android-uc7] listen_open {"room":"cf44a79a-mxr8kcangaz1tl"}
+05:01:04.130 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxr8kcangaz1tl","explicit":false}```
