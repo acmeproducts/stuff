@@ -1,6 +1,6 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-20T17:38:42Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-20T17:39:15Z, every 30s. Newest at the bottom.
 
 ```
 01:55:12.149 [android-v0m] storage_estimate {"usage":3059878726,"quota":12882385305}
