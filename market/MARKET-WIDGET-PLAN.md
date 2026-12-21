@@ -66,3 +66,17 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **Graveyard:** the row of keys (Oil, Gold, 10Y, CPI, Jobs, All) and the hide list (`mk4:hide`). `?s=all` still opens all eight.
 - **Checks before push (lab, as r6): 76 of 76 passed** — adds: every on chip has an arrow and change; oil's change equals last minus first; first visit is oil alone; no key row; chip taps add/remove lines; choice persists on reopen and across ranges; widget link shows its series alone and leaves the saved choice; last chip stays on; each of the eight loads alone.
 - **Known (fact, lab screenshot at 384×824):** in the single view the page is now taller than the screen; the bottom status line needs a short scroll.
+
+## r9 — 2026-12-21
+
+- **Live check of r8 (cloud browser, real data, Oil + CPI + S&P · YTD):** 3 of 3 loaded; chips read Oil $81.53 ↑ $24.21, CPI 3.7% ↑ 1.34 pt, S&P +6.7% ↑ 6.46%. Owner then confirmed r8 on the phone by screenshot.
+- **Owner reported (two phone screenshots, r8):** "the legend tips are incorrect and they should only take up one row, also I noticed only oil and gold are expressed in $ so really everything should be charted as percent change and then just the value is shown on the chip, and I think that when it's 1 year or less it's anchored to January 1st of that year when it's three years it's anchored to January 1st 3 years ago and when it's five years... etc".
+- **Cause (fact, from the screenshots and code):** an index chip showed two different percentages with different starting points (Nasdaq "+7.1%" since Jan 1 over "↓ 8.24%" over the range), and never its level. Chips were two rows tall.
+- **Change, chart:** with two or more chips on, every line is drawn as % change since its anchor, on one percent axis. A dotted line marks 0%. The dollar axis, the log scale and the dashed lines are gone.
+- **Change, anchor:** the last value before Jan 1 of the anchor year (for the two monthly series, the December figure). 1D to 1Y: this year (2026). 3Y: Jan 1, 2024. 5Y: Jan 1, 2022. The line under the date names it ("% change since Jan 1, 2024"). Open assumption, the owner can override: for 3Y and 5Y the anchor is the Jan 1 at the start of the window, not Jan 1 2023 / 2021, which fall a year before the chart's first date.
+- **Change, chips:** one row each: name, the value in its own units (dollars, index level, rate), then ↑ / ↓ / → and the % change since the anchor, the same number the chart draws. Touching the chart shows both at the touched date.
+- **Change, single view:** the chart and big number stay in the series' own units. The note under the big number now reads "over 3M · ↑7.1% since Jan 1, 2026", so the range change and the chip's change are both labelled.
+- **Fact to know:** for 10Y, CPI and unemployment the change is now a percent of the rate, not points (a rate going from 4.0% to 5.0% reads ↑25%).
+- **Fix found in the lab:** on a short screen the note line was squeezed into the range bar; page rows no longer shrink.
+- **Graveyard:** two axes (dollars left on a log scale, percent right), dashed dollar lines, index-only pegging, two-row chips, change in dollars and points on chips.
+- **Checks before push (lab, as r6): 86 of 86 passed** — adds: every line equals value ÷ last value before Jan 1 − 1; chip change equals the charted percent; each chip is one row with nothing cut off at 384 px wide; 1D and 1Y anchor to 2026, 3Y to 2024, 5Y to 2022; single-view note and chip agree.

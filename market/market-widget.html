@@ -12,6 +12,7 @@
 html,body{height:100%;margin:0}
 body{background:var(--ground);color:var(--ink);font:15px/1.3 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;display:flex;justify-content:center}
 main{width:100%;max-width:760px;min-height:100%;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 20px max(16px,env(safe-area-inset-bottom))}
+main>*{flex-shrink:0}
 .top{display:flex;align-items:center;gap:8px}
 #name{flex:1;color:var(--soft);font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointer}
@@ -20,7 +21,7 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
 .disc.busy svg{animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #hero{font-size:44px;font-weight:700;line-height:1.1;margin-top:2px;font-variant-numeric:tabular-nums}
-#facts{font-size:15px;font-weight:500;margin-top:4px;min-height:20px;display:flex;gap:10px;align-items:baseline}
+#facts{font-size:15px;font-weight:500;margin-top:4px;min-height:20px;display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}
 #facts span+span{color:var(--soft);font-weight:400}
 .bar{display:flex;background:var(--track);border-radius:12px;margin-top:14px}
 .bar button{flex:1;height:44px;border-radius:12px;background:transparent;font-size:14px;font-weight:500;padding:0}
@@ -39,11 +40,11 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
 .foot a{color:var(--ink);border:1px solid var(--ink);border-radius:999px;padding:7px 12px;text-decoration:none;white-space:nowrap;font-weight:500}
 #status{overflow:hidden;text-overflow:ellipsis}
 @media (max-height:560px){.stats{display:none}#hero{font-size:34px}}
-.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
-.chip{display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;align-items:center;align-content:center;min-height:50px;border-radius:12px;background:var(--box);padding:5px 12px;font-size:14px;text-align:left;min-width:0}
-.chip i{width:18px;height:0;border-top:3px solid var(--c)}.chip.usd i{border-top-style:dashed}
-.chip span{color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.chip em{grid-column:1/-1;justify-self:end;font-style:normal;font-size:12.5px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}.chip em:empty{display:none}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px -4px 0}
+.chip{display:flex;align-items:center;gap:4px;min-height:44px;border-radius:12px;background:var(--box);padding:0 7px;font-size:13px;text-align:left;min-width:0;white-space:nowrap}
+.chip i{width:4px;height:22px;border-radius:2px;background:var(--c);flex:none}
+.chip span{flex:1;min-width:0;color:var(--soft);overflow:hidden;text-overflow:ellipsis}.chip b{font-weight:600;font-variant-numeric:tabular-nums}
+.chip em{font-style:normal;font-size:11.5px;color:var(--soft);font-variant-numeric:tabular-nums}.chip em:empty{display:none}
 .chip[aria-pressed=false]{opacity:.5}
 .all #stats,.all #src,.all #tip{display:none!important}.all #hero{font-size:30px}.all #facts{font-size:13px;font-weight:400;color:var(--soft)}
 </style>
@@ -63,8 +64,9 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
 </main>
 <script>
 // Markets Chart, the web twin of the Home screen widget: oil, gold, 10-year Treasury, inflation, unemployment; 8 ranges; touch the chart for a point's date and value.
-// The chips under the chart choose what is drawn (remembered on the device). One chip on: that series alone. Two or more: drawn together with Nasdaq, Dow and S&P 500: dollars on the left axis (log), percent on the right; the three indexes as % change since the last close of the prior year.
-const BUILD = "market-widget-r8";
+// The chips under the chart choose what is drawn (remembered on the device). One chip on: that series alone, in its own units. Two or more: all drawn on one axis as % change since the anchor.
+// Anchor: the last value before Jan 1 of this year for ranges up to 1Y, of two years back for 3Y, of four years back for 5Y. A chip shows the value and the % change since that anchor.
+const BUILD = "market-widget-r9";
 const DAY = 86400000, PROXY = "https://proxy.myacctfortracking.workers.dev/?url=";
 const S = {
   oil: { key: "Oil", name: "WTI crude oil", y: "CL=F", f: "DCOILWTICO", d: 2, pre: "$" },
@@ -117,12 +119,15 @@ async function fred(s, rg, now) {
 // The monthly series are already kept in this repo by the market-evidence job (official FRED API, 10 years): same site, no proxy needed.
 // A monthly series has no day or week: 1D, 5D and 1M show the latest month against the one before, 3M the last 3 months of change.
 const monthsOf = (pts, rg, now) => rg !== "YTD" && BACK[rg] <= 92 ? pts.slice(rg === "3M" ? -4 : -2) : pts.filter(p => p[0] >= startOf(rg, now) - 31 * DAY);
-async function own(s, rg, now) {
+async function ownObs(s) {
   const r = await fetch("../mkt/live-data/market-evidence/series/" + s.own + ".json", { cache: "no-cache" });
   if (!r.ok) throw new Error("site copy " + r.status);
   const obs = (await r.json()).observations;
   if (!Array.isArray(obs)) throw new Error("site copy shape");
-  const pts = monthsOf(obs.filter(o => o && isFinite(o.t) && isFinite(o.v)).map(o => [o.t + DAY / 2, o.v]), rg, now);
+  return obs.filter(o => o && isFinite(o.t) && isFinite(o.v)).map(o => [o.t + DAY / 2, o.v]);
+}
+async function own(s, rg, now) {
+  const pts = monthsOf(await ownObs(s), rg, now);
   if (pts.length < 2 || now - pts[pts.length - 1][0] > 100 * DAY) throw new Error("site copy is old");
   lastVia = "site copy"; return pts;
 }
@@ -150,22 +155,24 @@ async function series(id, rg, fresh) {
 
 // ALL: the same series() calls, one per line, shared while in flight.
 const flying = new Map(), once = (id, rg, fresh) => { const k = id + rg; if (!flying.has(k)) flying.set(k, series(id, rg, fresh).finally(() => flying.delete(k))); return flying.get(k); };
-// An index's zero point: its last close of the prior year (the usual year-to-date base). Constant all year, so kept once found.
-const baseKey = id => "base" + id + new Date().getUTCFullYear();
-async function baseOf(id, fresh) {
-  const c = keep.get(baseKey(id)); if (c > 0) return c;
-  const j1 = Date.UTC(new Date().getUTCFullYear(), 0, 1);
-  try { const p = (await yq(S[id].y, "period1=" + (j1 / 1000 - 12 * 86400) + "&period2=" + j1 / 1000 + "&interval=1d")).filter(p => p[0] < j1).pop(); if (p && p[1] > 0) { keep.set(baseKey(id), p[1]); return p[1]; } } catch (e) {}
-  const y = (await once(id, "YTD", fresh)).pts; return (y.find(p => p[0] >= j1) || y[0])[1];
+// The zero point of every line: its last value before Jan 1 of the anchor year. It never changes, so it is kept once found.
+const anchorYear = rg => new Date().getUTCFullYear() - (rg === "3Y" ? 2 : rg === "5Y" ? 4 : 0), baseKey = (id, rg) => "base" + id + anchorYear(rg);
+async function baseOf(id, rg, fresh) {
+  const k = baseKey(id, rg), c = keep.get(k); if (c > 0) return c;
+  const s = S[id], j1 = Date.UTC(anchorYear(rg), 0, 1); let p;
+  try { p = (s.own ? await ownObs(s) : await yq(s.y, "period1=" + (j1 / 1000 - 12 * 86400) + "&period2=" + j1 / 1000 + "&interval=1d")).filter(p => p[0] < j1).pop(); } catch (e) {}
+  if (p && p[1] > 0) { keep.set(k, p[1]); return p[1]; }
+  const y = (await once(id, rg === "3Y" || rg === "5Y" ? rg : "YTD", fresh)).pts; p = y.filter(p => p[0] < j1).pop() || y.find(p => p[0] >= j1) || y[0];
+  if (!(p[1] > 0)) throw new Error("no anchor value"); return p[1];
 }
-// One shared time grid from the daily/intraday lines; a monthly line is carried across it at its last known value.
+// Every line becomes % change since its anchor. One shared time grid from the daily/intraday lines; a monthly line is carried across it at its last known value.
 function buildAll(ids, got, base) {
-  const lines = ids.map(id => { const s = S[id], v = got[id]; if (!v || !v.pts) return { id, err: (v && v.err) || "" }; let pts = v.pts; if (s.idx) { const b = base[id]; if (!(b > 0)) return { id, err: "no start-of-year value" }; pts = pts.map(([t, x]) => [t, (x / b - 1) * 100]); } return { id, pts, usd: !!s.pre, monthly: !!s.monthly, intra: !!v.intra }; });
+  const lines = ids.map(id => { const s = S[id], v = got[id], b = base[id]; if (!v || !v.pts) return { id, err: (v && v.err) || "" }; if (!(b > 0)) return { id, raw: v.pts, err: "no Jan 1 value" }; return { id, raw: v.pts, base: b, pts: v.pts.map(([t, x]) => [t, (x / b - 1) * 100]), monthly: !!s.monthly, intra: !!v.intra }; });
   const ok = lines.filter(l => l.pts), ref = ok.filter(l => !l.monthly), grid = [...new Set((ref.length ? ref : ok).flatMap(l => l.pts.map(p => p[0])))].sort((a, b) => a - b);
   if (grid.length > 1 && ref.length) for (const l of ok) if (l.monthly) { const g0 = grid[0], g1 = grid[grid.length - 1], was = l.pts.filter(p => p[0] <= g0).pop(); l.pts = [[g0, (was || l.pts[0])[1]], ...l.pts.filter(p => p[0] > g0 && p[0] < g1), [g1, l.pts[l.pts.length - 1][1]]]; }
   return { lines, grid, intra: ok.some(l => l.intra) };
 }
-const valAt = (l, t) => { let v = null; for (const p of l.pts) { if (p[0] > t) break; v = p[1]; } return v; };
+const valAt = (pts, t) => { let v = null; for (const p of pts) { if (p[0] > t) break; v = p[1]; } return v; };
 
 // VIEW
 const fmtOf = s => { const nf = new Intl.NumberFormat(undefined, { minimumFractionDigits: s.d, maximumFractionDigits: s.d }); return v => (s.pre || "") + nf.format(v) + (s.post || ""); };
@@ -202,42 +209,37 @@ function drawAll(g, W, H) {
   const vis = a.lines.filter(l => l.pts), L = 6, R = W - 6, T = 10, B = H - 8;
   const pos = t => { if (t <= grid[0]) return 0; if (t >= grid[n - 1]) return n - 1; let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (grid[m] <= t) lo = m; else hi = m; } return lo + (t - grid[lo]) / (grid[hi] - grid[lo]); };
   const x = t => L + (R - L) * pos(t) / (n - 1);
-  const axis = usd => { let lo = Infinity, hi = -Infinity; for (const l of vis) if (l.usd === usd) for (const p of l.pts) { const v = usd ? Math.log(p[1]) : p[1]; if (v < lo) lo = v; if (v > hi) hi = v; } if (lo > hi) return null; if (hi - lo < 1e-9) { lo -= usd ? 0.01 : 0.5; hi += usd ? 0.01 : 0.5; } return { lo, hi }; };
-  const ax = { true: axis(true), false: axis(false) }, yf = f => B - (B - T) * (0.07 + 0.86 * f), y = (l, v) => { const A = ax[l.usd]; return yf(((l.usd ? Math.log(v) : v) - A.lo) / (A.hi - A.lo)); };
+  let lo = Infinity, hi = -Infinity; for (const l of vis) for (const p of l.pts) { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
+  if (hi - lo < 1e-9) { lo -= 0.5; hi += 0.5; }
+  const yf = f => B - (B - T) * (0.07 + 0.86 * f), y = v => yf((v - lo) / (hi - lo)), pc = v => (+v.toFixed(1) > 0 ? "+" : "") + (Math.abs(v) < 0.05 ? 0 : v).toFixed(1) + "%";
   geo = { L, R, n };
-  g.font = "12px system-ui,Roboto,sans-serif"; g.textBaseline = "bottom";
-  for (const f of [1, 0.5, 0]) {
-    g.strokeStyle = css("--grid"); g.lineWidth = 1; g.setLineDash([]); g.beginPath(); g.moveTo(L, yf(f)); g.lineTo(R, yf(f)); g.stroke(); g.fillStyle = css("--muted");
-    if (ax.true) { const v = Math.exp(ax.true.lo + f * (ax.true.hi - ax.true.lo)); g.textAlign = "left"; g.fillText("$" + new Intl.NumberFormat(undefined, { maximumFractionDigits: v >= 1000 ? 0 : v >= 100 ? 1 : 2 }).format(v), L, yf(f) - 2); }
-    if (ax.false) { const v = ax.false.lo + f * (ax.false.hi - ax.false.lo); g.textAlign = "right"; g.fillText((Math.abs(v) < 0.05 ? 0 : v).toFixed(1) + "%", R, yf(f) - 2); }
-  }
+  g.font = "12px system-ui,Roboto,sans-serif"; g.textBaseline = "bottom"; g.textAlign = "right"; g.lineWidth = 1;
+  for (const f of [1, 0.5, 0]) { g.strokeStyle = css("--grid"); g.beginPath(); g.moveTo(L, yf(f)); g.lineTo(R, yf(f)); g.stroke(); g.fillStyle = css("--muted"); g.fillText(pc(lo + f * (hi - lo)), R, yf(f) - 2); }
+  if (lo < 0 && hi > 0) { g.strokeStyle = css("--line"); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(L, y(0)); g.lineTo(R, y(0)); g.stroke(); g.setLineDash([]); }
   g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round";
-  for (const l of vis) { g.strokeStyle = css("--k-" + l.id); g.setLineDash(l.usd ? [6, 5] : []); g.beginPath(); l.pts.forEach((p, i) => i ? g.lineTo(x(p[0]), y(l, p[1])) : g.moveTo(x(p[0]), y(l, p[1]))); g.stroke(); }
-  g.setLineDash([]);
+  for (const l of vis) { g.strokeStyle = css("--k-" + l.id); g.beginPath(); l.pts.forEach((p, i) => i ? g.lineTo(x(p[0]), y(p[1])) : g.moveTo(x(p[0]), y(p[1]))); g.stroke(); }
   const t = grid[st.tip == null ? n - 1 : st.tip];
   if (st.tip != null) { g.strokeStyle = css("--line"); g.lineWidth = 1; g.beginPath(); g.moveTo(x(t), T); g.lineTo(x(t), B); g.stroke(); }
-  for (const l of vis) { const p = st.tip == null ? l.pts[l.pts.length - 1] : [t, valAt(l, t)]; if (p[1] == null) continue; g.fillStyle = css("--k-" + l.id); g.beginPath(); g.arc(x(p[0]), y(l, p[1]), 4, 0, 7); g.fill(); }
+  for (const l of vis) { const p = st.tip == null ? l.pts[l.pts.length - 1] : [t, valAt(l.pts, t)]; if (p[1] == null) continue; g.fillStyle = css("--k-" + l.id); g.beginPath(); g.arc(x(p[0]), y(p[1]), 4, 0, 7); g.fill(); }
   legend(t);
 }
-// The chips under the chart are the legend and the switches: colour, name, value at the touched (or latest) point, and the change since the range's start.
-const chips = {};
+// The chips under the chart are the legend and the switches, one row each: colour, name, value at the touched (or latest) point, and the % change since the anchor.
+const chips = {}, since = () => "since Jan 1, " + anchorYear(st.rg);
 function legend(t) {
   const a = st.all;
   if (t != null && st.sel === "all") $("hero").textContent = when(t, {});
   for (const id of ALL) {
-    const s = S[id], isOn = st.on.has(id), l = isOn && a && a.lines.find(l => l.id === id), c = chips[id], v = l && l.pts && t != null ? valAt(l, t) : null;
+    const s = S[id], isOn = st.on.has(id), l = isOn && a && a.lines.find(l => l.id === id), c = chips[id], pct = l && l.pts && t != null ? valAt(l.pts, t) : null, v = pct != null ? (pct / 100 + 1) * l.base : l && l.raw && t != null ? valAt(l.raw, t) : null;
     c.setAttribute("aria-pressed", isOn);
-    c.children[2].textContent = !isOn ? "" : !l || (!l.pts && !l.err) ? "\u2026" : !l.pts ? "no data" : v == null ? "\u2013" : s.idx ? (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1) + "%" : fmtOf(s)(v);
-    let chg = "";
-    if (v != null) { const f = l.pts[0][1], d = s.idx ? ((100 + v) / (100 + f) - 1) * 100 : v - f, dp = s.pre ? s.d : 2, r = +d.toFixed(dp); chg = (r > 0 ? "\u2191 " : r < 0 ? "\u2193 " : "\u2192 ") + (s.pre || "") + new Intl.NumberFormat(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp }).format(Math.abs(r)) + (s.idx ? "%" : s.pre ? "" : " pt"); }
-    c.children[3].textContent = chg;
+    c.children[2].textContent = !isOn ? "" : !l || (!l.raw && !l.err) ? "\u2026" : !l.raw ? "no data" : v == null ? "\u2013" : fmtOf(s)(v);
+    c.children[3].textContent = pct == null ? "" : (+pct.toFixed(1) > 0 ? "\u2191" : +pct.toFixed(1) < 0 ? "\u2193" : "\u2192") + Math.abs(pct).toFixed(Math.abs(pct) >= 100 ? 0 : 1) + "%";
   }
 }
 function paintAll() {
   const a = st.all, n = a ? a.grid.length : 0, live = n > 1; st.intra = !!(a && a.intra);
   document.title = a.lines.map(l => S[l.id].key).join(", ") + " " + st.rg + " \u00B7 Markets Chart"; $("name").textContent = a.lines.map(l => S[l.id].key).join(" \u00B7 ");
   $("wait").style.display = live ? "none" : "grid";
-  $("facts").textContent = live ? "Dashed: dollars, left axis (log) \u00B7 Solid: percent, right axis \u00B7 Indexes: change since Jan 1" : "";
+  $("facts").textContent = live ? "% change " + since() : "";
   if (!live) { $("hero").textContent = st.err ? "No data now" : "Getting data"; $("d0").textContent = $("d1").textContent = ""; $("wait").textContent = st.err || st.rg; $("status").textContent = BUILD; draw(); return; }
   $("d0").textContent = when(a.grid[0], {}); $("d1").textContent = when(a.grid[n - 1], {});
   const bad = a.lines.filter(l => !l.pts), N = a.lines.length, mins = Math.round((Date.now() - st.at) / 60000), age = mins < 2 ? "just now" : mins < 90 ? mins + " min ago" : Math.round(mins / 60) + " h ago";
@@ -257,7 +259,7 @@ function paint() {
   const vals = pts.map(p => p[1]), first = vals[0], last = vals[vals.length - 1], diff = s.post ? last - first : (last / first - 1) * 100, sign = +diff.toFixed(2) > 0 ? "+" : +diff.toFixed(2) < 0 ? "\u2212" : "";
   $("hero").textContent = fmt(last);
   const note = s.monthly && st.rg !== "YTD" && BACK[st.rg] <= 92 ? "monthly data \u00B7 over " + Math.round((pts[pts.length - 1][0] - pts[0][0]) / (30.44 * DAY)) + " mo" : "";
-  $("facts").innerHTML = "<span></span><span></span>"; $("facts").children[0].textContent = sign + Math.abs(diff).toFixed(2) + (s.post ? " pt " : "% ") + (sign === "+" ? "\u2191" : sign ? "\u2193" : ""); $("facts").children[1].textContent = note;
+  $("facts").innerHTML = "<span></span><span></span>"; $("facts").children[0].textContent = sign + Math.abs(diff).toFixed(2) + (s.post ? " pt " : "% ") + (sign === "+" ? "\u2191" : sign ? "\u2193" : ""); const l0 = st.all && st.all.lines[0], a0 = l0 && l0.pts ? l0.pts[l0.pts.length - 1][1] : null; $("facts").children[1].textContent = (note || "over " + st.rg) + (a0 == null ? "" : " \u00B7 " + (+a0.toFixed(1) > 0 ? "\u2191" : +a0.toFixed(1) < 0 ? "\u2193" : "\u2192") + Math.abs(a0).toFixed(1) + "% " + since());
   $("d0").textContent = when(pts[0][0], s); $("d1").textContent = when(pts[pts.length - 1][0], s);
   $("stats").innerHTML = ""; for (const [n, v] of [["Start", first], ["High", Math.max(...vals)], ["Low", Math.min(...vals)]]) { const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("b"); a.textContent = n; b.textContent = fmt(v); d.append(a, b); $("stats").append(d); }
   const mins = Math.round((Date.now() - st.at) / 60000), age = mins < 2 ? "just now" : mins < 90 ? mins + " min ago" : Math.round(mins / 60) + " h ago";
@@ -268,19 +270,19 @@ const adopt = v => v && v.pts ? Object.assign(st, { pts: v.pts, src: v.src, via:
 async function show(fresh) {
   const seq = ++st.seq, rg = st.rg, ids = ALL.filter(id => st.on.has(id)), one = ids.length === 1, got = {}, base = {}; st.tip = null; st.sel = one ? ids[0] : "all";
   history.replaceState(null, "", "?on=" + ids.join(",") + "&r=" + rg);
-  for (const id of ids) { got[id] = keep.get(id + rg); if (S[id].idx) base[id] = keep.get(baseKey(id)); }
+  for (const id of ids) { got[id] = keep.get(id + rg); base[id] = keep.get(baseKey(id, rg)); }
   st.all = buildAll(ids, got, base); st.err = "";
   if (one) adopt(got[ids[0]] && Object.assign({}, got[ids[0]], { via: "cache" })); else st.at = Math.min(...ids.map(id => (got[id] && got[id].at) || Date.now()));
   $("refresh").classList.add("busy"); paint();
   const fail = e => ({ err: String(e.message || e) });
-  await Promise.all(ids.flatMap(id => [once(id, rg, fresh).catch(fail).then(v => { got[id] = v; }), S[id].idx ? baseOf(id, fresh).catch(() => 0).then(v => { base[id] = v; }) : null]));
+  await Promise.all(ids.flatMap(id => [once(id, rg, fresh).catch(fail).then(v => { got[id] = v; }), baseOf(id, rg, fresh).catch(() => 0).then(v => { base[id] = v; })]));
   if (seq !== st.seq) return;
   st.all = buildAll(ids, got, base);
   if (one) adopt(got[ids[0]]); else { st.at = Date.now(); if (st.all.grid.length < 2) st.err = ids.map(id => S[id].key + ": " + ((got[id] && got[id].err) || "")).join("; ").slice(0, 300); }
   $("refresh").classList.remove("busy"); paint();
 }
 for (const r of RANGES) { const b = document.createElement("button"); b.textContent = r; b.dataset.v = r; b.onclick = () => { st.rg = r; show(false); }; $("ranges").append(b); }
-for (const id of ALL) { const c = document.createElement("button"), i = document.createElement("i"), n = document.createElement("span"), v = document.createElement("b"), d = document.createElement("em"); c.className = "chip" + (S[id].pre ? " usd" : ""); c.style.setProperty("--c", "var(--k-" + id + ")"); c.title = S[id].name; n.textContent = S[id].key; c.append(i, n, v, d);
+for (const id of ALL) { const c = document.createElement("button"), i = document.createElement("i"), n = document.createElement("span"), v = document.createElement("b"), d = document.createElement("em"); c.className = "chip"; c.style.setProperty("--c", "var(--k-" + id + ")"); c.title = S[id].name; n.textContent = S[id].key; c.append(i, n, v, d);
   c.onclick = () => { if (st.on.has(id)) { if (st.on.size < 2) return; st.on.delete(id); } else st.on.add(id); try { localStorage.setItem("mk4:on", JSON.stringify([...st.on])); } catch (e) {} show(false); };
   chips[id] = c; $("legend").append(c); }
 $("refresh").onclick = () => show(true);
