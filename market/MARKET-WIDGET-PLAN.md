@@ -35,3 +35,16 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 
 - **Live check of r4 (cloud browser, real data):** the new address loads; the old address forwards with its `?s=&r=`. CPI 1D drew Sep 2026 to Nov 2026 (the source has no October value) but the note said "over 1 mo". Jobs 3M drew Aug to Nov 2026, "over 3 mo", correct.
 - **Change:** the note counts the months between the first and last date shown, not the number of points.
+
+## r6 — 2026-12-21
+
+- **Owner asked:** "On the website I want the ability to look at all five indicators in one chart which means that they'll need to be two different y axis one for percentage for things like unemployment and inflation and another for dollars. I want to also add on a percentage basis peg to the first of the year nasdaq dow and s&p".
+- **Change:** a sixth key, **All** (`?s=all&r=<range>`), draws eight lines in one chart. Left axis, dollars: oil, gold (dashed lines). Right axis, percent: 10-year, CPI, unemployment, and Nasdaq Composite, Dow, S&P 500 as % change since the year's start (solid lines). Touch or drag: the date shows at the top and each chip under the chart shows that line's value there. Tap a chip to hide or show its line (remembered on the device). The five single charts are unchanged.
+- **Index zero point:** the last close of the prior year (the usual year-to-date base), fetched once per index per year (Yahoo, `^IXIC`, `^DJI`, `^GSPC`; FRED as second source for the line itself). If that fetch fails, the first close of this year is used.
+- **Open assumptions, the owner can override:**
+  - The dollar axis is a log scale. Fact: gold is about 70 times the price of oil, so on a plain dollar axis oil is a flat line on the floor. On a log scale equal % moves are equal height for both.
+  - The three indexes appear only in All, not as their own keys (nine keys do not fit one phone row).
+  - On ranges longer than YTD the index lines are still measured from this year's start, so earlier dates read as below or above that level.
+- **Time axis (fact, from the code):** the eight sources have different timestamps, so the chart uses one shared grid built from the daily/intraday lines. The two monthly lines (CPI, unemployment) are carried across it at their last published value.
+- **Diagnostics:** the bottom line reads "N of 8 loaded" and names any line that failed, with its error. One failed source does not block the others.
+- **Checks before push (lab: Chrome at 384×824 touch, dark and light, stand-in price data, real site copies for CPI and unemployment): 46 of 46 passed** — all 8 ranges load 8 of 8; S&P value equals price ÷ prior-year close − 1; oil and gold on the dollar axis, the rest on percent; touch changes the date and chip values; chip tap hides a line; one index down leaves 7 drawn and named; the five single charts still load; no script errors; no sideways scroll. Not yet covered by the lab: real Yahoo answers for the three index symbols through the proxy (checked live after push, see next entry).
