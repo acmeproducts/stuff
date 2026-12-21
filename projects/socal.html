@@ -56,7 +56,8 @@
   const DATA = local ? 'socal/data/' : 'https://raw.githubusercontent.com/acmeproducts/stuff/main/projects/socal/data/';
   const SP_ID = '061da0d2063a4985a6cf0da751222537';   // same Spotify app as cassette
   const SP_SCOPE = 'playlist-modify-private playlist-modify-public playlist-read-private playlist-read-collaborative user-read-private';
-  const REDIRECT = location.origin + location.pathname;
+  // Spotify already allows cassette's address; cassette.html hands sign-ins marked "socal." back here.
+  const REDIRECT = new URL('cassette.html', location.origin + location.pathname).href;
   const API = 'https://api.spotify.com/v1';
 
   // Some phones do not keep localStorage (see cassette), so small values also go in a cookie.
@@ -170,7 +171,7 @@
 
   async function login() {
     const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
-    const state = b64(crypto.getRandomValues(new Uint8Array(12)));
+    const state = 'socal.' + b64(crypto.getRandomValues(new Uint8Array(12)));
     store.set('socal_sp_ver', { verifier, state });
     const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
@@ -192,7 +193,7 @@
   async function finishLogin() {
     const q = new URLSearchParams(location.search);
     if (!q.has('code') && !q.has('error')) return;
-    history.replaceState(null, '', REDIRECT);
+    history.replaceState(null, '', location.pathname);
     const saved = store.get('socal_sp_ver');
     store.del('socal_sp_ver');
     if (q.has('error')) return say('Spotify sign-in cancelled.');
