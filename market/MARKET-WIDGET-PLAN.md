@@ -54,3 +54,15 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **Live check of r6 (cloud browser, real data, All · YTD):** 8 of 8 loaded. Oil $81.53, gold $3,655, 10Y 5.01%, CPI 3.7%, unemployment 4.0%, Nasdaq +7.1%, Dow +3.1%, S&P +6.7% since the year's start. Not confirmed on the owner's phone.
 - **Found:** while the lines were still arriving the bottom line read "1 of 8 loaded · missing Gold, 10Y…", which reads as a failure.
 - **Change:** during loading it reads "N of 8 loaded · getting the rest"; "missing" appears only after loading ends.
+
+## r8 — 2026-12-21
+
+- **Owner reported:** "on the legend chips should also show the increase or decrease or side arrow and the chg $/% amount also this graph is noisy instead of all I would rather just toggle off and on by legend chip to display and those selections persist".
+- **Cause (fact):** All drew eight lines at once by default; the chips showed a value only.
+- **Change, chips:** each chip that is on shows its value and, under it, ↑ / ↓ / → with the change since the start of the range (dollars for oil and gold, points for 10Y, CPI and unemployment, % of price for the indexes). Touching the chart shows the change up to the touched date. Chips that are off show the name only and are not fetched.
+- **Change, selection:** the chips are the only selector. One chip on: that series alone in the original single view (big value, Start/High/Low, source link). Two or more: drawn together on the two axes. The last chip cannot be turned off. The choice is saved on the device (`mk4:on`) by a chip tap and restored on reopen and across ranges. First visit: oil.
+- **Links:** the address is now `?on=oil,gold&r=YTD`. The widget's label link (`?s=cpi&r=1M`) still works. Open assumption, the owner can override: a link shows its series alone for that visit and does not overwrite the saved choice.
+- **New with this:** Nasdaq, Dow and S&P can each be viewed alone (index level in the big number; the chip keeps % since the year's start).
+- **Graveyard:** the row of keys (Oil, Gold, 10Y, CPI, Jobs, All) and the hide list (`mk4:hide`). `?s=all` still opens all eight.
+- **Checks before push (lab, as r6): 76 of 76 passed** — adds: every on chip has an arrow and change; oil's change equals last minus first; first visit is oil alone; no key row; chip taps add/remove lines; choice persists on reopen and across ranges; widget link shows its series alone and leaves the saved choice; last chip stays on; each of the eight loads alone.
+- **Known (fact, lab screenshot at 384×824):** in the single view the page is now taller than the screen; the bottom status line needs a short scroll.
