@@ -14,3 +14,8 @@ Page: `markets/index.html` → https://acmeproducts.github.io/stuff/markets/
 
 - **Found on the live page (r1):** oil loaded (Yahoo via the proxy). CPI failed: FRED answers the proxy with error 520 and allows no direct browser request; BLS through the proxy answered `REQUEST_NOT_PROCESSED`.
 - **Change:** CPI and unemployment now read this repo's own copies first (`mkt/live-data/market-evidence/series/cpi.json`, `unemployment.json`; official FRED API, kept by the market-evidence job, read only). BLS (direct first) and FRED stay as later tries. A site copy whose last month is over 100 days old is skipped.
+
+## r3 — 2026-12-21
+
+- **Live check of r2 (cloud browser, real data):** all five series loaded: oil, gold, 10Y via Yahoo through the proxy; CPI and unemployment from the site copy.
+- **Change:** the chart area is named for screen readers (also lets the tap be tested).
