@@ -46,6 +46,10 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
 .chip span{flex:1;min-width:0;color:var(--soft);overflow:hidden;text-overflow:ellipsis}.chip b{font-weight:600;font-variant-numeric:tabular-nums}
 .chip em{font-style:normal;font-size:11.5px;color:var(--soft);font-variant-numeric:tabular-nums}.chip em:empty{display:none}
 .chip[aria-pressed=false]{opacity:.5}
+#audit{display:none;overflow-x:auto;margin-top:10px;font-size:12px;font-variant-numeric:tabular-nums}
+#audit table{border-collapse:collapse;white-space:nowrap}#audit td,#audit th{padding:3px 8px 3px 0;text-align:left;border-bottom:1px solid var(--grid)}#audit .bad{color:var(--k-cpi);font-weight:700}
+.audit #audit{display:block}.audit .bar,.audit #plot,.audit .dates,.audit #stats,.audit .legend,.audit #facts,.audit #src{display:none!important}
+#status{text-decoration:underline dotted;cursor:pointer}
 .all #stats,.all #src,.all #tip{display:none!important}.all #hero{font-size:30px}.all #facts{font-size:13px;font-weight:400;color:var(--soft)}
 </style>
 </head>
@@ -60,13 +64,14 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
   <div class="dates"><span id="d0"></span><span id="d1"></span></div>
   <div class="stats" id="stats"></div>
   <div class="legend" id="legend"></div>
+  <div id="audit"></div>
   <div class="foot"><span id="status"></span><a id="src" target="_blank" rel="noopener">Source</a></div>
 </main>
 <script>
 // Markets Chart, the web twin of the Home screen widget: oil, gold, 10-year Treasury, inflation, unemployment; 8 ranges; touch the chart for a point's date and value.
-// The chips under the chart choose what is drawn (remembered on the device). One chip on: that series alone, in its own units. Two or more: all drawn on one axis as % change since the anchor.
-// Anchor: the last value before Jan 1 of this year for ranges up to 1Y, of two years back for 3Y, of four years back for 5Y. A chip shows the value and the % change since that anchor.
-const BUILD = "market-widget-r9";
+// The chips under the chart choose what is drawn (remembered on the device). One chip on: that series alone, in its own units. Two or more: all drawn on one axis as change since the anchor: prices and index levels in %, the three rates (10Y, CPI, unemployment) in percentage points.
+// Anchor: the last value before Jan 1 of this year for ranges up to 1Y, of two years back for 3Y, of four years back for 5Y. A chip shows the value and that change. ?audit=1 (or a tap on the bottom status line) lists every series at every range with its anchor and flags anything inconsistent.
+const BUILD = "market-widget-r10";
 const DAY = 86400000, PROXY = "https://proxy.myacctfortracking.workers.dev/?url=";
 const S = {
   oil: { key: "Oil", name: "WTI crude oil", y: "CL=F", f: "DCOILWTICO", d: 2, pre: "$" },
@@ -156,18 +161,21 @@ async function series(id, rg, fresh) {
 // ALL: the same series() calls, one per line, shared while in flight.
 const flying = new Map(), once = (id, rg, fresh) => { const k = id + rg; if (!flying.has(k)) flying.set(k, series(id, rg, fresh).finally(() => flying.delete(k))); return flying.get(k); };
 // The zero point of every line: its last value before Jan 1 of the anchor year. It never changes, so it is kept once found.
-const anchorYear = rg => new Date().getUTCFullYear() - (rg === "3Y" ? 2 : rg === "5Y" ? 4 : 0), baseKey = (id, rg) => "base" + id + anchorYear(rg);
+const anchorYear = rg => new Date().getUTCFullYear() - (rg === "3Y" ? 2 : rg === "5Y" ? 4 : 0), baseKey = (id, rg) => "anc" + id + anchorYear(rg);
 async function baseOf(id, rg, fresh) {
-  const k = baseKey(id, rg), c = keep.get(k); if (c > 0) return c;
+  const k = baseKey(id, rg), c = keep.get(k); if (c && c.v > 0) return c.v;
   const s = S[id], j1 = Date.UTC(anchorYear(rg), 0, 1); let p;
   try { p = (s.own ? await ownObs(s) : await yq(s.y, "period1=" + (j1 / 1000 - 12 * 86400) + "&period2=" + j1 / 1000 + "&interval=1d")).filter(p => p[0] < j1).pop(); } catch (e) {}
-  if (p && p[1] > 0) { keep.set(k, p[1]); return p[1]; }
+  if (p && p[1] > 0) { keep.set(k, { v: p[1], t: p[0] }); return p[1]; }
   const y = (await once(id, rg === "3Y" || rg === "5Y" ? rg : "YTD", fresh)).pts; p = y.filter(p => p[0] < j1).pop() || y.find(p => p[0] >= j1) || y[0];
   if (!(p[1] > 0)) throw new Error("no anchor value"); return p[1];
 }
-// Every line becomes % change since its anchor. One shared time grid from the daily/intraday lines; a monthly line is carried across it at its last known value.
+// How far a value is from its anchor: % for prices and index levels, percentage points for the rates (a rate of 2.7% going to 3.7% is +1.1 pt, not +41%).
+const delta = (s, x, b) => s.post ? x - b : (x / b - 1) * 100, undo = (s, d, b) => s.post ? d + b : (d / 100 + 1) * b;
+const chgText = (s, d) => (+d.toFixed(1) > 0 ? "\u2191" : +d.toFixed(1) < 0 ? "\u2193" : "\u2192") + Math.abs(d).toFixed(Math.abs(d) >= 100 ? 0 : 1) + (s.post ? "pt" : "%");
+// Every line becomes its change since its anchor. One shared time grid from the daily/intraday lines; a monthly line is carried across it at its last known value.
 function buildAll(ids, got, base) {
-  const lines = ids.map(id => { const s = S[id], v = got[id], b = base[id]; if (!v || !v.pts) return { id, err: (v && v.err) || "" }; if (!(b > 0)) return { id, raw: v.pts, err: "no Jan 1 value" }; return { id, raw: v.pts, base: b, pts: v.pts.map(([t, x]) => [t, (x / b - 1) * 100]), monthly: !!s.monthly, intra: !!v.intra }; });
+  const lines = ids.map(id => { const s = S[id], v = got[id], b = base[id]; if (!v || !v.pts) return { id, err: (v && v.err) || "" }; if (!(b > 0)) return { id, raw: v.pts, err: "no Jan 1 value" }; return { id, raw: v.pts, base: b, pts: v.pts.map(([t, x]) => [t, delta(s, x, b)]), monthly: !!s.monthly, intra: !!v.intra }; });
   const ok = lines.filter(l => l.pts), ref = ok.filter(l => !l.monthly), grid = [...new Set((ref.length ? ref : ok).flatMap(l => l.pts.map(p => p[0])))].sort((a, b) => a - b);
   if (grid.length > 1 && ref.length) for (const l of ok) if (l.monthly) { const g0 = grid[0], g1 = grid[grid.length - 1], was = l.pts.filter(p => p[0] <= g0).pop(); l.pts = [[g0, (was || l.pts[0])[1]], ...l.pts.filter(p => p[0] > g0 && p[0] < g1), [g1, l.pts[l.pts.length - 1][1]]]; }
   return { lines, grid, intra: ok.some(l => l.intra) };
@@ -211,7 +219,7 @@ function drawAll(g, W, H) {
   const x = t => L + (R - L) * pos(t) / (n - 1);
   let lo = Infinity, hi = -Infinity; for (const l of vis) for (const p of l.pts) { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
   if (hi - lo < 1e-9) { lo -= 0.5; hi += 0.5; }
-  const yf = f => B - (B - T) * (0.07 + 0.86 * f), y = v => yf((v - lo) / (hi - lo)), pc = v => (+v.toFixed(1) > 0 ? "+" : "") + (Math.abs(v) < 0.05 ? 0 : v).toFixed(1) + "%";
+  const yf = f => B - (B - T) * (0.07 + 0.86 * f), y = v => yf((v - lo) / (hi - lo)), pc = v => (+v.toFixed(1) > 0 ? "+" : "") + (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
   geo = { L, R, n };
   g.font = "12px system-ui,Roboto,sans-serif"; g.textBaseline = "bottom"; g.textAlign = "right"; g.lineWidth = 1;
   for (const f of [1, 0.5, 0]) { g.strokeStyle = css("--grid"); g.beginPath(); g.moveTo(L, yf(f)); g.lineTo(R, yf(f)); g.stroke(); g.fillStyle = css("--muted"); g.fillText(pc(lo + f * (hi - lo)), R, yf(f) - 2); }
@@ -229,17 +237,17 @@ function legend(t) {
   const a = st.all;
   if (t != null && st.sel === "all") $("hero").textContent = when(t, {});
   for (const id of ALL) {
-    const s = S[id], isOn = st.on.has(id), l = isOn && a && a.lines.find(l => l.id === id), c = chips[id], pct = l && l.pts && t != null ? valAt(l.pts, t) : null, v = pct != null ? (pct / 100 + 1) * l.base : l && l.raw && t != null ? valAt(l.raw, t) : null;
+    const s = S[id], isOn = st.on.has(id), l = isOn && a && a.lines.find(l => l.id === id), c = chips[id], pct = l && l.pts && t != null ? valAt(l.pts, t) : null, v = pct != null ? undo(s, pct, l.base) : l && l.raw && t != null ? valAt(l.raw, t) : null;
     c.setAttribute("aria-pressed", isOn);
     c.children[2].textContent = !isOn ? "" : !l || (!l.raw && !l.err) ? "\u2026" : !l.raw ? "no data" : v == null ? "\u2013" : fmtOf(s)(v);
-    c.children[3].textContent = pct == null ? "" : (+pct.toFixed(1) > 0 ? "\u2191" : +pct.toFixed(1) < 0 ? "\u2193" : "\u2192") + Math.abs(pct).toFixed(Math.abs(pct) >= 100 ? 0 : 1) + "%";
+    c.children[3].textContent = pct == null ? "" : chgText(s, pct);
   }
 }
 function paintAll() {
   const a = st.all, n = a ? a.grid.length : 0, live = n > 1; st.intra = !!(a && a.intra);
   document.title = a.lines.map(l => S[l.id].key).join(", ") + " " + st.rg + " \u00B7 Markets Chart"; $("name").textContent = a.lines.map(l => S[l.id].key).join(" \u00B7 ");
   $("wait").style.display = live ? "none" : "grid";
-  $("facts").textContent = live ? "% change " + since() : "";
+  $("facts").textContent = live ? "Change " + since() + (a.lines.some(l => S[l.id].post) ? (a.lines.some(l => !S[l.id].post) ? " \u00B7 prices in %, rates in points" : " \u00B7 in points") : " \u00B7 in %") : "";
   if (!live) { $("hero").textContent = st.err ? "No data now" : "Getting data"; $("d0").textContent = $("d1").textContent = ""; $("wait").textContent = st.err || st.rg; $("status").textContent = BUILD; draw(); return; }
   $("d0").textContent = when(a.grid[0], {}); $("d1").textContent = when(a.grid[n - 1], {});
   const bad = a.lines.filter(l => !l.pts), N = a.lines.length, mins = Math.round((Date.now() - st.at) / 60000), age = mins < 2 ? "just now" : mins < 90 ? mins + " min ago" : Math.round(mins / 60) + " h ago";
@@ -259,7 +267,7 @@ function paint() {
   const vals = pts.map(p => p[1]), first = vals[0], last = vals[vals.length - 1], diff = s.post ? last - first : (last / first - 1) * 100, sign = +diff.toFixed(2) > 0 ? "+" : +diff.toFixed(2) < 0 ? "\u2212" : "";
   $("hero").textContent = fmt(last);
   const note = s.monthly && st.rg !== "YTD" && BACK[st.rg] <= 92 ? "monthly data \u00B7 over " + Math.round((pts[pts.length - 1][0] - pts[0][0]) / (30.44 * DAY)) + " mo" : "";
-  $("facts").innerHTML = "<span></span><span></span>"; $("facts").children[0].textContent = sign + Math.abs(diff).toFixed(2) + (s.post ? " pt " : "% ") + (sign === "+" ? "\u2191" : sign ? "\u2193" : ""); const l0 = st.all && st.all.lines[0], a0 = l0 && l0.pts ? l0.pts[l0.pts.length - 1][1] : null; $("facts").children[1].textContent = (note || "over " + st.rg) + (a0 == null ? "" : " \u00B7 " + (+a0.toFixed(1) > 0 ? "\u2191" : +a0.toFixed(1) < 0 ? "\u2193" : "\u2192") + Math.abs(a0).toFixed(1) + "% " + since());
+  $("facts").innerHTML = "<span></span><span></span>"; $("facts").children[0].textContent = sign + Math.abs(diff).toFixed(2) + (s.post ? " pt " : "% ") + (sign === "+" ? "\u2191" : sign ? "\u2193" : ""); const l0 = st.all && st.all.lines[0], a0 = l0 && l0.pts ? l0.pts[l0.pts.length - 1][1] : null; $("facts").children[1].textContent = (note || "over " + st.rg) + (a0 == null ? "" : " \u00B7 " + chgText(s, a0).replace("pt", " pt") + " " + since());
   $("d0").textContent = when(pts[0][0], s); $("d1").textContent = when(pts[pts.length - 1][0], s);
   $("stats").innerHTML = ""; for (const [n, v] of [["Start", first], ["High", Math.max(...vals)], ["Low", Math.min(...vals)]]) { const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("b"); a.textContent = n; b.textContent = fmt(v); d.append(a, b); $("stats").append(d); }
   const mins = Math.round((Date.now() - st.at) / 60000), age = mins < 2 ? "just now" : mins < 90 ? mins + " min ago" : Math.round(mins / 60) + " h ago";
@@ -270,7 +278,7 @@ const adopt = v => v && v.pts ? Object.assign(st, { pts: v.pts, src: v.src, via:
 async function show(fresh) {
   const seq = ++st.seq, rg = st.rg, ids = ALL.filter(id => st.on.has(id)), one = ids.length === 1, got = {}, base = {}; st.tip = null; st.sel = one ? ids[0] : "all";
   history.replaceState(null, "", "?on=" + ids.join(",") + "&r=" + rg);
-  for (const id of ids) { got[id] = keep.get(id + rg); base[id] = keep.get(baseKey(id, rg)); }
+  for (const id of ids) { got[id] = keep.get(id + rg); base[id] = (keep.get(baseKey(id, rg)) || {}).v; }
   st.all = buildAll(ids, got, base); st.err = "";
   if (one) adopt(got[ids[0]] && Object.assign({}, got[ids[0]], { via: "cache" })); else st.at = Math.min(...ids.map(id => (got[id] && got[id].at) || Date.now()));
   $("refresh").classList.add("busy"); paint();
@@ -285,7 +293,31 @@ for (const r of RANGES) { const b = document.createElement("button"); b.textCont
 for (const id of ALL) { const c = document.createElement("button"), i = document.createElement("i"), n = document.createElement("span"), v = document.createElement("b"), d = document.createElement("em"); c.className = "chip"; c.style.setProperty("--c", "var(--k-" + id + ")"); c.title = S[id].name; n.textContent = S[id].key; c.append(i, n, v, d);
   c.onclick = () => { if (st.on.has(id)) { if (st.on.size < 2) return; st.on.delete(id); } else st.on.add(id); try { localStorage.setItem("mk4:on", JSON.stringify([...st.on])); } catch (e) {} show(false); };
   chips[id] = c; $("legend").append(c); }
-$("refresh").onclick = () => show(true);
+// AUDIT: every series at every range, straight from the same loaders the chart uses, with the anchor and simple consistency flags.
+async function audit() {
+  document.body.classList.add("audit"); $("name").textContent = "Check \u00B7 every series, every range"; $("hero").textContent = "Checking\u2026"; $("status").textContent = BUILD;
+  const box = $("audit"), tb = document.createElement("table"), dt = t => new Date(t).toISOString().slice(0, 10), rows = {}; box.innerHTML = ""; box.append(tb);
+  tb.innerHTML = "<tr><th>Series</th><th>Range</th><th>Latest</th><th>on</th><th>Anchor</th><th>on</th><th>Change</th><th>From</th><th>Points</th><th>Source</th><th>Flags</th></tr>";
+  for (const id of ALL) for (const rg of RANGES) { const tr = tb.insertRow(); rows[id + rg] = tr; for (const c of [S[id].key, rg, "\u2026"]) tr.insertCell().textContent = c; }
+  let bad = 0, done = 0; const latest = {};
+  for (const rg of RANGES) await Promise.all(ALL.map(async id => {
+    const s = S[id], tr = rows[id + rg], f = fmtOf(s), flags = []; let cells;
+    try {
+      const v = await once(id, rg, false), b = await baseOf(id, rg, false), a = keep.get(baseKey(id, rg)), last = v.pts[v.pts.length - 1], d = delta(s, last[1], b), now = Date.now();
+      if (!a) flags.push("anchor is a fallback"); else if (new Date(a.t).getUTCFullYear() !== anchorYear(rg) - 1 || new Date(a.t).getUTCMonth() !== 11) flags.push("anchor not in December " + (anchorYear(rg) - 1));
+      if (now - last[0] > (s.monthly ? 100 : rg === "3Y" || rg === "5Y" ? 10 : 6) * DAY) flags.push("latest is old");
+      if (v.stale) flags.push("old copy");
+      if (!s.monthly && v.pts[0][0] > startOf(rg, now) + (BACK[rg] <= 5 ? 5 : 12) * DAY) flags.push("starts late");
+      (latest[id] = latest[id] || []).push(last[1]); if (Math.abs(last[1] / latest[id][0] - 1) > 0.02) flags.push("latest differs from 1D");
+      cells = [f(last[1]), dt(last[0]), f(b), a ? dt(a.t) : "?", chgText(s, d), dt(v.pts[0][0]), v.pts.length, { y: "Yahoo", f: "FRED", b: "BLS" }[v.src]];
+    } catch (e) { flags.push(String(e.message || e).slice(0, 80)); cells = ["no data", "", "", "", "", "", "", ""]; }
+    tr.cells[2].textContent = cells[0]; for (const c of cells.slice(1)) tr.insertCell().textContent = c; const fc = tr.insertCell(); fc.textContent = flags.join("; ") || "ok"; if (flags.length) { fc.className = "bad"; bad++; }
+    $("hero").textContent = ++done + " of " + ALL.length * RANGES.length + " checked";
+  }));
+  $("hero").textContent = bad ? bad + " of " + done + " flagged" : "All " + done + " ok"; $("status").textContent = "checked " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC \u00B7 " + BUILD;
+}
+$("status").onclick = () => { location.href = q.has("audit") ? location.pathname : "?audit=1"; };
+$("refresh").onclick = () => q.has("audit") ? audit() : show(true);
 const pick = e => { if (!geo) return; const r = plot.getBoundingClientRect(), i = Math.round((e.clientX - r.left - geo.L) / (geo.R - geo.L) * (geo.n - 1)); st.tip = Math.max(0, Math.min(geo.n - 1, i)); draw(); };
 let down = false, moved = false, wasOpen = false;
 plot.addEventListener("pointerdown", e => { down = true; moved = false; wasOpen = st.tip != null; try { plot.setPointerCapture(e.pointerId); } catch (x) {} pick(e); });
@@ -296,8 +328,8 @@ plot.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { st
 document.addEventListener("pointerdown", e => { if (!plot.contains(e.target) && st.tip != null) { st.tip = null; draw(); } });
 addEventListener("resize", draw);
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change", draw);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - st.at > 5 * 60000) show(false); });
-show(false);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !q.has("audit") && Date.now() - st.at > 5 * 60000) show(false); });
+if (q.has("audit")) audit(); else show(false);
 </script>
 </body>
 </html>

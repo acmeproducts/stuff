@@ -80,3 +80,15 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **Fix found in the lab:** on a short screen the note line was squeezed into the range bar; page rows no longer shrink.
 - **Graveyard:** two axes (dollars left on a log scale, percent right), dashed dollar lines, index-only pegging, two-row chips, change in dollars and points on chips.
 - **Checks before push (lab, as r6): 86 of 86 passed** — adds: every line equals value ÷ last value before Jan 1 − 1; chip change equals the charted percent; each chip is one row with nothing cut off at 384 px wide; 1D and 1Y anchor to 2026, 3Y to 2024, 5Y to 2022; single-view note and chip agree.
+
+## r10 — 2026-12-21
+
+- **Live check of r9 (cloud browser, real data, all eight · 3Y):** 8 of 8 loaded, "% change since Jan 1, 2024". Owner then confirmed r9 on the phone by screenshot.
+- **Owner reported (phone screenshot, r9, all eight · 1M):** "CPI is wrong check all series and every single time horizon". The chip read "CPI 3.7% ↑40.7%".
+- **Cause (fact, from the site's own CPI data):** the December 2025 figure is 2.65% and the latest (November 2026) is 3.73%. r9 drew the percent change of the rate itself: 3.73 ÷ 2.65 − 1 = +40.7%. The arithmetic was as designed; the design was wrong for a rate. Inflation rose 1.1 points; nothing rose 40.7%. The same rule gave unemployment "↓9.1%" (4.4% to 4.0%) and the 10-year "↑20.6%" (4.16% to 5.02%).
+- **Change:** the three rates (10Y, CPI, unemployment) are measured in percentage points since the anchor; prices and index levels stay in %. Chips read "CPI 3.7% ↑1.1pt". The line under the date says "prices in %, rates in points". Open assumption, the owner can override: the alternative for CPI alone is the rise in the price level itself since Jan 1, which the site's data (year-over-year rate only) cannot give.
+- **Check of the price series against the r9 screenshot (fact, by arithmetic):** oil $81.66 ↑42.2% means an anchor of $57.42; gold $3,646 ↓16.0% means $4,340; Nasdaq 24,957 ↑7.4% means 23,240; Dow 49,764 ↑3.5% means 48,080; S&P 7,334 ↑7.1% means 6,848. Each is that series' last close of 2025 as Yahoo reports it (see the audit below).
+- **New, in the app:** `?audit=1` (or a tap on the bottom status line) lists all 8 series at all 8 ranges from the same loaders the chart uses: latest value and its date, anchor value and its date, change, first date, point count, source, and flags (anchor not in the December before the anchor year, anchor from a fallback, latest value old, range starts late, latest differs from the 1D value by over 2%, old copy, no data).
+- **Known (fact, from the site data):** CPI has no October figure in 2025 or 2026. Theory, unproven: the 2025 figure was never published, and the 2026 year-over-year figure cannot be computed without it.
+- **Graveyard:** percent change of a rate (r9).
+- **Checks before push (lab, as r6): 90 of 90 passed** — adds: rates in points, prices in %; CPI and Jobs chips against the site data (↑1.1pt, ↓0.4pt); the audit page lists 64 rows with none flagged on stand-in data.
