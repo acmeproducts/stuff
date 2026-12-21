@@ -92,3 +92,14 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **Known (fact, from the site data):** CPI has no October figure in 2025 or 2026. Theory, unproven: the 2025 figure was never published, and the 2026 year-over-year figure cannot be computed without it.
 - **Graveyard:** percent change of a rate (r9).
 - **Checks before push (lab, as r6): 90 of 90 passed** — adds: rates in points, prices in %; CPI and Jobs chips against the site data (↑1.1pt, ↓0.4pt); the audit page lists 64 rows with none flagged on stand-in data.
+
+## r11 — 2026-12-22
+
+- **Owner reported (two phone screenshots, r10, all eight · 1D and YTD):** "CPI jobs and 10yr should be in pct chg with the pt chg just like anything else. job and cpi 1 day 5 day time range is broken really the entire thing is broken it makes no sense."
+- **Cause 1 (fact, from the code):** since r10 the three rates were drawn and labelled in points while the other five were in %, on the same axis ("prices in %, rates in points").
+- **Change 1:** every line is % change since its anchor, the rates included. A rate's chip reads value, then the points, then the percent: "CPI 3.7% ↑1.1pt 40.7%". The note under the date reads "Change since Jan 1, 2026 · in %". This brings back r9's percent of a rate at the owner's request, now with the points beside it.
+- **Cause 2 (fact, from the code):** with CPI or Jobs alone, 1D and 5D drew the last two monthly figures (e.g. Sep 2026 to Nov 2026) under a key that says one day.
+- **Change 2:** at 1D and 5D a monthly series is its latest figure held flat across the real window (dates Dec 21 – Dec 22), change 0.00 pt, with the note "monthly figure · Nov 2026 is the latest". 1M and 3M are unchanged. Open assumption, the owner can override: the alternative is to switch 1D and 5D off for CPI and Jobs.
+- **Not changed, recommended:** the anchor. Fact: at 1D the chips still read the change since Jan 1 (oil ↑41.8%), not the day's change, and the lines sit far apart and flat. Recommendation: measure each range from its own start (1D = today's move, 1M = the month's), which equals the owner's Jan 1 rule at YTD and is within days of it at 1Y, 3Y, 5Y. Not done without the owner's say, because the Jan 1 rule is the owner's own (r9).
+- **Graveyard:** points-only change for rates (r10); two monthly points at 1D and 5D (r4).
+- **Before/after (lab: Chrome 384×824 touch, dark and light, stand-in price data, real site copies for CPI and unemployment):** r10 scored 164 of 258 on the new checks; r11 306 of 306. Checks: all eight load at all 8 ranges; each rate chip shows points and percent and the two agree; CPI ↑1.1pt 40.7% and Jobs ↓0.4pt 9.1% equal the site data; price chips in %; chips one row, nothing cut at 384 px; CPI and Jobs alone at 1D and 5D show window dates, the latest figure, "monthly figure" and no change; 3M monthly, oil alone and 10Y alone unchanged; audit lists 64 rows, none flagged; no script errors; no sideways scroll.

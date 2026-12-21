@@ -69,9 +69,9 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
 </main>
 <script>
 // Markets Chart, the web twin of the Home screen widget: oil, gold, 10-year Treasury, inflation, unemployment; 8 ranges; touch the chart for a point's date and value.
-// The chips under the chart choose what is drawn (remembered on the device). One chip on: that series alone, in its own units. Two or more: all drawn on one axis as change since the anchor: prices and index levels in %, the three rates (10Y, CPI, unemployment) in percentage points.
+// The chips under the chart choose what is drawn (remembered on the device). One chip on: that series alone, in its own units. Two or more: all drawn on one axis as % change since the anchor, the three rates (10Y, CPI, unemployment) included; a rate's chip also gives the change in percentage points.
 // Anchor: the last value before Jan 1 of this year for ranges up to 1Y, of two years back for 3Y, of four years back for 5Y. A chip shows the value and that change. ?audit=1 (or a tap on the bottom status line) lists every series at every range with its anchor and flags anything inconsistent.
-const BUILD = "market-widget-r10";
+const BUILD = "market-widget-r11";
 const DAY = 86400000, PROXY = "https://proxy.myacctfortracking.workers.dev/?url=";
 const S = {
   oil: { key: "Oil", name: "WTI crude oil", y: "CL=F", f: "DCOILWTICO", d: 2, pre: "$" },
@@ -119,11 +119,11 @@ async function fred(s, rg, now) {
   const text = await (await get("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + s.f + "&cosd=" + new Date(from).toISOString().slice(0, 10) + (s.tr ? "&transformation=" + s.tr : ""))).text();
   const pts = text.split("\n").slice(1).map(l => l.trim().split(",")).map(([d, v]) => [Date.parse(d + "T12:00:00Z"), parseFloat(v)]).filter(p => p[0] > 0 && isFinite(p[1]));
   if (pts.length < 2) throw new Error("fred empty");
-  return s.monthly ? (short ? pts.slice(rg === "3M" ? -4 : -2) : pts) : rg === "1D" ? pts.slice(-2) : rg === "5D" ? pts.slice(-6) : pts;
+  return s.monthly ? monthsOf(pts, rg, now) : rg === "1D" ? pts.slice(-2) : rg === "5D" ? pts.slice(-6) : pts;
 }
 // The monthly series are already kept in this repo by the market-evidence job (official FRED API, 10 years): same site, no proxy needed.
-// A monthly series has no day or week: 1D, 5D and 1M show the latest month against the one before, 3M the last 3 months of change.
-const monthsOf = (pts, rg, now) => rg !== "YTD" && BACK[rg] <= 92 ? pts.slice(rg === "3M" ? -4 : -2) : pts.filter(p => p[0] >= startOf(rg, now) - 31 * DAY);
+// A monthly series has no day or week. 1D and 5D: the latest figure held flat across the real window (asOf keeps the month it is for). 1M: the latest month against the one before. 3M: the last 3 months of change.
+const monthsOf = (pts, rg, now) => { if (BACK[rg] <= 5 && pts.length) { const p = pts[pts.length - 1], flat = [[startOf(rg, now), p[1]], [now, p[1]]]; flat.asOf = p[0]; return flat; } return rg !== "YTD" && BACK[rg] <= 92 ? pts.slice(rg === "3M" ? -4 : -2) : pts.filter(p => p[0] >= startOf(rg, now) - 31 * DAY); };
 async function ownObs(s) {
   const r = await fetch("../mkt/live-data/market-evidence/series/" + s.own + ".json", { cache: "no-cache" });
   if (!r.ok) throw new Error("site copy " + r.status);
@@ -133,7 +133,7 @@ async function ownObs(s) {
 }
 async function own(s, rg, now) {
   const pts = monthsOf(await ownObs(s), rg, now);
-  if (pts.length < 2 || now - pts[pts.length - 1][0] > 100 * DAY) throw new Error("site copy is old");
+  if (pts.length < 2 || now - (pts.asOf || pts[pts.length - 1][0]) > 100 * DAY) throw new Error("site copy is old");
   lastVia = "site copy"; return pts;
 }
 async function bls(s, rg, now) {
@@ -148,10 +148,10 @@ async function bls(s, rg, now) {
 const mem = new Map(), keep = { get(k) { if (mem.has(k)) return mem.get(k); try { const v = JSON.parse(localStorage.getItem("mk4:" + k)); if (v) mem.set(k, v); return v; } catch (e) { return null; } }, set(k, v) { mem.set(k, v); try { localStorage.setItem("mk4:" + k, JSON.stringify(v)); } catch (e) {} } };
 async function series(id, rg, fresh) {
   const s = S[id], now = Date.now(), k = id + rg, c = keep.get(k), intra = !!s.y && BACK[rg] <= 5, ttl = s.monthly ? 12 * 3600000 : intra ? 5 * 60000 : 30 * 60000;
-  if (c && !fresh && now - c.at < ttl) return c;
+  if (c && !fresh && now - c.at < ttl && !(s.monthly && BACK[rg] <= 5 && !c.asOf)) return c;
   const ways = [s.own && ["FRED", "f", () => own(s, rg, now)], s.y && ["Yahoo Finance", "y", () => yahoo(s, rg, now)], s.f && ["FRED", "f", () => fred(s, rg, now)], s.b && ["BLS", "b", () => bls(s, rg, now)]].filter(Boolean), errs = [];
   for (const [name, src, run] of ways) {
-    try { const pts = await run(); if (pts.length < 2) throw new Error(name + " empty"); const v = { at: now, src, via: lastVia, intra: intra && src === "y", pts: pts.map(([t, x]) => [t, +x.toFixed(4)]) }; keep.set(k, v); return v; }
+    try { const pts = await run(); if (pts.length < 2) throw new Error(name + " empty"); const v = { at: now, src, via: lastVia, intra: intra && src === "y", asOf: pts.asOf, pts: pts.map(([t, x]) => [t, +x.toFixed(4)]) }; keep.set(k, v); return v; }
     catch (e) { errs.push(name + ": " + String(e.message || e)); }
   }
   if (c) return Object.assign({}, c, { stale: errs.join("; ") });
@@ -170,9 +170,9 @@ async function baseOf(id, rg, fresh) {
   const y = (await once(id, rg === "3Y" || rg === "5Y" ? rg : "YTD", fresh)).pts; p = y.filter(p => p[0] < j1).pop() || y.find(p => p[0] >= j1) || y[0];
   if (!(p[1] > 0)) throw new Error("no anchor value"); return p[1];
 }
-// How far a value is from its anchor: % for prices and index levels, percentage points for the rates (a rate of 2.7% going to 3.7% is +1.1 pt, not +41%).
-const delta = (s, x, b) => s.post ? x - b : (x / b - 1) * 100, undo = (s, d, b) => s.post ? d + b : (d / 100 + 1) * b;
-const chgText = (s, d) => (+d.toFixed(1) > 0 ? "\u2191" : +d.toFixed(1) < 0 ? "\u2193" : "\u2192") + Math.abs(d).toFixed(Math.abs(d) >= 100 ? 0 : 1) + (s.post ? "pt" : "%");
+// How far a value is from its anchor: % for every series, the rates too (owner, r11). A rate also says the same move in percentage points first: 2.65% going to 3.73% reads "1.1pt 40.7%".
+const delta = (s, x, b) => (x / b - 1) * 100, undo = (s, d, b) => (d / 100 + 1) * b;
+const chgText = (s, d, b) => (+d.toFixed(1) > 0 ? "\u2191" : +d.toFixed(1) < 0 ? "\u2193" : "\u2192") + (s.post ? Math.abs(b * d / 100).toFixed(1) + "pt " : "") + Math.abs(d).toFixed(Math.abs(d) >= 100 ? 0 : 1) + "%";
 // Every line becomes its change since its anchor. One shared time grid from the daily/intraday lines; a monthly line is carried across it at its last known value.
 function buildAll(ids, got, base) {
   const lines = ids.map(id => { const s = S[id], v = got[id], b = base[id]; if (!v || !v.pts) return { id, err: (v && v.err) || "" }; if (!(b > 0)) return { id, raw: v.pts, err: "no Jan 1 value" }; return { id, raw: v.pts, base: b, pts: v.pts.map(([t, x]) => [t, delta(s, x, b)]), monthly: !!s.monthly, intra: !!v.intra }; });
@@ -184,7 +184,7 @@ const valAt = (pts, t) => { let v = null; for (const p of pts) { if (p[0] > t) b
 
 // VIEW
 const fmtOf = s => { const nf = new Intl.NumberFormat(undefined, { minimumFractionDigits: s.d, maximumFractionDigits: s.d }); return v => (s.pre || "") + nf.format(v) + (s.post || ""); };
-const when = (t, s) => new Intl.DateTimeFormat(undefined, st.intra ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : s.monthly ? { month: "short", year: "numeric", timeZone: "UTC" } : ["1Y", "3Y", "5Y"].includes(st.rg) ? { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(t));
+const when = (t, s) => new Intl.DateTimeFormat(undefined, st.intra ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : s.monthly && !(BACK[st.rg] <= 5) ? { month: "short", year: "numeric", timeZone: "UTC" } : ["1Y", "3Y", "5Y"].includes(st.rg) ? { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(t));
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const cv = $("cv"), plot = $("plot"), tipBox = $("tip");
 let geo = null;
@@ -240,14 +240,14 @@ function legend(t) {
     const s = S[id], isOn = st.on.has(id), l = isOn && a && a.lines.find(l => l.id === id), c = chips[id], pct = l && l.pts && t != null ? valAt(l.pts, t) : null, v = pct != null ? undo(s, pct, l.base) : l && l.raw && t != null ? valAt(l.raw, t) : null;
     c.setAttribute("aria-pressed", isOn);
     c.children[2].textContent = !isOn ? "" : !l || (!l.raw && !l.err) ? "\u2026" : !l.raw ? "no data" : v == null ? "\u2013" : fmtOf(s)(v);
-    c.children[3].textContent = pct == null ? "" : chgText(s, pct);
+    c.children[3].textContent = pct == null ? "" : chgText(s, pct, l.base);
   }
 }
 function paintAll() {
   const a = st.all, n = a ? a.grid.length : 0, live = n > 1; st.intra = !!(a && a.intra);
   document.title = a.lines.map(l => S[l.id].key).join(", ") + " " + st.rg + " \u00B7 Markets Chart"; $("name").textContent = a.lines.map(l => S[l.id].key).join(" \u00B7 ");
   $("wait").style.display = live ? "none" : "grid";
-  $("facts").textContent = live ? "Change " + since() + (a.lines.some(l => S[l.id].post) ? (a.lines.some(l => !S[l.id].post) ? " \u00B7 prices in %, rates in points" : " \u00B7 in points") : " \u00B7 in %") : "";
+  $("facts").textContent = live ? "Change " + since() + " \u00B7 in %" : "";
   if (!live) { $("hero").textContent = st.err ? "No data now" : "Getting data"; $("d0").textContent = $("d1").textContent = ""; $("wait").textContent = st.err || st.rg; $("status").textContent = BUILD; draw(); return; }
   $("d0").textContent = when(a.grid[0], {}); $("d1").textContent = when(a.grid[n - 1], {});
   const bad = a.lines.filter(l => !l.pts), N = a.lines.length, mins = Math.round((Date.now() - st.at) / 60000), age = mins < 2 ? "just now" : mins < 90 ? mins + " min ago" : Math.round(mins / 60) + " h ago";
@@ -266,15 +266,15 @@ function paint() {
   if (!live) { $("hero").textContent = st.err ? "No data now" : "Getting data"; $("facts").textContent = ""; $("d0").textContent = $("d1").textContent = ""; $("stats").innerHTML = ""; $("wait").textContent = st.err || s.key + " \u00B7 " + st.rg; $("status").textContent = BUILD; draw(); return; }
   const vals = pts.map(p => p[1]), first = vals[0], last = vals[vals.length - 1], diff = s.post ? last - first : (last / first - 1) * 100, sign = +diff.toFixed(2) > 0 ? "+" : +diff.toFixed(2) < 0 ? "\u2212" : "";
   $("hero").textContent = fmt(last);
-  const note = s.monthly && st.rg !== "YTD" && BACK[st.rg] <= 92 ? "monthly data \u00B7 over " + Math.round((pts[pts.length - 1][0] - pts[0][0]) / (30.44 * DAY)) + " mo" : "";
-  $("facts").innerHTML = "<span></span><span></span>"; $("facts").children[0].textContent = sign + Math.abs(diff).toFixed(2) + (s.post ? " pt " : "% ") + (sign === "+" ? "\u2191" : sign ? "\u2193" : ""); const l0 = st.all && st.all.lines[0], a0 = l0 && l0.pts ? l0.pts[l0.pts.length - 1][1] : null; $("facts").children[1].textContent = (note || "over " + st.rg) + (a0 == null ? "" : " \u00B7 " + chgText(s, a0).replace("pt", " pt") + " " + since());
+  const note = s.monthly && BACK[st.rg] <= 5 ? "monthly figure \u00B7 " + new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(st.asOf || pts[pts.length - 1][0])) + " is the latest" : s.monthly && st.rg !== "YTD" && BACK[st.rg] <= 92 ? "monthly data \u00B7 over " + Math.round((pts[pts.length - 1][0] - pts[0][0]) / (30.44 * DAY)) + " mo" : "";
+  $("facts").innerHTML = "<span></span><span></span>"; $("facts").children[0].textContent = sign + Math.abs(diff).toFixed(2) + (s.post ? " pt " : "% ") + (sign === "+" ? "\u2191" : sign ? "\u2193" : ""); const l0 = st.all && st.all.lines[0], a0 = l0 && l0.pts ? l0.pts[l0.pts.length - 1][1] : null; $("facts").children[1].textContent = (note || "over " + st.rg) + (a0 == null ? "" : " \u00B7 " + chgText(s, a0, l0.base).replace("pt", " pt") + " " + since());
   $("d0").textContent = when(pts[0][0], s); $("d1").textContent = when(pts[pts.length - 1][0], s);
   $("stats").innerHTML = ""; for (const [n, v] of [["Start", first], ["High", Math.max(...vals)], ["Low", Math.min(...vals)]]) { const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("b"); a.textContent = n; b.textContent = fmt(v); d.append(a, b); $("stats").append(d); }
   const mins = Math.round((Date.now() - st.at) / 60000), age = mins < 2 ? "just now" : mins < 90 ? mins + " min ago" : Math.round(mins / 60) + " h ago";
   $("status").textContent = (st.err ? "Old copy: " + st.err : srcName + " via " + (st.via || "cache") + " \u00B7 " + age) + " \u00B7 " + BUILD;
   draw();
 }
-const adopt = v => v && v.pts ? Object.assign(st, { pts: v.pts, src: v.src, via: v.via || "cache", intra: v.intra, at: v.at, err: v.stale || "" }) : Object.assign(st, { pts: [], src: "", err: String((v && v.err) || "").slice(0, 160) });
+const adopt = v => v && v.pts ? Object.assign(st, { pts: v.pts, src: v.src, via: v.via || "cache", intra: v.intra, asOf: v.asOf, at: v.at, err: v.stale || "" }) : Object.assign(st, { pts: [], src: "", err: String((v && v.err) || "").slice(0, 160) });
 async function show(fresh) {
   const seq = ++st.seq, rg = st.rg, ids = ALL.filter(id => st.on.has(id)), one = ids.length === 1, got = {}, base = {}; st.tip = null; st.sel = one ? ids[0] : "all";
   history.replaceState(null, "", "?on=" + ids.join(",") + "&r=" + rg);
@@ -303,13 +303,13 @@ async function audit() {
   for (const rg of RANGES) await Promise.all(ALL.map(async id => {
     const s = S[id], tr = rows[id + rg], f = fmtOf(s), flags = []; let cells;
     try {
-      const v = await once(id, rg, false), b = await baseOf(id, rg, false), a = keep.get(baseKey(id, rg)), last = v.pts[v.pts.length - 1], d = delta(s, last[1], b), now = Date.now();
+      const v = await once(id, rg, false), b = await baseOf(id, rg, false), a = keep.get(baseKey(id, rg)), last = [v.asOf || v.pts[v.pts.length - 1][0], v.pts[v.pts.length - 1][1]], d = delta(s, last[1], b), now = Date.now();
       if (!a) flags.push("anchor is a fallback"); else if (new Date(a.t).getUTCFullYear() !== anchorYear(rg) - 1 || new Date(a.t).getUTCMonth() !== 11) flags.push("anchor not in December " + (anchorYear(rg) - 1));
       if (now - last[0] > (s.monthly ? 100 : rg === "3Y" || rg === "5Y" ? 10 : 6) * DAY) flags.push("latest is old");
       if (v.stale) flags.push("old copy");
       if (!s.monthly && v.pts[0][0] > startOf(rg, now) + (BACK[rg] <= 5 ? 5 : 12) * DAY) flags.push("starts late");
       (latest[id] = latest[id] || []).push(last[1]); if (Math.abs(last[1] / latest[id][0] - 1) > 0.02) flags.push("latest differs from 1D");
-      cells = [f(last[1]), dt(last[0]), f(b), a ? dt(a.t) : "?", chgText(s, d), dt(v.pts[0][0]), v.pts.length, { y: "Yahoo", f: "FRED", b: "BLS" }[v.src]];
+      cells = [f(last[1]), dt(last[0]), f(b), a ? dt(a.t) : "?", chgText(s, d, b), dt(v.pts[0][0]), v.pts.length, { y: "Yahoo", f: "FRED", b: "BLS" }[v.src]];
     } catch (e) { flags.push(String(e.message || e).slice(0, 80)); cells = ["no data", "", "", "", "", "", "", ""]; }
     tr.cells[2].textContent = cells[0]; for (const c of cells.slice(1)) tr.insertCell().textContent = c; const fc = tr.insertCell(); fc.textContent = flags.join("; ") || "ok"; if (flags.length) { fc.className = "bad"; bad++; }
     $("hero").textContent = ++done + " of " + ALL.length * RANGES.length + " checked";
