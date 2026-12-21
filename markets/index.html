@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Markets Chart</title>
+<style>
+:root{--ground:#EDF0F5;--ink:#14171C;--soft:#55585D;--muted:#696C71;--box:#FFFFFF;--line:#9B9EA3;--accent:#1F4FD1;--on:#EDF0F5;--track:#C8CBD0;--grid:#D5D8DD}
+@media (prefers-color-scheme:dark){:root{--ground:#22262E;--ink:#F2F4F7;--soft:#BABCC0;--muted:#A1A4A9;--box:#363A41;--line:#71747A;--accent:#9DBBFF;--on:#22262E;--track:#454950;--grid:#3A3E46}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--ground);color:var(--ink);font:15px/1.3 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:760px;min-height:100%;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 20px max(16px,env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:8px}
+#name{flex:1;color:var(--soft);font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointer}
+.disc{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.disc svg{width:22px;height:22px}
+.disc.busy svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#hero{font-size:44px;font-weight:700;line-height:1.1;margin-top:2px;font-variant-numeric:tabular-nums}
+#facts{font-size:15px;font-weight:500;margin-top:4px;min-height:20px;display:flex;gap:10px;align-items:baseline}
+#facts span+span{color:var(--soft);font-weight:400}
+.bar{display:flex;background:var(--track);border-radius:12px;margin-top:14px}
+.bar button{flex:1;height:44px;border-radius:12px;background:transparent;font-size:14px;font-weight:500;padding:0}
+.bar button[aria-pressed=true],.keys button[aria-pressed=true]{background:var(--accent);color:var(--on);font-weight:700}
+#plot{position:relative;flex:1;min-height:240px;margin-top:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+#plot canvas{position:absolute;inset:0;width:100%;height:100%}
+#tip{position:absolute;top:0;display:none;background:var(--track);border-radius:14px;padding:8px 12px;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+#tip b{display:block;font-size:17px}
+#tip span{font-size:13px}
+#wait{position:absolute;inset:0;display:none;place-items:center;text-align:center;color:var(--soft);background:var(--box);border-radius:16px;padding:16px;font-size:14px}
+.dates{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:4px;min-height:17px}
+.stats{background:var(--box);border-radius:16px;padding:10px 14px;margin-top:10px;font-size:14px}
+.stats div{display:flex;justify-content:space-between;padding:4px 0}
+.stats span{color:var(--soft)}.stats b{font-weight:600;font-variant-numeric:tabular-nums}
+.keys{display:flex;gap:6px;margin-top:12px}
+.keys button{flex:1;height:48px;border-radius:12px;font-size:15px;font-weight:500;padding:0}
+.foot{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
+.foot a{color:var(--ink);border:1px solid var(--ink);border-radius:999px;padding:7px 12px;text-decoration:none;white-space:nowrap;font-weight:500}
+#status{overflow:hidden;text-overflow:ellipsis}
+@media (max-height:560px){.stats{display:none}#hero{font-size:34px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><div id="name"></div>
+    <button class="disc" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button></div>
+  <div id="hero">&nbsp;</div>
+  <div id="facts"></div>
+  <div class="bar" id="ranges"></div>
+  <div id="plot"><canvas id="cv"></canvas><div id="tip"><span></span><b></b></div><div id="wait"></div></div>
+  <div class="dates"><span id="d0"></span><span id="d1"></span></div>
+  <div class="stats" id="stats"></div>
+  <div class="keys" id="series"></div>
+  <div class="foot"><span id="status"></span><a id="src" target="_blank" rel="noopener">Source</a></div>
+</main>
+<script>
+// Markets Chart, the web twin of the Home screen widget: oil, gold, 10-year Treasury, inflation, unemployment; 8 ranges; touch the chart for a point's date and value.
+const BUILD = "markets-r1";
+const DAY = 86400000, PROXY = "https://proxy.myacctfortracking.workers.dev/?url=";
+const S = {
+  oil: { key: "Oil", name: "WTI crude oil", y: "CL=F", f: "DCOILWTICO", d: 2, pre: "$" },
+  gold: { key: "Gold", name: "Gold futures", y: "GC=F", d: 0, pre: "$" },
+  t10: { key: "10Y", name: "10-year Treasury", y: "^TNX", f: "DGS10", d: 2, post: "%" },
+  cpi: { key: "CPI", name: "Inflation, CPI", f: "CPIAUCSL", b: "CUSR0000SA0", tr: "pc1", d: 1, post: "%", monthly: true },
+  job: { key: "Jobs", name: "Unemployment", f: "UNRATE", b: "LNS14000000", d: 1, post: "%", monthly: true },
+};
+const IDS = Object.keys(S), RANGES = ["1D", "5D", "1M", "3M", "YTD", "1Y", "3Y", "5Y"], BACK = { "1D": 1, "5D": 5, "1M": 31, "3M": 92, "1Y": 366, "3Y": 1096, "5Y": 1827 };
+const YQ = { "1D": "range=1d&interval=5m", "5D": "range=5d&interval=30m", "1M": "range=1mo&interval=1d", "3M": "range=3mo&interval=1d", "YTD": "range=ytd&interval=1d", "1Y": "range=1y&interval=1d", "5Y": "range=5y&interval=1wk" };
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+const st = { sel: S[q.get("s")] ? q.get("s") : "oil", rg: RANGES.includes(q.get("r")) ? q.get("r") : "1M", pts: [], src: "", via: "", intra: false, at: 0, tip: null, err: "", seq: 0 };
+const startOf = (rg, now) => rg === "YTD" ? Math.min(Date.UTC(new Date(now).getUTCFullYear(), 0, 1), now - 7 * DAY) : now - BACK[rg] * DAY;
+
+// Each address goes through the owner's proxy first (the sources send no cross-origin permission), then direct as a second try.
+let lastVia = "";
+async function get(url) {
+  let err;
+  for (const [via, u] of [["proxy", PROXY + encodeURIComponent(url)], ["direct", url]]) {
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 12000), r = await fetch(u, { signal: c.signal, cache: "no-store" });
+      clearTimeout(t);
+      if (!r.ok) throw new Error(via + " " + r.status);
+      lastVia = via; return r;
+    } catch (e) { err = new Error(e.name === "AbortError" ? via + " timed out" : String(e.message || e)); }
+  }
+  throw err;
+}
+async function yahoo(s, rg, now) {
+  const qs = YQ[rg] || "period1=" + Math.floor(startOf(rg, now) / 1000) + "&period2=" + Math.floor(now / 1000) + "&interval=1wk";
+  const j = await (await get("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s.y) + "?" + qs)).json();
+  const res = j && j.chart && j.chart.result && j.chart.result[0], ts = res && res.timestamp, cl = res && res.indicators && res.indicators.quote && res.indicators.quote[0] && res.indicators.quote[0].close;
+  if (!Array.isArray(ts) || !Array.isArray(cl)) throw new Error("yahoo shape");
+  return ts.map((t, i) => [t * 1000, cl[i]]).filter(p => p[1] > 0);
+}
+async function fred(s, rg, now) {
+  const short = rg !== "YTD" && BACK[rg] <= 92, from = s.monthly ? Math.min(startOf(rg, now) - 31 * DAY, now - 230 * DAY) : Math.min(startOf(rg, now), now - 14 * DAY);
+  const text = await (await get("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + s.f + "&cosd=" + new Date(from).toISOString().slice(0, 10) + (s.tr ? "&transformation=" + s.tr : ""))).text();
+  const pts = text.split("\n").slice(1).map(l => l.trim().split(",")).map(([d, v]) => [Date.parse(d + "T12:00:00Z"), parseFloat(v)]).filter(p => p[0] > 0 && isFinite(p[1]));
+  if (pts.length < 2) throw new Error("fred empty");
+  return s.monthly ? (short ? pts.slice(-6) : pts) : rg === "1D" ? pts.slice(-2) : rg === "5D" ? pts.slice(-6) : pts;
+}
+async function bls(s, rg, now) {
+  const j = await (await get("https://api.bls.gov/publicAPI/v1/timeseries/data/" + s.b)).json(), rows = j && j.Results && j.Results.series && j.Results.series[0] && j.Results.series[0].data;
+  if (!j || j.status !== "REQUEST_SUCCEEDED" || !Array.isArray(rows)) throw new Error("bls " + String((j && j.status) || "shape").slice(0, 24));
+  let pts = rows.filter(x => /^M(0[1-9]|1[0-2])$/.test(x.period) && isFinite(parseFloat(x.value))).map(x => [Date.UTC(+x.year, +x.period.slice(1) - 1, 1) + DAY / 2, parseFloat(x.value)]).sort((a, b) => a[0] - b[0]);
+  if (s.tr) { const by = new Map(pts); pts = pts.map(([t, v]) => { const d = new Date(t), y = by.get(Date.UTC(d.getUTCFullYear() - 1, d.getUTCMonth(), 1) + DAY / 2); return y ? [t, (v / y - 1) * 100] : null; }).filter(Boolean); }
+  const short = rg !== "YTD" && BACK[rg] <= 92; pts = short ? pts.slice(-6) : pts.filter(p => p[0] >= startOf(rg, now) - 31 * DAY);
+  if (pts.length < 2) throw new Error("bls empty");
+  return pts;
+}
+const mem = new Map(), keep = { get(k) { if (mem.has(k)) return mem.get(k); try { const v = JSON.parse(localStorage.getItem("mk:" + k)); if (v) mem.set(k, v); return v; } catch (e) { return null; } }, set(k, v) { mem.set(k, v); try { localStorage.setItem("mk:" + k, JSON.stringify(v)); } catch (e) {} } };
+async function series(id, rg, fresh) {
+  const s = S[id], now = Date.now(), k = id + rg, c = keep.get(k), intra = !!s.y && BACK[rg] <= 5, ttl = s.monthly ? 12 * 3600000 : intra ? 5 * 60000 : 30 * 60000;
+  if (c && !fresh && now - c.at < ttl) return c;
+  const ways = [s.y && ["Yahoo Finance", "y", () => yahoo(s, rg, now)], s.f && ["FRED", "f", () => fred(s, rg, now)], s.b && ["BLS", "b", () => bls(s, rg, now)]].filter(Boolean), errs = [];
+  for (const [name, src, run] of ways) {
+    try { const pts = await run(); if (pts.length < 2) throw new Error(name + " empty"); const v = { at: now, src, via: lastVia, intra: intra && src === "y", pts: pts.map(([t, x]) => [t, +x.toFixed(4)]) }; keep.set(k, v); return v; }
+    catch (e) { errs.push(name + ": " + String(e.message || e)); }
+  }
+  if (c) return Object.assign({}, c, { stale: errs.join("; ") });
+  throw new Error(errs.join("; ") || "no data");
+}
+
+// VIEW
+const fmtOf = s => { const nf = new Intl.NumberFormat(undefined, { minimumFractionDigits: s.d, maximumFractionDigits: s.d }); return v => (s.pre || "") + nf.format(v) + (s.post || ""); };
+const when = (t, s) => new Intl.DateTimeFormat(undefined, st.intra ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : s.monthly ? { month: "short", year: "numeric", timeZone: "UTC" } : ["1Y", "3Y", "5Y"].includes(st.rg) ? { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(t));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const cv = $("cv"), plot = $("plot"), tipBox = $("tip");
+let geo = null;
+function draw() {
+  const s = S[st.sel], fmt = fmtOf(s), pts = st.pts, W = plot.clientWidth, H = plot.clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (pts.length < 2) { geo = null; tipBox.style.display = "none"; return; }
+  const vals = pts.map(p => p[1]), lo0 = Math.min(...vals), hi0 = Math.max(...vals), pad = (hi0 - lo0) * 0.08 || Math.abs(hi0) * 0.01 || 1, lo = lo0 - pad, hi = hi0 + pad;
+  const L = 6, R = W - 6, T = 10, B = H - 8, x = i => L + (R - L) * i / (pts.length - 1), y = v => B - (B - T) * (v - lo) / (hi - lo);
+  geo = { L, R, n: pts.length, x, y };
+  g.font = "12px system-ui,Roboto,sans-serif"; g.textBaseline = "bottom"; g.textAlign = "right";
+  for (const v of [hi0, (hi0 + lo0) / 2, lo0]) { g.strokeStyle = css("--grid"); g.lineWidth = 1; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(R, y(v)); g.stroke(); g.fillStyle = css("--muted"); g.fillText(fmt(v), R, y(v) - 2); }
+  const accent = css("--accent"), path = new Path2D(); pts.forEach((p, i) => i ? path.lineTo(x(i), y(p[1])) : path.moveTo(x(i), y(p[1])));
+  const fill = new Path2D(path); fill.lineTo(R, B); fill.lineTo(L, B); fill.closePath();
+  const grad = g.createLinearGradient(0, T, 0, B); grad.addColorStop(0, accent + "40"); grad.addColorStop(1, accent + "00"); g.fillStyle = grad; g.fill(fill);
+  g.strokeStyle = accent; g.lineWidth = 2.5; g.lineJoin = "round"; g.lineCap = "round"; g.stroke(path);
+  const i = st.tip == null ? pts.length - 1 : st.tip, px = x(i), py = y(pts[i][1]);
+  if (st.tip != null) { g.strokeStyle = css("--line"); g.lineWidth = 1; g.beginPath(); g.moveTo(px, T); g.lineTo(px, B); g.stroke(); }
+  g.fillStyle = accent + "50"; g.beginPath(); g.arc(px, py, 10, 0, 7); g.fill(); g.fillStyle = accent; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill();
+  if (st.tip == null) { tipBox.style.display = "none"; return; }
+  tipBox.firstElementChild.textContent = when(pts[i][0], s); tipBox.lastElementChild.textContent = fmt(pts[i][1]); tipBox.style.display = "block";
+  const tw = tipBox.offsetWidth; tipBox.style.left = Math.max(0, Math.min(W - tw, px < W / 2 ? px + 14 : px - tw - 14)) + "px";
+}
+function paint() {
+  const s = S[st.sel], fmt = fmtOf(s), pts = st.pts, live = pts.length > 1;
+  document.title = s.key + " " + st.rg + " \u00B7 Markets Chart"; $("name").textContent = s.name;
+  for (const b of $("ranges").children) b.setAttribute("aria-pressed", b.dataset.v === st.rg);
+  for (const b of $("series").children) b.setAttribute("aria-pressed", b.dataset.v === st.sel);
+  const url = { y: "https://finance.yahoo.com/quote/" + encodeURIComponent(s.y || ""), b: "https://data.bls.gov/timeseries/" + s.b, f: "https://fred.stlouisfed.org/series/" + s.f }[st.src || (s.y ? "y" : "f")], srcName = { y: "Yahoo Finance", b: "BLS", f: "FRED" }[st.src || (s.y ? "y" : "f")];
+  $("src").href = url; $("src").textContent = srcName + " \u2197";
+  $("wait").style.display = live ? "none" : "grid";
+  if (!live) { $("hero").textContent = st.err ? "No data now" : "Getting data"; $("facts").textContent = ""; $("d0").textContent = $("d1").textContent = ""; $("stats").innerHTML = ""; $("wait").textContent = st.err || s.key + " \u00B7 " + st.rg; $("status").textContent = BUILD; draw(); return; }
+  const vals = pts.map(p => p[1]), first = vals[0], last = vals[vals.length - 1], diff = s.post ? last - first : (last / first - 1) * 100, sign = +diff.toFixed(2) > 0 ? "+" : +diff.toFixed(2) < 0 ? "\u2212" : "";
+  $("hero").textContent = fmt(last);
+  const note = s.monthly && st.rg !== "YTD" && BACK[st.rg] <= 92 ? "last " + pts.length + " months" : "";
+  $("facts").innerHTML = "<span></span><span></span>"; $("facts").children[0].textContent = sign + Math.abs(diff).toFixed(2) + (s.post ? " pt " : "% ") + (sign === "+" ? "\u2191" : sign ? "\u2193" : ""); $("facts").children[1].textContent = note;
+  $("d0").textContent = when(pts[0][0], s); $("d1").textContent = when(pts[pts.length - 1][0], s);
+  $("stats").innerHTML = ""; for (const [n, v] of [["Start", first], ["High", Math.max(...vals)], ["Low", Math.min(...vals)]]) { const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("b"); a.textContent = n; b.textContent = fmt(v); d.append(a, b); $("stats").append(d); }
+  const mins = Math.round((Date.now() - st.at) / 60000), age = mins < 2 ? "just now" : mins < 90 ? mins + " min ago" : Math.round(mins / 60) + " h ago";
+  $("status").textContent = (st.err ? "Old copy: " + st.err : srcName + " via " + (st.via || "cache") + " \u00B7 " + age) + " \u00B7 " + BUILD;
+  draw();
+}
+async function show(fresh) {
+  const seq = ++st.seq, id = st.sel, rg = st.rg; st.tip = null;
+  history.replaceState(null, "", "?s=" + id + "&r=" + rg);
+  const c = keep.get(id + rg); if (c) Object.assign(st, { pts: c.pts, src: c.src, via: "cache", intra: c.intra, at: c.at, err: "" }); else Object.assign(st, { pts: [], src: "", err: "" });
+  paint(); $("refresh").classList.add("busy");
+  try { const v = await series(id, rg, fresh); if (seq !== st.seq) return; Object.assign(st, { pts: v.pts, src: v.src, via: v.via, intra: v.intra, at: v.at, err: v.stale || "" }); }
+  catch (e) { if (seq !== st.seq) return; Object.assign(st, { pts: [], err: String(e.message || e).slice(0, 160) }); }
+  $("refresh").classList.remove("busy"); paint();
+}
+for (const r of RANGES) { const b = document.createElement("button"); b.textContent = r; b.dataset.v = r; b.onclick = () => { st.rg = r; show(false); }; $("ranges").append(b); }
+for (const id of IDS) { const b = document.createElement("button"); b.textContent = S[id].key; b.dataset.v = id; b.onclick = () => { st.sel = id; show(false); }; $("series").append(b); }
+$("refresh").onclick = () => show(true);
+const pick = e => { if (!geo) return; const r = plot.getBoundingClientRect(), i = Math.round((e.clientX - r.left - geo.L) / (geo.R - geo.L) * (geo.n - 1)); st.tip = Math.max(0, Math.min(geo.n - 1, i)); draw(); };
+let down = false, moved = false, wasOpen = false;
+plot.addEventListener("pointerdown", e => { down = true; moved = false; wasOpen = st.tip != null; try { plot.setPointerCapture(e.pointerId); } catch (x) {} pick(e); });
+plot.addEventListener("pointermove", e => { if (down || e.pointerType === "mouse") { moved = moved || down; pick(e); } });
+plot.addEventListener("pointerup", () => { down = false; });
+plot.addEventListener("pointercancel", () => { down = false; });
+plot.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { st.tip = null; draw(); } });
+document.addEventListener("pointerdown", e => { if (!plot.contains(e.target) && st.tip != null) { st.tip = null; draw(); } });
+addEventListener("resize", draw);
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change", draw);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - st.at > 5 * 60000) show(false); });
+show(false);
+</script>
+</body>
+</html>
