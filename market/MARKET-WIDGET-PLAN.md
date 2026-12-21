@@ -1,6 +1,7 @@
 # Markets Chart (web) — plan and record
 
-Page: `markets/index.html` → https://acmeproducts.github.io/stuff/markets/
+Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/market/market-widget.html
+(until r4: `markets/index.html`; that address now only forwards here)
 
 ## r1 — 2026-12-21
 
@@ -19,3 +20,13 @@ Page: `markets/index.html` → https://acmeproducts.github.io/stuff/markets/
 
 - **Live check of r2 (cloud browser, real data):** all five series loaded: oil, gold, 10Y via Yahoo through the proxy; CPI and unemployment from the site copy.
 - **Change:** the chart area is named for screen readers (also lets the tap be tested).
+
+## r4 — 2026-12-21
+
+- **Owner reported:** "CPI and Jobs do not show correct data until ytd. Tapping label doesn't launch HTML I would prefer another name besides index.html ... the full qualified url is https://acmeproducts.github.io/stuff/market/market-widget.html".
+- **Cause, ranges (fact, from the code):** for the two monthly series, 1D, 5D, 1M and 3M all drew the same last 6 months, whatever the range said.
+- **Change, ranges:** a monthly series has no day or week. 1D, 5D and 1M now show the latest month against the month before (2 points); 3M shows the last 3 months of change (4 points). The note reads "monthly data · over N mo". Open assumption, the owner can override: the other choice is to switch these four keys off for CPI and Jobs.
+- **Change, address:** the page moved from `markets/index.html` to `market/market-widget.html`; the plan moved with it. The widget's label link points at the new address.
+- **Graveyard:** `markets/index.html` as the page. It stays only as a forward to the new address (keeps `?s=&r=`), so an older widget version's link still lands. The last-6-months window for short ranges is removed.
+- **Label tap (fact):** the owner's screenshots show the label with no arrow beside it; the current widget version draws one. The phone is still running a version from before the link was added. The cause of that is not proven (theory: the update waits for Allow or Update on the widget's card in Claude).
+- **Cache:** saved copies use a new key (`mk4:`), so old 6-month copies are not shown.
