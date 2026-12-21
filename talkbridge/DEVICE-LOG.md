@@ -1,11 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-21T21:48:48Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-21T21:49:20Z, every 30s. Newest at the bottom.
 
 ```
-03:42:34.293 [android-flz] listen_open {"room":"9a0c161b-muzk40n7fj4d34"}
-03:42:34.293 [android-flz] cr3_lane_open {"room":"9a0c161b-muzk40n7fj4d34","explicit":false}
-03:42:34.339 [android-flz] storage_write_failed {"key":"tba_rooms","e":"QuotaExceededError","bytes":11903}
 03:42:34.340 [android-flz] storage_estimate {"usage":9529392887,"quota":20266811127}
 03:42:34.459 [android-flz] listen_open {"room":"31af0eb5-mw4n3f6r4k16dd"}
 03:42:34.459 [android-flz] cr3_lane_open {"room":"31af0eb5-mw4n3f6r4k16dd","explicit":false}
@@ -4002,4 +3999,7 @@ Both handsets write here. Drained 2026-12-21T21:48:48Z, every 30s. Newest at the
 21:21:20.832 [android-uc7] relay_err {}
 21:21:20.832 [android-uc7] relay_close {"code":1006}
 21:21:20.832 [android-uc7] net_relay_closed {"code":1006,"livedMs":32376,"hidden":false}
-21:21:21.432 [android-uc7] v2_retry {"n":2,"ms":600,"why":"close"}```
+21:21:21.432 [android-uc7] v2_retry {"n":2,"ms":600,"why":"close"}
+21:49:09.358 [android-uc7] relay_open {"room":"cf44a79a-mxuaq61lsgql89"}
+21:49:09.359 [android-uc7] cr3_lane_open {"room":"cf44a79a-mxuaq61lsgql89","explicit":true}
+21:49:09.383 [android-uc7] pr3_dot {"others":0,"dropped":1}```
