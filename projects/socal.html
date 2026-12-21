@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SoCal Tape Maker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; line-height: 1.35; padding-bottom: 90px; }
+  main { max-width: 760px; margin: 0 auto; padding: 14px; }
+  h1 { font-size: 1.3rem; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  select, input[type="text"], button, .btn { font: inherit; min-height: 44px; border-radius: 8px; }
+  select, input[type="text"] { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; background: #fff; margin-bottom: 8px; }
+  button, .btn { border: none; background: #2563eb; color: #fff; font-weight: 600; padding: 8px 14px; cursor: pointer; }
+  .btn { display: inline-block; text-decoration: none; line-height: 28px; }
+  button.alt { background: #334155; }
+  button:disabled { opacity: .45; }
+  ul { list-style: none; }
+  li label { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px; margin-bottom: 6px; min-height: 52px; }
+  li input { width: 22px; height: 22px; flex: none; }
+  li small { display: block; color: #64748b; }
+  li small.found { color: #15803d; }
+  li.miss small.found { color: #b91c1c; }
+  .bar { position: fixed; bottom: 0; left: 0; right: 0; background: #1e293b; color: #fff; padding: 10px 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  #status { font-size: .9rem; color: #475569; margin: 6px 0 10px; min-height: 1.3em; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>SoCal Tape Maker</h1><button id="login" class="alt">Sign in to Spotify</button></header>
+  <div id="status"></div>
+
+  <section id="pickView">
+    <select id="day" aria-label="Day"></select>
+    <input type="text" id="filter" placeholder="Filter by artist, title or album">
+    <ul id="list"></ul>
+  </section>
+
+  <section id="tapeView" hidden>
+    <ul id="tape"></ul>
+    <select id="target" aria-label="Playlist"><option value="">New playlist</option></select>
+    <input type="text" id="name" maxlength="100" aria-label="New playlist name">
+    <button id="make">Make tape</button>
+    <button id="clear" class="alt">Empty the tape</button>
+    <p id="done" hidden><a class="btn" href="cassette.html">Open cassette</a> then search <b>#playlist</b>.</p>
+  </section>
+</main>
+<div class="bar"><span id="count">0 songs on the tape</span><button id="switch">Review tape</button></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const DATA = local ? 'socal/data/' : 'https://raw.githubusercontent.com/acmeproducts/stuff/main/projects/socal/data/';
+  const SP_ID = '061da0d2063a4985a6cf0da751222537';   // same Spotify app as cassette
+  const SP_SCOPE = 'playlist-modify-private playlist-modify-public playlist-read-private playlist-read-collaborative user-read-private';
+  const REDIRECT = location.origin + location.pathname;
+  const API = 'https://api.spotify.com/v1';
+
+  // Some phones do not keep localStorage (see cassette), so small values also go in a cookie.
+  const store = {
+    mem: {},
+    get(k) {
+      if (k in this.mem) return this.mem[k];
+      let t = null;
+      try { t = localStorage.getItem(k); } catch {}
+      if (t == null) t = decodeURIComponent((document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]*)')) || [])[1] || '') || null;
+      try { return t == null ? null : JSON.parse(t); } catch { return null; }
+    },
+    set(k, v) {
+      this.mem[k] = v;
+      const t = JSON.stringify(v), enc = encodeURIComponent(t);
+      try { localStorage.setItem(k, t); } catch {}
+      if (enc.length < 3800) document.cookie = `${k}=${enc};path=/;max-age=2592000;SameSite=Lax`;
+    },
+    del(k) {
+      delete this.mem[k];
+      try { localStorage.removeItem(k); } catch {}
+      document.cookie = `${k}=;path=/;max-age=0`;
+    }
+  };
+
+  let dayTracks = [];
+  let tape = store.get('socal_tape') || [];      // songs collected across days
+  const keyOf = t => (t.artist + '|' + t.title).toLowerCase();
+  const say = m => { $('status').textContent = m; };
+
+  function row(t, on, sub) {
+    const li = document.createElement('li');
+    li.innerHTML = '<label><input type="checkbox"><span><b></b><small></small></span></label>';
+    li.querySelector('input').checked = on;
+    li.querySelector('input').dataset.key = keyOf(t);
+    li.querySelector('b').textContent = t.title;
+    li.querySelector('small').textContent = sub;
+    return li;
+  }
+
+  const clock = played => {
+    const [h, m] = played.slice(11, 16).split(':').map(Number);
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  };
+
+  function renderDay() {
+    const q = $('filter').value.trim().toLowerCase();
+    const on = new Set(tape.map(keyOf));
+    const seen = new Set();
+    const rows = dayTracks.filter(t => {
+      const k = keyOf(t);
+      if (seen.has(k)) return false;          // repeat plays appear once
+      seen.add(k);
+      return !q || (t.artist + ' ' + t.title + ' ' + t.album).toLowerCase().includes(q);
+    });
+    $('list').replaceChildren(...rows.map(t => row(t, on.has(keyOf(t)), `${t.artist} · ${clock(t.played)}`)));
+  }
+
+  function renderTape() {
+    $('tape').replaceChildren(...tape.map(t => {
+      const li = row(t, true, t.artist);
+      if (t.match !== undefined) {
+        const found = document.createElement('small');
+        found.className = 'found';
+        found.textContent = t.match ? `Spotify: ${t.match.label}` : 'Not found on Spotify, will be skipped';
+        li.querySelector('span').append(found);
+        if (!t.match) li.className = 'miss';
+      }
+      return li;
+    }));
+    updateCount();
+  }
+
+  function updateCount() {
+    $('count').textContent = `${tape.length} song${tape.length === 1 ? '' : 's'} on the tape`;
+    $('make').disabled = !tape.length;
+  }
+
+  function saveTape() { store.set('socal_tape', tape); updateCount(); }
+
+  function toggle(t, on) {
+    const k = keyOf(t);
+    tape = tape.filter(x => keyOf(x) !== k);
+    if (on) tape.push({ artist: t.artist, title: t.title });
+    $('done').hidden = true;
+    saveTape();
+  }
+
+  async function loadDay() {
+    say('Loading...');
+    const res = await fetch(`${DATA}${$('day').value}.json`);
+    if (!res.ok) return say(`Could not load that day (${res.status}).`);
+    dayTracks = await res.json();
+    say(`${dayTracks.length} plays`);
+    renderDay();
+  }
+
+  async function loadDays() {
+    const res = await fetch(DATA + 'index.json', { cache: 'no-store' });
+    if (!res.ok) return say('No playlists have been collected yet.');
+    const days = await res.json();
+    days.forEach(d => $('day').add(new Option(
+      new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }), d)));
+    await loadDay();
+  }
+
+  // ---- Spotify ----
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const signedIn = () => !!store.get('socal_sp_tok');
+  const showLogin = () => { $('login').textContent = signedIn() ? 'Sign out' : 'Sign in to Spotify'; };
+
+  async function login() {
+    const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
+    const state = b64(crypto.getRandomValues(new Uint8Array(12)));
+    store.set('socal_sp_ver', { verifier, state });
+    const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+      client_id: SP_ID, response_type: 'code', redirect_uri: REDIRECT, scope: SP_SCOPE,
+      code_challenge_method: 'S256', code_challenge: challenge, state });
+  }
+
+  async function tokenRequest(params) {
+    const res = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: SP_ID, ...params }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error_description || `Spotify sign-in failed (${res.status})`);
+    store.set('socal_sp_tok', { access: j.access_token, refresh: j.refresh_token || params.refresh_token, until: Date.now() + (j.expires_in - 60) * 1000 });
+    showLogin();
+  }
+
+  async function finishLogin() {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('code') && !q.has('error')) return;
+    history.replaceState(null, '', REDIRECT);
+    const saved = store.get('socal_sp_ver');
+    store.del('socal_sp_ver');
+    if (q.has('error')) return say('Spotify sign-in cancelled.');
+    if (!saved || saved.state !== q.get('state')) return say('Sign-in did not match this browser. Tap Sign in again.');
+    await tokenRequest({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: REDIRECT, code_verifier: saved.verifier });
+    say('Signed in to Spotify.');
+  }
+
+  async function api(method, path, body, tries = 0) {
+    let tok = store.get('socal_sp_tok');
+    if (!tok) throw new Error('Sign in to Spotify first.');
+    if (Date.now() > tok.until) { await tokenRequest({ grant_type: 'refresh_token', refresh_token: tok.refresh }); tok = store.get('socal_sp_tok'); }
+    const res = await fetch(API + path, {
+      method,
+      headers: { Authorization: 'Bearer ' + tok.access, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 429 && tries < 4) {
+      await new Promise(r => setTimeout(r, (Number(res.headers.get('Retry-After')) || 2) * 1000));
+      return api(method, path, body, tries + 1);
+    }
+    if (res.status === 401) { store.del('socal_sp_tok'); showLogin(); throw new Error('Spotify sign-in expired. Sign in again.'); }
+    if (!res.ok) throw new Error(`Spotify refused (${res.status}) at ${path.split('?')[0]}`);
+    return res.json().catch(() => ({}));
+  }
+
+  const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '');
+  const bare = s => s.replace(/\s*[(\[].*?[)\]]/g, '').replace(/\s+(ft|feat)\.?\s.*$/i, '').trim() || s;
+
+  // Accept a result only when both the artist and the title agree; never guess.
+  function agrees(t, item) {
+    const want = plain(t.artist), title = plain(bare(t.title)), got = plain(bare(item.name));
+    const artistOk = item.artists.some(a => { const n = plain(a.name); return n && (want.includes(n) || n.includes(want)); });
+    return artistOk && !!got && (got.startsWith(title) || title.startsWith(got));
+  }
+
+  async function findOnSpotify(t) {
+    const quote = s => s.replace(/"/g, '');
+    for (const q of [`track:"${quote(bare(t.title))}" artist:"${quote(t.artist)}"`, `${t.artist} ${bare(t.title)}`]) {
+      const j = await api('GET', '/search?' + new URLSearchParams({ q, type: 'track', limit: '5' }));
+      const hit = (j.tracks?.items || []).find(i => agrees(t, i));
+      if (hit) return { uri: hit.uri, label: `${hit.name} · ${hit.artists.map(a => a.name).join(', ')}` };
+    }
+    return null;
+  }
+
+  async function loadPlaylists() {
+    if (!signedIn() || $('target').options.length > 1) return;
+    const me = await api('GET', '/me');
+    let path = '/me/playlists?limit=50';
+    for (let page = 0; page < 4 && path; page++) {
+      const j = await api('GET', path);
+      (j.items || []).filter(p => p && p.owner?.id === me.id).forEach(p => $('target').add(new Option('Add to: ' + p.name, p.id)));
+      path = j.next ? j.next.replace(API, '') : '';
+    }
+  }
+
+  let busy = false;
+  async function make() {
+    if (busy) return;
+    if (!signedIn()) return login();
+    busy = true;
+    $('make').disabled = true;
+    try {
+      // First tap matches and shows the result; the second tap creates.
+      const unchecked = tape.filter(t => t.match === undefined);
+      if (unchecked.length) {
+        for (const [i, t] of unchecked.entries()) {
+          say(`Finding songs on Spotify ${i + 1} of ${unchecked.length}...`);
+          t.match = await findOnSpotify(t);
+        }
+        saveTape(); renderTape();
+        const found = tape.filter(t => t.match).length;
+        say(`Found ${found} of ${tape.length}. Check the list, then tap Make tape again.`);
+        return;
+      }
+      const uris = tape.filter(t => t.match).map(t => t.match.uri);
+      if (!uris.length) return say('None of these songs were found on Spotify.');
+      let id = $('target').value;
+      const name = $('name').value.trim() || 'SoCal tape';
+      if (!id) {
+        id = (await api('POST', '/me/playlists', { name, public: false, description: 'Made from The SoCal Sound playlist' })).id;
+        // remember it straight away, so a retry adds to it instead of making a second one
+        $('target').add(new Option('Add to: ' + name, id, false, true));
+      }
+      for (let i = 0; i < uris.length; i += 100) await api('POST', `/playlists/${id}/items`, { uris: uris.slice(i, i + 100) });
+      say(`Done: ${uris.length} songs are in your Spotify playlist.`);
+      tape = []; saveTape(); renderTape();
+      $('done').hidden = false;
+    } catch (err) {
+      say(err.message);
+    } finally {
+      busy = false;
+      updateCount();
+    }
+  }
+
+  // ---- wiring ----
+  $('list').addEventListener('change', e => {
+    const t = dayTracks.find(x => keyOf(x) === e.target.dataset.key);
+    if (t) toggle(t, e.target.checked);
+  });
+  $('tape').addEventListener('change', e => {
+    const t = tape.find(x => keyOf(x) === e.target.dataset.key);
+    if (t) { toggle(t, false); renderTape(); renderDay(); }
+  });
+  $('day').addEventListener('change', loadDay);
+  $('filter').addEventListener('input', renderDay);
+  $('make').addEventListener('click', make);
+  $('clear').addEventListener('click', () => {
+    if (!tape.length || !confirm('Take every song off the tape?')) return;
+    tape = []; saveTape(); renderTape(); renderDay();
+  });
+  $('switch').addEventListener('click', () => {
+    const toTape = $('tapeView').hidden;
+    $('tapeView').hidden = !toTape;
+    $('pickView').hidden = toTape;
+    $('switch').textContent = toTape ? 'Back to songs' : 'Review tape';
+    if (toTape) {
+      if (!$('name').value) $('name').value = 'SoCal tape ' + new Date().toISOString().slice(0, 10);
+      renderTape();
+      loadPlaylists().catch(err => say(err.message));
+    } else renderDay();
+    scrollTo(0, 0);
+  });
+  $('login').addEventListener('click', () => {
+    if (!signedIn()) return login();
+    store.del('socal_sp_tok'); showLogin();
+  });
+
+  showLogin();
+  updateCount();
+  loadDays().then(finishLogin).catch(err => say(err.message));
+})();
+</script>
+</body>
+</html>

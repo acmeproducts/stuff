@@ -1,0 +1,27 @@
+# SoCal Tape Maker — plan and record
+Files of this project: `projects/socal.html`, `projects/socal.md`, `projects/socal/`,
+`.github/scripts/socal-collect.ps1`, `.github/workflows/socal-playlist.yml`.
+Cassette is not changed: it plays the finished Spotify playlist (`#playlist`).
+
+## Owner direction (2026-12-21)
+- Standalone curating page; real Spotify playlists; cassette uses them as normal.
+- Hosting order: GitHub first, Cloudflare second, otherwise drop the project.
+- PC relay and bookmark button: ruled out.
+
+## How it works
+1. A GitHub job runs every 3 hours and saves the station's public playlist, one JSON file per day.
+2. `socal.html` reads those files, collects ticked songs across days, matches them on Spotify,
+   and creates a private playlist or adds to one of the owner's.
+
+## Owner setup (once)
+Add `https://acmeproducts.github.io/stuff/projects/socal.html` to the Spotify app's redirect addresses.
+
+## Checked 2026-12-21 (lab only)
+- Collector on a Windows PC, 8 days: 2026-12-20 gave 317 tracks.
+- Page at phone size with a stand-in for Spotify: picking across two days, a rate-limit retry,
+  a song with no match, nothing created before the second tap, no sideways scroll.
+
+## Not checked
+- Whether the station's site answers GitHub's servers. If it refuses, move collection to Cloudflare.
+- Real Spotify sign-in, search and playlist creation.
+- A real phone.
