@@ -21,7 +21,11 @@ Add `https://acmeproducts.github.io/stuff/projects/socal.html` to the Spotify ap
 - Page at phone size with a stand-in for Spotify: picking across two days, a rate-limit retry,
   a song with no match, nothing created before the second tap, no sideways scroll.
 
+## Checked live 2026-12-21
+- The first GitHub run succeeded: the station answers GitHub's servers, so Cloudflare is not needed.
+- The page on GitHub Pages loads the collected days (2026-12-19 to 2026-12-21).
+
 ## Not checked
-- Whether the station's site answers GitHub's servers. If it refuses, move collection to Cloudflare.
+- The 3-hourly schedule (only a manual run so far).
 - Real Spotify sign-in, search and playlist creation.
 - A real phone.
