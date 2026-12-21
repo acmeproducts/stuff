@@ -48,3 +48,9 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **Time axis (fact, from the code):** the eight sources have different timestamps, so the chart uses one shared grid built from the daily/intraday lines. The two monthly lines (CPI, unemployment) are carried across it at their last published value.
 - **Diagnostics:** the bottom line reads "N of 8 loaded" and names any line that failed, with its error. One failed source does not block the others.
 - **Checks before push (lab: Chrome at 384×824 touch, dark and light, stand-in price data, real site copies for CPI and unemployment): 46 of 46 passed** — all 8 ranges load 8 of 8; S&P value equals price ÷ prior-year close − 1; oil and gold on the dollar axis, the rest on percent; touch changes the date and chip values; chip tap hides a line; one index down leaves 7 drawn and named; the five single charts still load; no script errors; no sideways scroll. Not yet covered by the lab: real Yahoo answers for the three index symbols through the proxy (checked live after push, see next entry).
+
+## r7 — 2026-12-21
+
+- **Live check of r6 (cloud browser, real data, All · YTD):** 8 of 8 loaded. Oil $81.53, gold $3,655, 10Y 5.01%, CPI 3.7%, unemployment 4.0%, Nasdaq +7.1%, Dow +3.1%, S&P +6.7% since the year's start. Not confirmed on the owner's phone.
+- **Found:** while the lines were still arriving the bottom line read "1 of 8 loaded · missing Gold, 10Y…", which reads as a failure.
+- **Change:** during loading it reads "N of 8 loaded · getting the rest"; "missing" appears only after loading ends.

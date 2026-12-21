@@ -66,7 +66,7 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
 <script>
 // Markets Chart, the web twin of the Home screen widget: oil, gold, 10-year Treasury, inflation, unemployment; 8 ranges; touch the chart for a point's date and value.
 // "All" draws the five together with Nasdaq, Dow and S&P 500: dollars on the left axis (log), percent on the right; the three indexes as % change since the last close of the prior year.
-const BUILD = "market-widget-r6";
+const BUILD = "market-widget-r7";
 const DAY = 86400000, PROXY = "https://proxy.myacctfortracking.workers.dev/?url=";
 const S = {
   oil: { key: "Oil", name: "WTI crude oil", y: "CL=F", f: "DCOILWTICO", d: 2, pre: "$" },
@@ -234,7 +234,7 @@ function paintAll() {
   if (!live) { $("hero").textContent = st.err ? "No data now" : "Getting data"; $("d0").textContent = $("d1").textContent = ""; $("wait").textContent = st.err || "All \u00B7 " + st.rg; $("status").textContent = BUILD; draw(); return; }
   $("d0").textContent = when(a.grid[0], {}); $("d1").textContent = when(a.grid[n - 1], {});
   const bad = a.lines.filter(l => !l.pts), mins = Math.round((Date.now() - st.at) / 60000), age = mins < 2 ? "just now" : mins < 90 ? mins + " min ago" : Math.round(mins / 60) + " h ago";
-  $("status").textContent = (ALL.length - bad.length) + " of " + ALL.length + " loaded" + (bad.length ? " \u00B7 missing " + bad.map(l => S[l.id].key + (l.err ? " (" + l.err.slice(0, 60) + ")" : "")).join(", ") : "") + " \u00B7 " + age + " \u00B7 " + BUILD;
+  $("status").textContent = (ALL.length - bad.length) + " of " + ALL.length + " loaded" + ($("refresh").classList.contains("busy") ? " \u00B7 getting the rest" : bad.length ? " \u00B7 missing " + bad.map(l => S[l.id].key + (l.err ? " (" + l.err.slice(0, 60) + ")" : "")).join(", ") : "") + " \u00B7 " + age + " \u00B7 " + BUILD;
   draw();
 }
 function paint() {
@@ -263,7 +263,7 @@ async function showAll(fresh) {
   history.replaceState(null, "", "?s=all&r=" + rg);
   for (const id of ALL) { got[id] = keep.get(id + rg); if (S[id].idx) base[id] = keep.get(baseKey(id)); }
   st.all = buildAll(got, base); st.err = ""; st.at = Math.min(...ALL.map(id => (got[id] && got[id].at) || Date.now()));
-  paint(); $("refresh").classList.add("busy");
+  $("refresh").classList.add("busy"); paint();
   const fail = e => ({ err: String(e.message || e) });
   await Promise.all(ALL.flatMap(id => [once(id, rg, fresh).catch(fail).then(v => { got[id] = v; }), S[id].idx ? baseOf(id, fresh).catch(() => 0).then(v => { base[id] = v; }) : null]));
   if (seq !== st.seq) return;
