@@ -1,5 +1,5 @@
-<!-- TALKBRIDGE-PLAN v21.132.0 -->
-# TALKBRIDGE MASTER PLAN v21.132.0
+<!-- TALKBRIDGE-PLAN v21.133.0 -->
+# TALKBRIDGE MASTER PLAN v21.133.0
 
 **Location:** `talkbridge/TALKBRIDGE-PLAN-v9.md` in `acmeproducts/stuff`.
 **Owner:** Confi — sole decision-maker, runs every device gate.
@@ -151,7 +151,8 @@ the directory release and IndexedDB each moved one turn later; nothing was dropp
 | 30·pre-base | byte-identical snapshot of accepted 29·post-ship | **BANKED 2026-10-22 BY REFERENCE** — the accepted `talkbridge-app/bridge-turn29-post-ship.html` (sha `c1c417e21dd1`), immutable under §0c; 30·base's assembler sha-checks it | — |
 | 30·base | **THE VIDEO BOX (§7.22)** — owner 2026-10-22: "it should be the tall 9:16 that's draggable"; then the strip you pull down (2026-10-27) | **ACCEPTED 2026-11-11 · candidate 4 · sha `a4155be904a9` · tb-sw5.js · relay v6.17 (owner: "video approved")** — the strip you pull down (VB-2), the camera back after dictation (CV-1), the room's name to the microphone (NM-1), the Android strip teal; Jenny's instance with it. Candidate history: c1 rejected (G77); c2 tested (three findings → c3); c3 "works … not crazy about it" (G79) → c4 (§7.22; changelog v21.111.0–v21.117.0) | **https://acmeproducts.github.io/stuff/talkbridge-app/bridge-turn30-base.html** (the folder's face forwards here) · Jenny: …/bridge-turn30-base-jenny.html |
 | 30·pre-ship | **chats in IndexedDB — TS-1 (§7.24)**; input: accepted 30·base | **ACCEPTED 2026-11-16 · candidate 1 · sha `4dddf3c35284` · tb-sw5.js · relay v6.17 (owner: "it seems to test alright")** — chats move from localStorage to IndexedDB under an in-memory copy; device run: both phones mode idb, no failures (v21.121.0) | **https://acmeproducts.github.io/stuff/talkbridge-app/bridge-turn30-pre-ship.html** |
-| 30·ship | beta readiness (moved from 30·pre-ship, owner 2026-10-27) — **seven separate fixes (§7.25)**: B-11 build labels, B-9 (a) room card X, (b) camera-off icon, (c) rail unread, (d) ring on screen, (e) a tap during a call, B-12 creator-rights key | **CANDIDATE 5 · BUILT 2026-12-03 · relay v6.17 (unchanged) · tb-sw5.js (unchanged) — c4 plus TP-1 (transcription waits while the app is away and comes back with it; the key banner only for a key) and SG-1 (a sentence ends after a second of silence and goes out whole); awaiting the owner's two-phone device gate (c4's checks + the c5 voice checks) and the language sweep** | **https://acmeproducts.github.io/stuff/talkbridge-app/bridge-turn30-ship.html** |
+| 30·pre-ship-h1 | **LIVE HOTFIX — complete key sets (§7.27)**; input: accepted 30·pre-ship | **LIVE 2026-12-19 by owner order ("I don't mean it next I mean it live") · `bridge-turn30-pre-ship-h1.html` = the accepted 30·pre-ship page + KC-1 · tb-sw5.js · relay v6.17 (both unchanged)** — the folder's face (index.html) forwards here; `bridge-turn30-pre-ship.html` is a forwarder to its folder (accepted bytes pinned with their own ref, c0b3460fbf), so installs and links made on 30·pre-ship land here. No device gate was run (owner order); the owner's check: an owner without TURN keys cannot create a room; a re-sent link replaces the keys; a call between two phones carrying the link's keys connects. | https://acmeproducts.github.io/stuff/talkbridge-app/ |
+| 30·ship | beta readiness (moved from 30·pre-ship, owner 2026-10-27) — **seven separate fixes (§7.25)**: B-11 build labels, B-9 (a) room card X, (b) camera-off icon, (c) rail unread, (d) ring on screen, (e) a tap during a call, B-12 creator-rights key | **CANDIDATE 6 · BUILT 2026-12-19 · relay v6.17 (unchanged) · tb-sw5.js (unchanged) — c5 plus KC-1 (the live hotfix's part, §7.27). c5: c4 plus TP-1 (transcription waits while the app is away and comes back with it; the key banner only for a key) and SG-1 (a sentence ends after a second of silence and goes out whole); awaiting the owner's two-phone device gate (c4's checks + the c5 voice checks) and the language sweep** | **https://acmeproducts.github.io/stuff/talkbridge-app/bridge-turn30-ship.html** |
 
 Every accepted or built stage carries its live address here and in the ledger; a row without a link is not built.
 
@@ -2163,6 +2164,8 @@ Green means allowed to push. It never means done.
 ---
 
 ## 10 · CHANGE LOG
+
+**v21.133.0 · 2026-12-19.** LIVE HOTFIX 30·pre-ship-h1 (§7.27; owner: "It should not let you create a room if you don't have all the requisite keys … I mean it live … completely overwrites the other credentials when I send a new link"). The video failure (2026-12-19 10:51 UTC): an owner with a Deepgram key and no TURN keys created a room and granted it; both phones `turn_unavailable`; ICE failed. KC-1: the three keys are one set, never mixed; no room without all three (told why, 21 languages); a new link replaces the granted set; every link carries the complete set. index.html → the hotfix; the 30·pre-ship page forwards to the folder. 30·ship candidate 6 = c5 + KC-1 (next.html). Spec reviewed independently (H1–H2, M1–M6, L1–L6 applied or stated). Graveyard G82.
 
 **v21.132.0 · 2026-12-03.** 30·ship candidate 5 (§7.25 "Candidate 5"; owner 2026-12-02: a key banner while the key verifies, the first sentence lost after coming back, sentences chopped — diagnosed from the drained log, then "go"). TP-1: a chat-mic start while the app is away waits for the return; on return transcription restarts at once (a socket left open while away is replaced); the key banner only when the socket never opened on screen and online. SG-1: Deepgram ends a sentence after 1 s of silence (was 0.4 s) with UtteranceEnd behind it; the pieces of a sentence go out as one line, the dual lanes ended together; nothing said is lost at a stop. Spec reviewed independently (H1–H3, M1–M4, L1–L4 applied). next.html → this page.
 
@@ -6852,6 +6855,66 @@ Chromium's own); mutations 59/59 (c5 adds thirteen). DEVICE CHECKS (c5): chat mi
 with short breaths inside each: each arrives as ONE message on the other phone; switch to another app for 30 s with the mic
 on and come back — no key banner, and the first sentence after you come back is transcribed; in a Thai/Chinese room, speak
 and tap the mic off right after — the sentence still arrives.
+
+---
+
+## §7.27 BUILDER SPEC — LIVE HOTFIX 30·pre-ship-h1: COMPLETE KEY SETS (owner 2026-12-19: "I don't mean next, I mean live")
+
+**THE OWNER (2026-12-19):** "check log why did video not show up?" → "It should not let you create a room if you don't have all
+the requisite keys. When you fix this and I don't mean it next I mean it live, make sure that it completely overwrites the other
+credentials when I send a new link I don't want there to be any contention."
+**FACTS (device log 2026-12-19 10:51–10:53 UTC, prod 30·pre-ship c1):** android-uc7 ("mike", an owner: `lc_boot_check
+canCreate:true`) had a Deepgram key and no TURN keys; it created room "Noon" and sent a creator-rights link to iphone-aza, which
+inherited the same incomplete set (`lc_grant_accepted`); both phones `turn_unavailable {hasCreds:false}`; ICE failed at 15 s,
+three repairs failed, the call ended. The same Android with a TURN-keyed partner (android-tzc, 07:31) connected in 0.5 s.
+**CAUSES (read in code):** (1) creating a room needs only a Deepgram key (`hasOwnCredentials`); (2) `CALL.keys` mixes keys FIELD BY
+FIELD across three sources (the link in memory, the device's own, a granted set), so one call can run on a Deepgram key from one
+person and TURN keys from another, or none; (3) a creator-rights link writes only the fields it carries
+(`writeGrantedCredentials`: `if (p.k) …`), so a stale granted key survives a new link; (4) links carry the device's OWN keys only
+(`invUrlCore`, `linkDeviceUrlCore`), and `buildGrantLink` tops up from the grant only when the Deepgram key is missing — a device
+creating on granted keys sends links with none.
+**KC-1 (one new part `kc1-key-sets.js`, the same file in the hotfix and in 30·ship c6; named KC because `ks_` is already the keys sheet's string prefix):**
+(a) KEY SETS, NEVER MIXED: the three keys (Deepgram, TURN token ID, TURN API token) always travel and apply as ONE SET. `CALL.keys`
+returns, whole, the first COMPLETE set — in a room this device created: its own → an unexpired grant → the link's (memory); in any
+other room: the link's → its own → the grant — else the first non-empty set in the same order. A missing key in the chosen set stays
+missing; it is never borrowed from another set (logged `kc_set {from, complete}` when the choice changes).
+(b) A NEW LINK OVERWRITES: a creator-rights link (and the relay's `grant-restore`) REPLACES the whole granted set — all three keys
+written exactly as the link carries them, any key it lacks removed. A join link replaces the in-memory set (already whole). The
+device's own stored keys are never touched by a link.
+(c) NO ROOM WITHOUT ALL THREE: opening the create sheet (the + button) and its Create button need a COMPLETE set — the device's own
+(all three), else an unexpired grant (all three). Otherwise nothing is created and the person is told why, in their language: an
+owner (any own key) gets "To create a room, add your Deepgram key, TURN token ID and TURN API token" and the keys sheet opens; a
+grantee gets "Ask the person who invited you for a new link" (21 languages). Logged `kc_create_blocked {own, grant}`. The + button's visibility is
+unchanged (an owner with an incomplete set sees it and is told why).
+(d) LINKS CARRY THE WHOLE SET: every link payload (invite, creator-rights, link-a-device, the iPhone carry) is encoded through
+`encInv`; KS-1 wraps it so a payload that carries keys carries the COMPLETE set this device creates with (own, else grant) — for
+link-a-device / carry (`ld:1`) the set this device is using (`CALL.keys`). No complete set: the payload is left as built.
+**GOING LIVE (owner order, the post-accept path of §7.5 (8)):** `bridge-turn30-pre-ship-h1.html` = the accepted 30·pre-ship page +
+its identity (build record, its own manifests) + KS-1; `current-stage.json` → it (index.html forwards there);
+`bridge-turn30-pre-ship.html` becomes a forwarder to its folder (its accepted bytes pinned in `fixtures/forwarders/manifest.json`
+with their own ref; the loader reads a per-entry ref), so installs and links made on 30·pre-ship land on the hotfix. 30·ship c6
+adds KS-1 to candidate 5 (next.html). Gates: B1/B2 structure; the E differential (the whole 28·post-ship script, base vs hotfix,
+declared: `kc_` lines, the build line); a real-browser KC group on BOTH pages (sets never mixed; a new creator-rights link replaces
+all three including removal; create blocked with each message, allowed with a complete own or granted set; every link carries the
+complete set; a link-a-device carries the in-use set); planted defects for each rule; the prior chains.
+
+**REVIEW 2026-12-19 (independent, before going live) — applied:** (H1) "first set with anything" would let a partial own set hide a
+complete grant, and a stale link in memory override an owner's own rooms → the first COMPLETE set wins, and in a room this device
+created its own set comes first; (H2) a creator-rights link re-sent for a room the phone already has never reaches `joinRoom` (boot
+enters the room directly) → KC-1 wraps `enterRoom` and replaces the granted set from that link; (M1) `restoreRoom` sends a mixed
+grant-restore by relay message, and the receiver applied any room's restore → sent with the complete set, applied only for the held
+grant's room (or none held); (M2) the carry wrote a mix → it writes exactly the set in use; (M5) the per-entry ref is read by the
+loader, the forwarders assembler, harness and mutations; (M6) the 30·pre-ship and 30·ship gates carry the loader prefix; (L1)
+`hasOwnCredentials` is untouched (the + button and the install offer); (L2) Create is guarded by a capture listener with
+stopImmediatePropagation; (L6) a creator-rights link with no keys leaves a record and the grantee message. NOT IN THIS HOTFIX,
+stated: (M3) a room created earlier on incomplete keys still sends incomplete links until its creator adds the three keys (then every
+fresh link carries them); (M4) installs made from 29·ship, 29·post-ship or 30·base (their own start pages, not forwarded) keep
+opening those pages — reinstall from the folder; (L5) offline, the worker's cached index may still point at the 30·pre-ship page,
+which now forwards to the folder: an offline launch can loop until the phone is online once (the worker fetches network-first).
+**BUILT (2026-12-19):** `kc1-key-sets.js`; `assemble-30h.mjs`; `harness-30h.mjs` 119 (B1, B2, W, I, F, E(a)/(b) with one declared
+difference asserted both ways: a partial set in memory beside a complete own set — the base mixed, the hotfix uses the own set
+whole); `harness-kc1-browser.mjs` 16 on the hotfix and 16 on 30·ship c6; `mutate-kc1.mjs` 12/12; forwarders gates with the
+per-entry ref; 30·ship c6 (`turn30-ship-c6`): harness-30s, browser, mutations; the prior chains; governance.
 
 ---
 

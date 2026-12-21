@@ -17,31 +17,24 @@ function world(opts){
   log:(ev,d,l)=>logs.push({ev,d,l}),Date:{now:()=>now},setTimeout:(f,ms)=>{const t={at:now+ms,f};timers.push(t);return t},clearTimeout:t=>{timers=timers.filter(x=>x!==t)},Math,JSON,Object,String,Number,Array,Promise,Uint8Array,atob:x=>Buffer.from(x,'base64').toString('binary')};
  vm.runInNewContext(code,ctx);const a=w.audioTurn;
  const langs=Object.assign({south:'en',north:'th'},opts.langs);
- a.bind({mic,langOf:s=>langs[s],diag:(m,e)=>diags.push(m),toast(){},send:(s,t)=>sent.push([s,t]),ownsMic:()=>false,paint(){},compose:(s,t)=>composed.push([s,t])});
+ a.bind({speakerOn:()=>!!opts.speaker,mic,langOf:s=>langs[s],diag:(m,e)=>diags.push(m),toast(){},send:(s,t)=>sent.push([s,t]),ownsMic:()=>false,paint(){},compose:(s,t)=>composed.push([s,t])});
  const advance=ms=>{const end=now+ms;for(;;){timers.sort((x,y)=>x.at-y.at);const t=timers[0];if(!t||t.at>end)break;timers.shift();now=t.at;t.f()}now=end};
  return {a,mic,logs,diags,sent,composed,spoken,store,langs,synth,advance,get cancels(){return cancels},tick:()=>new Promise(r=>setImmediate(r)),ev:n=>logs.filter(x=>x.ev==='audio:'+n)};
 }
 const tests=[];const test=(n,f)=>tests.push([n,f]);
-test('Hands-free pause: the phrase plus a command word pauses, is never sent or spoken, and what is said while paused is dropped (no message, no compose text)',async()=>{
- const t=world();t.store.chat_test_audio=JSON.stringify({hotPhrase:'hey dude'});t.a.sync();await t.tick();
- t.a.heard('south','Hey dude, pause.','en',{confidence:.95});t.advance(2000);
- assert.equal(t.a.state().paused,true);assert.equal(t.sent.length,0,'the command is not a message');assert.equal(t.composed.length,0);
+test('Built-in words: pause words pause (partial or final, a little mis-heard), resume words resume, nothing is sent or kept meanwhile, a sentence that merely contains one is ordinary speech, and a spoken confirmation plays only if the speaker is on',async()=>{
+ const t=world();t.a.sync();await t.tick();
+ assert.equal(t.a.peek('Please, pause.'),true);assert.equal(t.a.state().paused,true,'paused by the words');
+ assert.equal(t.a.peek('please pause'),true);assert.equal(t.a.state().paused,true,'the other listener hearing it does not undo it');
+ t.advance(2000);assert.equal(t.a.peek('stop listening'),false,'a pause word while paused is not a command (it is dropped as speech while paused)');
  t.a.heard('south','we are talking about private things','en',{confidence:.97});t.advance(2000);
- assert.equal(t.sent.length,0,'nothing is sent while paused');assert.equal(t.composed.length,0);
- assert.ok(!JSON.stringify(t.logs).includes('private things'),'what was said is not kept in the log');
- t.a.heard('south','hey dude what is up','en',{confidence:.97});t.advance(2000);assert.equal(t.a.state().paused,true,'the phrase alone does not resume');
- t.a.heard('south','ok hey dude resume please','en',{confidence:.95});t.advance(2000);
- assert.equal(t.a.state().paused,false);assert.equal(t.sent.length,0,'the resume command is not a message either');
- t.a.heard('south','good morning everyone','en',{confidence:.97});t.advance(2000);assert.equal(t.sent.length,1,'normal speech flows again');
-});
-test('Hands-free pause: the phrase is matched loosely (mishearing by one letter), the phrase alone is ordinary speech, and the user can choose another phrase',async()=>{
- const t=world();t.store.chat_test_audio=JSON.stringify({hotPhrase:'hey dude'});t.a.sync();await t.tick();
- t.a.heard('south','hey dud pause','en',{confidence:.9});t.advance(1000);assert.equal(t.a.state().paused,true,'one letter off still counts');
- t.a.setPaused(false,'tap');
- t.a.heard('south','hey dude what do you think','en',{confidence:.97});t.advance(2000);assert.equal(t.sent.length,1,'phrase without a command word is just speech');
- t.store.chat_test_audio=JSON.stringify({hotPhrase:'okay jarvis'});
- t.a.heard('south','hey dude pause','en',{confidence:.97});t.advance(2000);assert.equal(t.a.state().paused,false,'the old phrase no longer works');
- t.a.heard('south','okay Jarvis stop transcribing','en',{confidence:.97});t.advance(1000);assert.equal(t.a.state().paused,true,'the chosen phrase works');
+ assert.equal(t.sent.length,0,'nothing sent while paused');assert.ok(!JSON.stringify(t.logs).includes('private things'),'not kept');
+ assert.equal(t.a.peek('Wake up'),true);assert.equal(t.a.state().paused,false,'resume word resumes');
+ assert.equal(t.a.peek('wake app'),true);assert.equal(t.a.state().paused,false,'its echo is swallowed, not toggled back');
+ t.a.heard('south','start now','en',{confidence:.9});t.advance(100);assert.equal(t.sent.length,0,'the resume words themselves are never sent');
+ t.advance(3000);assert.equal(t.a.peek('please resume'),false,'a resume word while listening is ordinary speech');
+ t.a.heard('south','go to sleep is what my dog never does','en',{confidence:.97});t.advance(2000);assert.equal(t.a.state().paused,false);assert.equal(t.sent.length,1,'a sentence containing the words is just speech');
+ assert.equal(t.spoken.length,0,'no spoken confirmation while the speaker is off');t.advance(3000);assert.equal(t.a.peek('GO TO SLEEP'),true);assert.equal(t.a.state().paused,true);t.advance(3000);assert.equal(t.a.peek('please listen'),true);assert.equal(t.a.state().paused,false);
 });
 test('Hands-free pause: pausing stops read-aloud; claps (when on) pause on two and resume on three, never resume on two, count both listeners hearing one clap once',async()=>{
  const t=world();t.store.chat_test_audio=JSON.stringify({claps:true});t.a.sync();await t.tick();
@@ -52,12 +45,6 @@ test('Hands-free pause: pausing stops read-aloud; claps (when on) pause on two a
  t.a.clap(9000);t.a.clap(9300);t.a.clap(9600);t.advance(1000);assert.equal(t.a.state().paused,false,'three claps resume');
  t.a.clap(12000);t.a.clap(12300);t.a.clap(12600);t.a.clap(12900);t.advance(1000);assert.equal(t.a.state().paused,false,'four claps are ignored');
  t.store.chat_test_audio=JSON.stringify({claps:false});t.a.clap(20000);t.a.clap(20300);t.advance(1000);assert.equal(t.a.state().paused,false,'claps do nothing while the setting is off');
-});
-test('Learned pause word: toggles pause, both listeners hearing it count once, and the words of the phrase that arrive after resuming are not spoken',()=>{
- const t=world();t.a.sync();
- t.a.voiceKey(0,{score:.5,thr:.8});t.a.voiceKey(0,{score:.5,thr:.8});assert.equal(t.a.state().paused,true,'pause (second listener ignored)');
- t.advance(2000);t.a.voiceKey(0,{score:.5,thr:.8});assert.equal(t.a.state().paused,false,'resume');
- t.a.heard('south','hey dude','en',{confidence:.95});assert.equal(t.a.state().pending,0,'the phrase itself is not kept');t.advance(3000);t.a.heard('south','good evening everyone','en',{confidence:.95});assert.ok(t.a.state().pending>0||t.a.state().last,'later speech still counts');
 });
 test('Read-aloud whose end event never fires is noticed by asking the engine, and listening resumes within about a second (not after the long safety timer)',()=>{
  const t=world();t.synth.speaking=false;t.synth.pending=false;
@@ -185,4 +172,18 @@ test('Settings persist mode, tones, delay',()=>{
  const c=t.a.cfg();assert.equal(c.mode,'ask');assert.equal(c.tones,false);assert.equal(c.resumeMs,450);
 });
 
+test('Built-in words: with the speaker on, pausing and resuming are confirmed out loud (and the confirmation is not heard back as speech)',async()=>{
+ const t=world({speaker:true});t.a.sync();await t.tick();
+ t.a.peek('pause now');t.advance(100);assert.ok(t.spoken.length>=1&&/paused/i.test(t.spoken[t.spoken.length-1].text),'says listening paused');
+ t.spoken[t.spoken.length-1].onend&&t.spoken[t.spoken.length-1].onend();t.advance(3000);
+ const n=t.spoken.length;t.a.peek('wake up');t.advance(100);assert.ok(t.spoken.length>n&&/resumed/i.test(t.spoken[t.spoken.length-1].text),'says listening resumed');
+ t.a.heard('south','listening resumed','en',{confidence:.9});t.advance(2000);assert.equal(t.sent.length,0,'its echo is not translated');
+});
+
+test('Microphone whose sound stopped arriving (engine stalled, track still looks live) is restarted by the 5 s check, not left until the speech service hangs up',async()=>{
+ const t=world();t.a.sync();await t.tick();
+ const P=t.mic.south;P.on=true;P.stream={getAudioTracks:()=>[{readyState:'live',muted:false}]};P.audioCtx={state:'running'};
+ P.lastFrameAt=9000;t.a.keep('check');assert.equal(P.stopped||0,0,'sound arrived a second ago: fine');
+ P.lastFrameAt=3000;t.a.keep('check');assert.equal(P.stopped,1,'no sound for 6 s: restarted');
+});
 (async()=>{let fail=0;for(const [n,f] of tests){try{await f();console.log('PASS',n)}catch(e){fail++;console.log('FAIL',n);console.log(e)}}if(fail){process.exitCode=1;console.log(fail+' failed')}else console.log('all '+tests.length+' passed')})();

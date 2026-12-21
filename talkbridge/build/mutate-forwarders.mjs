@@ -22,8 +22,8 @@ const F6_1 = 'F6.1 with the loader every listed page reads as its accepted bytes
 const F6_2 = 'F6.2 a listed page that is NOT a forwarder (restored, or edited later) is read exactly as it is — the loader never hides a real file';
 const F1_2 = 'F1.2 the accepted commit exists, and for every listed page git has exactly the bytes the manifest pins — and they are real pages, not forwarders';
 const F8_1 = 'F8.1 every npm script of the 27·ship-eight to 29·ship gates that runs node carries the loader prefix';
-const replaceAll = (script) => (f) => forwarderHtml(f.file, f.sha256, manifest.accepted_ref).replace(SCRIPT, script);
-const same = (f) => forwarderHtml(f.file, f.sha256, manifest.accepted_ref);
+const replaceAll = (script) => (f) => forwarderHtml(f.file, f.sha256, f.ref || manifest.accepted_ref).replace(SCRIPT, script);
+const same = (f) => forwarderHtml(f.file, f.sha256, f.ref || manifest.accepted_ref);
 
 /* a mutation = { catches, name, page?: (f)=>html, only?: n, extra?: {file: html}, loader?: (src)=>src, manifest?: (m)=>m, pkg?: (src)=>src, copy?: [names] } */
 const MUTATIONS = [
@@ -56,7 +56,7 @@ function runOne({ m, i }) {
     for (const n of rootFiles) fs.symlinkSync(path.join(root, n), path.join(dir, n));          /* the real files, by link, until a mutation replaces one */
     const put = (n, content) => { fs.mkdirSync(path.dirname(path.join(dir, n)), { recursive: true }); fs.rmSync(path.join(dir, n), { force: true }); fs.writeFileSync(path.join(dir, n), content); };
     for (const f of manifest.files) {
-      if (m.only && f.file === m.only) { put(f.file, execFileSync('git', ['show', manifest.accepted_ref + ':' + f.file], { cwd: root, maxBuffer: 256 * 1024 * 1024 })); continue; }
+      if (m.only && f.file === m.only) { put(f.file, execFileSync('git', ['show', (f.ref || manifest.accepted_ref) + ':' + f.file], { cwd: root, maxBuffer: 256 * 1024 * 1024 })); continue; }
       put(f.file, (m.page || same)(f));
     }
     if (m.extra) put(m.extra, forwarderHtml(m.extra, 'a'.repeat(64), manifest.accepted_ref));
