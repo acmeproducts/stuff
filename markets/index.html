@@ -58,14 +58,14 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
 </main>
 <script>
 // Markets Chart, the web twin of the Home screen widget: oil, gold, 10-year Treasury, inflation, unemployment; 8 ranges; touch the chart for a point's date and value.
-const BUILD = "markets-r1";
+const BUILD = "markets-r2";
 const DAY = 86400000, PROXY = "https://proxy.myacctfortracking.workers.dev/?url=";
 const S = {
   oil: { key: "Oil", name: "WTI crude oil", y: "CL=F", f: "DCOILWTICO", d: 2, pre: "$" },
   gold: { key: "Gold", name: "Gold futures", y: "GC=F", d: 0, pre: "$" },
   t10: { key: "10Y", name: "10-year Treasury", y: "^TNX", f: "DGS10", d: 2, post: "%" },
-  cpi: { key: "CPI", name: "Inflation, CPI", f: "CPIAUCSL", b: "CUSR0000SA0", tr: "pc1", d: 1, post: "%", monthly: true },
-  job: { key: "Jobs", name: "Unemployment", f: "UNRATE", b: "LNS14000000", d: 1, post: "%", monthly: true },
+  cpi: { key: "CPI", name: "Inflation, CPI", f: "CPIAUCSL", b: "CUSR0000SA0", tr: "pc1", d: 1, post: "%", monthly: true, own: "cpi" },
+  job: { key: "Jobs", name: "Unemployment", f: "UNRATE", b: "LNS14000000", d: 1, post: "%", monthly: true, own: "unemployment" },
 };
 const IDS = Object.keys(S), RANGES = ["1D", "5D", "1M", "3M", "YTD", "1Y", "3Y", "5Y"], BACK = { "1D": 1, "5D": 5, "1M": 31, "3M": 92, "1Y": 366, "3Y": 1096, "5Y": 1827 };
 const YQ = { "1D": "range=1d&interval=5m", "5D": "range=5d&interval=30m", "1M": "range=1mo&interval=1d", "3M": "range=3mo&interval=1d", "YTD": "range=ytd&interval=1d", "1Y": "range=1y&interval=1d", "5Y": "range=5y&interval=1wk" };
@@ -75,9 +75,9 @@ const startOf = (rg, now) => rg === "YTD" ? Math.min(Date.UTC(new Date(now).getU
 
 // Each address goes through the owner's proxy first (the sources send no cross-origin permission), then direct as a second try.
 let lastVia = "";
-async function get(url) {
-  let err;
-  for (const [via, u] of [["proxy", PROXY + encodeURIComponent(url)], ["direct", url]]) {
+async function get(url, directFirst) {
+  let err; const ways = [["proxy", PROXY + encodeURIComponent(url)], ["direct", url]];
+  for (const [via, u] of directFirst ? ways.reverse() : ways) {
     try {
       const c = new AbortController(), t = setTimeout(() => c.abort(), 12000), r = await fetch(u, { signal: c.signal, cache: "no-store" });
       clearTimeout(t);
@@ -101,12 +101,23 @@ async function fred(s, rg, now) {
   if (pts.length < 2) throw new Error("fred empty");
   return s.monthly ? (short ? pts.slice(-6) : pts) : rg === "1D" ? pts.slice(-2) : rg === "5D" ? pts.slice(-6) : pts;
 }
+// The monthly series are already kept in this repo by the market-evidence job (official FRED API, 10 years): same site, no proxy needed.
+const monthsOf = (pts, rg, now) => rg !== "YTD" && BACK[rg] <= 92 ? pts.slice(-6) : pts.filter(p => p[0] >= startOf(rg, now) - 31 * DAY);
+async function own(s, rg, now) {
+  const r = await fetch("../mkt/live-data/market-evidence/series/" + s.own + ".json", { cache: "no-cache" });
+  if (!r.ok) throw new Error("site copy " + r.status);
+  const obs = (await r.json()).observations;
+  if (!Array.isArray(obs)) throw new Error("site copy shape");
+  const pts = monthsOf(obs.filter(o => o && isFinite(o.t) && isFinite(o.v)).map(o => [o.t + DAY / 2, o.v]), rg, now);
+  if (pts.length < 2 || now - pts[pts.length - 1][0] > 100 * DAY) throw new Error("site copy is old");
+  lastVia = "site copy"; return pts;
+}
 async function bls(s, rg, now) {
-  const j = await (await get("https://api.bls.gov/publicAPI/v1/timeseries/data/" + s.b)).json(), rows = j && j.Results && j.Results.series && j.Results.series[0] && j.Results.series[0].data;
+  const j = await (await get("https://api.bls.gov/publicAPI/v1/timeseries/data/" + s.b, true)).json(), rows = j && j.Results && j.Results.series && j.Results.series[0] && j.Results.series[0].data;
   if (!j || j.status !== "REQUEST_SUCCEEDED" || !Array.isArray(rows)) throw new Error("bls " + String((j && j.status) || "shape").slice(0, 24));
   let pts = rows.filter(x => /^M(0[1-9]|1[0-2])$/.test(x.period) && isFinite(parseFloat(x.value))).map(x => [Date.UTC(+x.year, +x.period.slice(1) - 1, 1) + DAY / 2, parseFloat(x.value)]).sort((a, b) => a[0] - b[0]);
   if (s.tr) { const by = new Map(pts); pts = pts.map(([t, v]) => { const d = new Date(t), y = by.get(Date.UTC(d.getUTCFullYear() - 1, d.getUTCMonth(), 1) + DAY / 2); return y ? [t, (v / y - 1) * 100] : null; }).filter(Boolean); }
-  const short = rg !== "YTD" && BACK[rg] <= 92; pts = short ? pts.slice(-6) : pts.filter(p => p[0] >= startOf(rg, now) - 31 * DAY);
+  pts = monthsOf(pts, rg, now);
   if (pts.length < 2) throw new Error("bls empty");
   return pts;
 }
@@ -114,7 +125,7 @@ const mem = new Map(), keep = { get(k) { if (mem.has(k)) return mem.get(k); try 
 async function series(id, rg, fresh) {
   const s = S[id], now = Date.now(), k = id + rg, c = keep.get(k), intra = !!s.y && BACK[rg] <= 5, ttl = s.monthly ? 12 * 3600000 : intra ? 5 * 60000 : 30 * 60000;
   if (c && !fresh && now - c.at < ttl) return c;
-  const ways = [s.y && ["Yahoo Finance", "y", () => yahoo(s, rg, now)], s.f && ["FRED", "f", () => fred(s, rg, now)], s.b && ["BLS", "b", () => bls(s, rg, now)]].filter(Boolean), errs = [];
+  const ways = [s.own && ["FRED", "f", () => own(s, rg, now)], s.y && ["Yahoo Finance", "y", () => yahoo(s, rg, now)], s.f && ["FRED", "f", () => fred(s, rg, now)], s.b && ["BLS", "b", () => bls(s, rg, now)]].filter(Boolean), errs = [];
   for (const [name, src, run] of ways) {
     try { const pts = await run(); if (pts.length < 2) throw new Error(name + " empty"); const v = { at: now, src, via: lastVia, intra: intra && src === "y", pts: pts.map(([t, x]) => [t, +x.toFixed(4)]) }; keep.set(k, v); return v; }
     catch (e) { errs.push(name + ": " + String(e.message || e)); }

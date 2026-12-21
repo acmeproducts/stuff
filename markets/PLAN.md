@@ -9,3 +9,8 @@ Page: `markets/index.html` → https://acmeproducts.github.io/stuff/markets/
 - **Change:** new single-file page, a clone of the widget: oil, gold, 10-year Treasury, CPI inflation, unemployment; ranges 1D 5D 1M 3M YTD 1Y 3Y 5Y; touch or drag on the chart shows that point's date and value; Start/High/Low; source link; refresh. Opens at `?s=<oil|gold|t10|cpi|job>&r=<range>`, which the widget's label link fills in.
 - **Data:** Yahoo Finance (oil, gold, 10Y), FRED (CPI, unemployment, and second source for oil and 10Y), BLS (second source for CPI and unemployment). The sources send no cross-origin permission, so each request goes through `proxy.myacctfortracking.workers.dev/?url=` first, then direct. Copies kept in localStorage: 5 min intraday, 30 min daily, 12 h monthly.
 - **Diagnostics:** the line at the bottom shows source, route (proxy/direct/cache), age and build stamp; a failed load shows each source's error in the chart area.
+
+## r2 — 2026-12-21
+
+- **Found on the live page (r1):** oil loaded (Yahoo via the proxy). CPI failed: FRED answers the proxy with error 520 and allows no direct browser request; BLS through the proxy answered `REQUEST_NOT_PROCESSED`.
+- **Change:** CPI and unemployment now read this repo's own copies first (`mkt/live-data/market-evidence/series/cpi.json`, `unemployment.json`; official FRED API, kept by the market-evidence job, read only). BLS (direct first) and FRED stay as later tries. A site copy whose last month is over 100 days old is skipped.
