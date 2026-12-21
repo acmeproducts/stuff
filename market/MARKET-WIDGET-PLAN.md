@@ -30,3 +30,8 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **Graveyard:** `markets/index.html` as the page. It stays only as a forward to the new address (keeps `?s=&r=`), so an older widget version's link still lands. The last-6-months window for short ranges is removed.
 - **Label tap (fact):** the owner's screenshots show the label with no arrow beside it; the current widget version draws one. The phone is still running a version from before the link was added. The cause of that is not proven (theory: the update waits for Allow or Update on the widget's card in Claude).
 - **Cache:** saved copies use a new key (`mk4:`), so old 6-month copies are not shown.
+
+## r5 — 2026-12-21
+
+- **Live check of r4 (cloud browser, real data):** the new address loads; the old address forwards with its `?s=&r=`. CPI 1D drew Sep 2026 to Nov 2026 (the source has no October value) but the note said "over 1 mo". Jobs 3M drew Aug to Nov 2026, "over 3 mo", correct.
+- **Change:** the note counts the months between the first and last date shown, not the number of points.
