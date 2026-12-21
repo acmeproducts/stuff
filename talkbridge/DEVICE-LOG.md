@@ -1,9 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-21T05:18:06Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-21T05:18:39Z, every 30s. Newest at the bottom.
 
 ```
-01:56:18.111 [android-v0m] t1_coalesced {"fn":"renderPanel","n":1}
 01:56:29.971 [android-v0m] cr3_attended {"on":false,"why":"blur"}
 01:56:29.972 [android-v0m] cr3_announce {"why":"blur","visible":false,"lanes":2}
 01:56:30.334 [android-v0m] rc_panel_rendered {"live":2,"bin":0,"wired":2,"dropped":1}
@@ -4002,4 +4001,5 @@ Both handsets write here. Drained 2026-12-21T05:18:06Z, every 30s. Newest at the
 05:17:10.857 [android-uc7] pr3_dot {"others":0}
 05:17:34.477 [android-uc7] pr3_dot {"others":0,"dropped":1}
 05:17:40.979 [android-uc7] pr3_dot {"others":0}
-05:17:54.471 [android-uc7] pr3_dot {"others":0}```
+05:17:54.471 [android-uc7] pr3_dot {"others":0}
+05:18:10.897 [android-uc7] pr3_dot {"others":0}```
