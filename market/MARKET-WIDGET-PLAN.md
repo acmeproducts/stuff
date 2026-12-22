@@ -127,3 +127,15 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **Graveyard:** two chips per row (r8–r12); percent-only change for prices and indexes.
 - **Known, not changed:** at 1M and 3M the CPI and Jobs lines draw flat at their end value instead of stepping from zero (chip numbers are right).
 - **Before/after (lab, as r12):** r12 cannot run the new checks (its chips have no amount field); r13 642 of 642. Checks added per chip at all 8 ranges, dark and light: the amount is shown in the right units; amount, percent and value agree; one chip per row, same width, nothing cut; the single view's amount equals the chip's.
+
+## r14 — 2026-12-22
+
+- **Live check of r13 (cloud browser, real data):** 1D read "Dow 49,800 ↓60 0.1%", "Nasdaq 25,017 ↓111 0.4%", "Gold $3,620 ↑$7 0.2%". The owner's phone screenshot shows r13 running.
+- **Owner asked (phone screenshot, r13):** "there's a lot of white space on those legend chips so at a minimum you can do a tabbed interface that shows 3 across ... one tab can definitely be market another tab can be economy, the last one is oil/gold. this will allow maximum size for the chart space, the header should have chips for just the legend of abbreviation and The color of the line with an x to remove it ... the chips below don't need to take up as much space".
+- **Change, top:** one small tag per plotted line: its colour, short name and an ×; a tap removes that line (the last one cannot be removed). Eight tags take two rows. The refresh button moved beside the date so the tags get the full width. One series alone shows its full name, no ×.
+- **Change, under the chart:** three tabs, Market (Nasdaq, Dow, S&P), Economy (10Y, CPI, Jobs), Oil/Gold (Oil, Gold, one open spot). The open tab's chips sit three across; a tap on a chip adds or removes its series. Each chip keeps value, amount moved and percent, on two short lines. The open tab is remembered on the device.
+- **Result (lab, 384×824, all eight on):** the chart is at least 380 px high (r13: 240) and the whole page fits the screen without scrolling.
+- **Fact to know:** touching the chart updates the numbers of the open tab's three chips; the other five are a tab tap away.
+- **Graveyard:** one chip per row (r13); the header as a line of names.
+- **Known, not changed:** at 1M and 3M the CPI and Jobs lines draw flat at their end value instead of stepping from zero.
+- **Before/after (lab, as r13):** r13 fails the new checks (no tags, no tabs, chart 240 px); r14 692 of 692. Added: 8 tags with × and 8 distinct colours, 32 px high; three tabs 36 px high; each tab shows its chips on one row three across, nothing cut, at all 8 ranges; × on the Dow tag removes Dow and survives a reload; the Dow chip adds it back; the open tab survives a reload; chart ≥ 380 px; no page scroll.
