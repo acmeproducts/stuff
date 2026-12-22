@@ -40,11 +40,11 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
 .foot a{color:var(--ink);border:1px solid var(--ink);border-radius:999px;padding:7px 12px;text-decoration:none;white-space:nowrap;font-weight:500}
 #status{overflow:hidden;text-overflow:ellipsis}
 @media (max-height:560px){.stats{display:none}#hero{font-size:34px}}
-.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px -4px 0}
-.chip{display:flex;align-items:center;gap:4px;min-height:44px;border-radius:12px;background:var(--box);padding:0 7px;font-size:13px;text-align:left;min-width:0;white-space:nowrap}
+.legend{display:grid;grid-template-columns:1fr;gap:4px;margin:10px -4px 0}
+.chip{display:grid;grid-template-columns:4px minmax(0,1fr) auto 86px 54px;align-items:center;gap:8px;min-height:40px;border-radius:12px;background:var(--box);padding:0 10px;font-size:14px;text-align:left;min-width:0;white-space:nowrap}
 .chip i{width:4px;height:22px;border-radius:2px;background:var(--c);flex:none}
-.chip span{flex:1;min-width:0;color:var(--soft);overflow:hidden;text-overflow:ellipsis}.chip b{font-weight:600;font-variant-numeric:tabular-nums}
-.chip em{font-style:normal;font-size:11.5px;color:var(--soft);font-variant-numeric:tabular-nums}.chip em:empty{display:none}
+.chip span{min-width:0;color:var(--soft);overflow:hidden;text-overflow:ellipsis}.chip b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.chip em{font-style:normal;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums;text-align:right}
 .chip[aria-pressed=false]{opacity:.5}
 #audit{display:none;overflow-x:auto;margin-top:10px;font-size:12px;font-variant-numeric:tabular-nums}
 #audit table{border-collapse:collapse;white-space:nowrap}#audit td,#audit th{padding:3px 8px 3px 0;text-align:left;border-bottom:1px solid var(--grid)}#audit .bad{color:var(--k-cpi);font-weight:700}
@@ -71,7 +71,7 @@ button{font:inherit;color:inherit;border:0;background:var(--track);cursor:pointe
 // Markets Chart, the web twin of the Home screen widget: oil, gold, 10-year Treasury, inflation, unemployment; 8 ranges; touch the chart for a point's date and value.
 // The chips under the chart choose what is drawn (remembered on the device). One chip on: that series alone, in its own units. Two or more: all drawn on one axis as % change since the anchor, the three rates (10Y, CPI, unemployment) included; a rate's chip also gives the change in percentage points.
 // Anchor (owner, r12): each range is measured from its own start: the first value drawn in that range (1D is the day's move, 1M the month's). YTD alone is measured from the last value before Jan 1. A chip shows the value and that change. ?audit=1 (or a tap on the bottom status line) lists every series at every range with its anchor and flags anything inconsistent.
-const BUILD = "market-widget-r12";
+const BUILD = "market-widget-r13";
 const DAY = 86400000, PROXY = "https://proxy.myacctfortracking.workers.dev/?url=";
 const S = {
   oil: { key: "Oil", name: "WTI crude oil", y: "CL=F", f: "DCOILWTICO", d: 2, pre: "$" },
@@ -173,7 +173,10 @@ async function baseOf(id, rg, fresh) {
 }
 // How far a value is from its anchor: % for every series, the rates too (owner, r11). A rate also says the same move in percentage points first: 2.65% going to 3.73% reads "1.1pt 40.7%".
 const delta = (s, x, b) => (x / b - 1) * 100, undo = (s, d, b) => (d / 100 + 1) * b;
-const chgText = (s, d, b) => (+d.toFixed(1) > 0 ? "\u2191" : +d.toFixed(1) < 0 ? "\u2193" : "\u2192") + (s.post ? Math.abs(b * d / 100).toFixed(1) + "pt " : "") + Math.abs(d).toFixed(Math.abs(d) >= 100 ? 0 : 1) + "%";
+// Every change is said twice (owner, r13): the amount in the series' own units (dollars, index points, percentage points), then the percent. "Dow 49,800 \u219352 0.1%".
+const chgParts = (s, d, b) => { const amt = b * d / 100, dec = s.post ? 2 : s.d, a = Math.abs(amt).toFixed(dec), nf = new Intl.NumberFormat(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  return [(+a === 0 ? "\u2192" : amt > 0 ? "\u2191" : "\u2193") + (s.pre || "") + nf.format(Math.abs(amt)) + (s.post ? "pt" : ""), Math.abs(d).toFixed(Math.abs(d) >= 100 ? 0 : 1) + "%"]; };
+const chgText = (s, d, b) => chgParts(s, d, b).join(" ");
 // Every line becomes its change since its anchor. One shared time grid from the daily/intraday lines; a monthly line is carried across it at its last known value.
 function buildAll(ids, got, base) {
   const lines = ids.map(id => { const s = S[id], v = got[id], b = base[id]; if (!v || !v.pts) return { id, err: (v && v.err) || "" }; if (!(b > 0)) return { id, raw: v.pts, err: "no start value" }; return { id, raw: v.pts, base: b, pts: v.pts.map(([t, x]) => [t, delta(s, x, b)]), monthly: !!s.monthly, intra: !!v.intra }; });
@@ -232,7 +235,7 @@ function drawAll(g, W, H) {
   for (const l of vis) { const p = st.tip == null ? l.pts[l.pts.length - 1] : [t, valAt(l.pts, t)]; if (p[1] == null) continue; g.fillStyle = css("--k-" + l.id); g.beginPath(); g.arc(x(p[0]), y(p[1]), 4, 0, 7); g.fill(); }
   legend(t);
 }
-// The chips under the chart are the legend and the switches, one row each: colour, name, value at the touched (or latest) point, and the % change since the anchor.
+// The chips under the chart are the legend and the switches, one full-width row each: colour, name, value at the touched (or latest) point, the amount it moved since the anchor, and that move in %.
 const chips = {}, since = () => st.rg === "YTD" ? "since Jan 1, " + anchorYear(st.rg) : "over " + st.rg;
 function legend(t) {
   const a = st.all;
@@ -241,7 +244,7 @@ function legend(t) {
     const s = S[id], isOn = st.on.has(id), l = isOn && a && a.lines.find(l => l.id === id), c = chips[id], pct = l && l.pts && t != null ? valAt(l.pts, t) : null, v = pct != null ? undo(s, pct, l.base) : l && l.raw && t != null ? valAt(l.raw, t) : null;
     c.setAttribute("aria-pressed", isOn);
     c.children[2].textContent = !isOn ? "" : !l || (!l.raw && !l.err) ? "\u2026" : !l.raw ? "no data" : v == null ? "\u2013" : fmtOf(s)(v);
-    c.children[3].textContent = pct == null ? "" : chgText(s, pct, l.base);
+    const parts = pct == null ? ["", ""] : chgParts(s, pct, l.base); c.children[3].textContent = parts[0]; c.children[4].textContent = parts[1];
   }
 }
 function paintAll() {
@@ -268,7 +271,7 @@ function paint() {
   const vals = pts.map(p => p[1]), first = vals[0], last = vals[vals.length - 1], diff = s.post ? last - first : (last / first - 1) * 100, sign = +diff.toFixed(2) > 0 ? "+" : +diff.toFixed(2) < 0 ? "\u2212" : "";
   $("hero").textContent = fmt(last);
   const note = s.monthly && BACK[st.rg] <= 5 ? "monthly figure \u00B7 " + new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(st.asOf || pts[pts.length - 1][0])) + " is the latest" : s.monthly && st.rg !== "YTD" && BACK[st.rg] <= 92 ? "monthly data \u00B7 over " + Math.round((pts[pts.length - 1][0] - pts[0][0]) / (30.44 * DAY)) + " mo" : "";
-  $("facts").innerHTML = "<span></span><span></span>"; $("facts").children[0].textContent = sign + Math.abs(diff).toFixed(2) + (s.post ? " pt " + Math.abs(diff / first * 100).toFixed(1) + "% " : "% ") + (sign === "+" ? "\u2191" : sign ? "\u2193" : ""); const l0 = st.all && st.all.lines[0], a0 = l0 && l0.pts ? l0.pts[l0.pts.length - 1][1] : null; $("facts").children[1].textContent = (note || "over " + st.rg) + (a0 == null || st.rg !== "YTD" ? "" : " \u00B7 " + chgText(s, a0, l0.base).replace("pt", " pt") + " " + since());
+  $("facts").innerHTML = "<span></span><span></span>"; $("facts").children[0].textContent = sign + (s.post ? Math.abs(diff).toFixed(2) + " pt " + Math.abs(diff / first * 100).toFixed(1) + "% " : fmt(Math.abs(last - first)) + " " + Math.abs(diff).toFixed(2) + "% ") + (sign === "+" ? "\u2191" : sign ? "\u2193" : ""); const l0 = st.all && st.all.lines[0], a0 = l0 && l0.pts ? l0.pts[l0.pts.length - 1][1] : null; $("facts").children[1].textContent = (note || "over " + st.rg) + (a0 == null || st.rg !== "YTD" ? "" : " \u00B7 " + chgText(s, a0, l0.base).replace("pt", " pt") + " " + since());
   $("d0").textContent = when(pts[0][0], s); $("d1").textContent = when(pts[pts.length - 1][0], s);
   $("stats").innerHTML = ""; for (const [n, v] of [["Start", first], ["High", Math.max(...vals)], ["Low", Math.min(...vals)]]) { const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("b"); a.textContent = n; b.textContent = fmt(v); d.append(a, b); $("stats").append(d); }
   const mins = Math.round((Date.now() - st.at) / 60000), age = mins < 2 ? "just now" : mins < 90 ? mins + " min ago" : Math.round(mins / 60) + " h ago";
@@ -291,7 +294,7 @@ async function show(fresh) {
   $("refresh").classList.remove("busy"); paint();
 }
 for (const r of RANGES) { const b = document.createElement("button"); b.textContent = r; b.dataset.v = r; b.onclick = () => { st.rg = r; show(false); }; $("ranges").append(b); }
-for (const id of ALL) { const c = document.createElement("button"), i = document.createElement("i"), n = document.createElement("span"), v = document.createElement("b"), d = document.createElement("em"); c.className = "chip"; c.style.setProperty("--c", "var(--k-" + id + ")"); c.title = S[id].name; n.textContent = S[id].key; c.append(i, n, v, d);
+for (const id of ALL) { const c = document.createElement("button"), i = document.createElement("i"), n = document.createElement("span"), v = document.createElement("b"), d = document.createElement("em"), q = document.createElement("em"); c.className = "chip"; c.style.setProperty("--c", "var(--k-" + id + ")"); c.title = S[id].name; n.textContent = S[id].key; c.append(i, n, v, d, q);
   c.onclick = () => { if (st.on.has(id)) { if (st.on.size < 2) return; st.on.delete(id); } else st.on.add(id); try { localStorage.setItem("mk4:on", JSON.stringify([...st.on])); } catch (e) {} show(false); };
   chips[id] = c; $("legend").append(c); }
 // AUDIT: every series at every range, straight from the same loaders the chart uses, with the anchor and simple consistency flags.

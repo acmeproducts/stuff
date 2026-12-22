@@ -115,3 +115,15 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **In-app check (`?audit=1`):** the Anchor columns now show each range's start value and date; the December rule applies to YTD only.
 - **Graveyard:** Jan 1 anchor for 1D, 5D, 1M, 3M, 1Y; Jan 1 2024 / 2022 anchors for 3Y / 5Y (r9).
 - **Before/after (lab, as r11, with added checks):** r11 scored 292 of 338; r12 338 of 338. Added: the note names the range; at 1D each price chip is under 3% on stand-in data and CPI/Jobs read →0.0pt 0.0%; at every range but YTD the oil chip equals the single view's change; a rate alone shows points and percent over the range; oil alone at YTD still says since Jan 1.
+
+## r13 — 2026-12-22
+
+- **Live check of r12 (cloud browser, real data):** 1D read oil ↑0.7%, gold ↓1.3%, Nasdaq ↓0.4%, CPI and Jobs →0.0pt 0.0%, "Change over 1D · in %"; 1M read oil ↑2.0%, Nasdaq ↑3.9%. The owner's phone screenshot shows r12 running.
+- **Owner reported (phone screenshot, r12, all eight · 1D):** "for dow I don't want to just see the percentage change and the ending value I want to know the actual amount of points that it went up or down and I want to know that for every other series".
+- **Cause (fact, from the code):** only the three rates showed an amount (points); the five prices and indexes showed the value and the percent only.
+- **Change:** every chip reads value, the amount it moved in its own units, then the percent: "Dow 49,800 ↓52 0.1%", "Oil $81.37 ↓$0.03 0.0%", "10Y 5.01% ↑0.01pt 0.1%". Rate points now have two decimals, so a small move is not shown as 0.0.
+- **Change, layout:** four values do not fit two chips side by side at 384 px, so the chips are one per row, full width, with the three numbers in aligned columns; rows are 40 px. The page is about 13 px taller than the screen with all eight on.
+- **Change, single view:** the line under the big number also gives the amount first: "+$1.62 2.02% ↑ over 1M".
+- **Graveyard:** two chips per row (r8–r12); percent-only change for prices and indexes.
+- **Known, not changed:** at 1M and 3M the CPI and Jobs lines draw flat at their end value instead of stepping from zero (chip numbers are right).
+- **Before/after (lab, as r12):** r12 cannot run the new checks (its chips have no amount field); r13 642 of 642. Checks added per chip at all 8 ranges, dark and light: the amount is shown in the right units; amount, percent and value agree; one chip per row, same width, nothing cut; the single view's amount equals the chip's.
