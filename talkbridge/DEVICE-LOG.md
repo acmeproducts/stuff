@@ -1,65 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-23T09:18:24Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-23T16:43:38Z, every 30s. Newest at the bottom.
 
 ```
-01:46:44.639 [android-5qe] rc_home_rendered {"cards":0,"wired":0,"dropped":2}
-01:46:44.639 [android-5qe] joiner_create_control {"shown":false,"dropped":2}
-01:46:44.990 [android-5qe] dg_final {"t":"you know bless bless your mom's heart"}
-01:46:44.990 [android-5qe] joiner_send_direction {"room":"6wyjxz","from":"en","to":"th","role":"joiner"}
-01:46:45.964 [android-5qe] trans_ok {"provider":"google","from":"en","to":"th","ms":973,"inChars":37,"outChars":35}
-01:46:45.977 [android-5qe] md1_rendered {"id":"z16fg4"}
-01:46:45.977 [android-5qe] chat_sent {"t":"you know bless bless your mom's heart"}
-01:46:46.243 [android-5qe] rx_receipts_marked {"room":"6wyjxz","n":1,"delivered":1,"seen":14}
-01:46:48.061 [android-5qe] dg_final {"t":"that for all the praise that we"}
-01:46:48.061 [android-5qe] joiner_send_direction {"room":"6wyjxz","from":"en","to":"th","role":"joiner"}
-01:46:46.351 [android-flz] r8_name_msg {"type":"chat-msg","name":"h","had":"h"}
-01:46:46.364 [android-flz] md1_rendered {"id":"z16fg4"}
-01:46:46.365 [android-flz] read_receipts_sent {"n":1}
-01:46:46.365 [android-flz] chat_rx {"t":"you know bless bless your mom's heart"}
-01:46:46.380 [android-flz] rc_panel_rendered {"live":11,"bin":16,"wired":11,"dropped":1}
-01:46:46.381 [android-flz] rc_home_rendered {"cards":1,"wired":1,"dropped":1}
-01:46:46.381 [android-flz] joiner_create_control {"shown":true,"dropped":1}
-01:46:49.251 [android-5qe] trans_ok {"provider":"google","from":"en","to":"th","ms":1188,"inChars":31,"outChars":34}
-01:46:49.262 [android-5qe] chat_sent {"t":"that for all the praise that we"}
-01:46:49.584 [android-5qe] rx_receipts_marked {"room":"6wyjxz","n":1,"delivered":1,"seen":15}
-01:46:49.878 [android-5qe] rc_panel_rendered {"live":1,"bin":0,"wired":1,"dropped":5}
-01:46:49.878 [android-5qe] rc_home_rendered {"cards":0,"wired":0,"dropped":5}
-01:46:49.879 [android-5qe] joiner_create_control {"shown":false,"dropped":5}
-01:46:49.637 [android-flz] r8_name_msg {"type":"chat-msg","name":"h","had":"h"}
-01:46:49.651 [android-flz] read_receipts_sent {"n":1}
-01:46:49.651 [android-flz] chat_rx {"t":"that for all the praise that we"}
-01:46:52.306 [android-5qe] dg_final {"t":"can give her and she deserves all of it for all of"}
-01:46:52.306 [android-5qe] joiner_send_direction {"room":"6wyjxz","from":"en","to":"th","role":"joiner"}
-01:46:52.859 [android-5qe] pr3_dot {"others":1,"dropped":1}
-01:46:53.876 [android-5qe] trans_ok {"provider":"google","from":"en","to":"th","ms":1569,"inChars":50,"outChars":45}
-01:46:53.887 [android-5qe] md1_rendered {"id":"ubzn57","dropped":1}
-01:46:53.887 [android-5qe] chat_sent {"t":"can give her and she deserves all of it "}
-01:46:54.141 [android-5qe] rx_receipts_marked {"room":"6wyjxz","n":1,"delivered":1,"seen":16}
-01:46:55.804 [android-5qe] dg_final {"t":"her progress mhmm like"}
-01:46:55.804 [android-5qe] joiner_send_direction {"room":"6wyjxz","from":"en","to":"th","role":"joiner"}
-01:46:52.918 [android-flz] rc_panel_rendered {"live":11,"bin":16,"wired":11,"dropped":3}
-01:46:52.919 [android-flz] rc_home_rendered {"cards":0,"wired":0,"dropped":3}
-01:46:52.919 [android-flz] joiner_create_control {"shown":true,"dropped":3}
-01:46:52.920 [android-flz] pr3_dot {"others":1,"dropped":1}
-01:46:52.949 [android-flz] t1_coalesced {"fn":"renderPanel","n":10}
-01:46:54.237 [android-flz] r8_name_msg {"type":"chat-msg","name":"h","had":"h"}
-01:46:54.243 [android-flz] md1_rendered {"id":"ubzn57","dropped":1}
-01:46:54.244 [android-flz] read_receipts_sent {"n":1}
-01:46:54.244 [android-flz] chat_rx {"t":"can give her and she deserves all of it "}
-01:46:52.859 [android-5qe] pr3_dot {"others":1,"dropped":1}
-01:46:56.776 [android-5qe] trans_ok {"provider":"google","from":"en","to":"th","ms":971,"inChars":22,"outChars":32}
-01:46:56.779 [android-5qe] rc_panel_rendered {"live":1,"bin":0,"wired":1,"dropped":3}
-01:46:56.780 [android-5qe] rc_home_rendered {"cards":0,"wired":0,"dropped":3}
-01:46:56.781 [android-5qe] joiner_create_control {"shown":false,"dropped":3}
-01:46:56.799 [android-5qe] chat_sent {"t":"her progress mhmm like"}
-01:46:57.060 [android-5qe] rx_receipts_marked {"room":"6wyjxz","n":1,"delivered":1,"seen":17}
-01:46:57.956 [android-5qe] dg_final {"t":"she just can't resist"}
-01:46:57.956 [android-5qe] joiner_send_direction {"room":"6wyjxz","from":"en","to":"th","role":"joiner"}
-01:46:58.619 [android-5qe] trans_ok {"provider":"google","from":"en","to":"th","ms":662,"inChars":21,"outChars":22}
-01:46:58.637 [android-5qe] chat_sent {"t":"she just can't resist"}
-01:46:58.927 [android-5qe] rx_receipts_marked {"room":"6wyjxz","n":1,"delivered":1,"seen":18}
-01:46:57.101 [android-flz] r8_name_msg {"type":"chat-msg","name":"h","had":"h"}
 01:46:57.113 [android-flz] read_receipts_sent {"n":1}
 01:46:57.113 [android-flz] chat_rx {"t":"her progress mhmm like"}
 01:46:59.064 [android-flz] r8_name_msg {"type":"chat-msg","name":"h","had":"h"}
@@ -4002,4 +3945,61 @@ Both handsets write here. Drained 2026-12-23T09:18:24Z, every 30s. Newest at the
 03:55:28.313 [android-5qe] cr3_lane_open {"room":"cf44a79a-mxzhy6hcb807ek","explicit":false}
 03:55:28.401 [android-5qe] pr3_dot {"others":0}
 03:55:28.569 [android-5qe] listen_open {"room":"31af0eb5-mwhfc8zb6wyjxz"}
-03:55:28.569 [android-5qe] cr3_lane_open {"room":"31af0eb5-mwhfc8zb6wyjxz","explicit":false}```
+03:55:28.569 [android-5qe] cr3_lane_open {"room":"31af0eb5-mwhfc8zb6wyjxz","explicit":false}
+11:20:12.295 [android-flz] n16_devlog {"dev":"android-flz"}
+11:20:12.295 [android-flz] build {"c":"turn29-pre-ship-dir","file":"talkbridge-app/bridge-turn29-pre-ship.html","built":"2026-10-10 17:00 UTC"}
+11:20:12.298 [android-flz] l10n_applied {"lang":"en","why":"boot","changed":true}
+11:20:12.301 [android-flz] nopw_swept {"fields":19,"changed":5}
+11:20:12.301 [android-flz] nopw_swept {"fields":19,"changed":0}
+11:20:12.311 [android-flz] i1_sw3_register {"to":"tb-sw5.js"}
+11:20:12.312 [android-flz] build {"c":"turn30-ship-c6","file":"talkbridge-app/bridge-turn30-ship.html","built":"2026-12-19","at":"2026-12-19T18:00:00Z"}
+11:20:12.317 [android-flz] l10n_applied {"lang":"en","why":"ready","changed":false}
+11:20:12.318 [android-flz] bl_applied {"c":"turn30-ship-c6","why":"load"}
+11:20:12.322 [android-flz] p3_sw_registered {"scope":"https://acmeproducts.github.io/stuff/talkbridge-app/"}
+11:20:12.330 [android-flz] ts_ready {"mode":"idb","rooms":1,"msgs":86,"kb":23,"ms":31}
+11:20:12.330 [android-flz] p2_tab_boot {"platform":"android","invite":false}
+11:20:12.332 [android-flz] cr3_announce {"why":"view_s1","visible":true,"lanes":0}
+11:20:12.332 [android-flz] pr2_declared {"why":"view_s1","inRoom":false,"view":"s1"}
+11:20:12.335 [android-flz] boot {"mode":"owner","rooms":27}
+11:20:12.342 [android-flz] p3_perm_prop {"prop":"granted","gesture":false,"n":1}
+11:20:12.343 [android-flz] cr3_armed {}
+11:20:12.343 [android-flz] cr3_announce_window {"why":"boot"}
+11:20:12.354 [android-flz] p4_sw_receipt {"ev":"app_announced","at":1797991610923,"room":null,"kind":null,"e":null}
+11:20:12.354 [android-flz] p4_sw_receipt {"ev":"app_announced","at":1798024812346,"room":null,"kind":null,"e":null}
+11:20:12.354 [android-flz] p4_sw_drained {"n":2}
+11:20:12.574 [android-flz] rc_panel_rendered {"live":11,"bin":16,"wired":11}
+11:20:12.575 [android-flz] rc_home_rendered {"cards":0,"wired":0}
+11:20:12.575 [android-flz] joiner_create_control {"shown":true}
+11:20:12.677 [android-flz] il_door {"door":"next.html","accepted":"bridge-turn30-pre-ship-h1.html","candidate":"bridge-turn30-ship.html","why":"start"}
+11:20:12.706 [android-flz] lc_create_capture_wired {}
+11:20:12.756 [android-flz] lc_boot_check {"grant":false,"expires":null,"cleared":false,"canCreate":true}
+11:20:12.757 [android-flz] r8_menu_labels {"applied":3,"of":3}
+11:20:12.757 [android-flz] r8_flag_bands {"dressed":2}
+11:20:12.757 [android-flz] r8_info_card_removed {}
+11:20:12.758 [android-flz] r8_r8a_installed {}
+11:20:12.774 [android-flz] listen_open {"room":"31af0eb5-muzib9xhwvshos"}
+11:20:12.774 [android-flz] cr3_lane_open {"room":"31af0eb5-muzib9xhwvshos","explicit":false}
+11:20:12.775 [android-flz] p3_vapid {"got":true,"push":true}
+11:20:12.775 [android-flz] rh_key_match {}
+11:20:12.775 [android-flz] p3_sub_existing {"key":"match"}
+11:20:12.776 [android-flz] p3_sub_ok {"endpoint":"https://fcm.googleapis.com/fcm/send/eYpY"}
+11:20:12.856 [android-flz] net_armed {}
+11:20:12.857 [android-flz] rm_share_merged_into_general {}
+11:20:12.858 [android-flz] rm_manage_pane_built {}
+11:20:12.858 [android-flz] rm_room_name_field_taken_over {}
+11:20:12.859 [android-flz] rm_header_bg_picker_built {}
+11:20:12.860 [android-flz] listen_open {"room":"9a0c161b-muzk40n7fj4d34"}
+11:20:12.860 [android-flz] cr3_lane_open {"room":"9a0c161b-muzk40n7fj4d34","explicit":false}
+11:20:12.861 [android-flz] r8_r8b_init {}
+11:20:12.989 [android-flz] t1_coalesced {"fn":"renderPanel","n":1}
+11:20:13.008 [android-flz] p3_room_registered {"room":"wvshos","ok":true}
+11:20:13.045 [android-flz] p3_room_registered {"room":"fj4d34","ok":true}
+11:20:13.143 [android-flz] p3_room_unregistered {"room":"974bew","ok":true}
+11:20:13.143 [android-flz] p3_room_registered {"room":"pvo42n","ok":true}
+11:20:13.147 [android-flz] p3_room_registered {"room":"63vz5n","ok":true}
+11:20:13.154 [android-flz] p3_room_registered {"room":"e44qvp","ok":true}
+11:20:13.158 [android-flz] rib_layout_built {"moved":3,"of":3}
+11:20:13.176 [android-flz] p3_room_registered {"room":"q4hv8e","ok":true}
+11:20:13.201 [android-flz] p3_room_registered {"room":"wvshos","ok":true}
+11:20:13.205 [android-flz] listen_open {"room":"31af0eb5-mv5y6g7yq4hv8e"}
+11:20:13.205 [android-flz] cr3_lane_open {"room":"31af0eb5-mv5y6g7yq4hv8e","explicit":false}```
