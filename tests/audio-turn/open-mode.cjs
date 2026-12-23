@@ -676,3 +676,16 @@ test('hands-free pause: settings hold the phrase and the clap switch',async({pag
  await page.getByRole('button',{name:'Save device settings',exact:true}).click();
  assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.claps]}),[true]);
 });
+test('AI translation: Thai/Vietnamese go to the AI key first with context, other languages and failures use Google, three slow/failed answers pause it',async({page})=>{
+ await create(page,'AiTr');
+ let hits=0,mode='ok',bodies=[];
+ await page.route('https://api.venice.ai/**',async route=>{hits++;bodies.push(route.request().postData());if(mode==='fail')return route.fulfill({status:500,body:'{}'});route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({choices:[{message:{content:'Xin chào các bạn'}}]})})});
+ await page.evaluate(()=>localStorage.setItem('chat_ai_cfg',JSON.stringify({vkey:'k',vmodel:'m',tmode:'thvi'})));
+ const tr=(t,f,to)=>page.evaluate(([t,f,to])=>translateWithRetry(t,f,to,0),[t,f,to]);
+ let r=await tr('hello everyone one','en','vi');assert.equal(r.text,'Xin chào các bạn');assert.equal(hits,1,'Vietnamese asks the AI');
+ r=await tr('and how are you today','en','vi');assert.ok(bodies[1].includes('hello everyone one'),'the earlier line is sent as context');
+ await tr('good morning to you','en','zh');assert.equal(hits,2,'Chinese does not use the AI in the default mode');
+ mode='fail';for(let i=0;i<3;i++){r=await tr('line number '+i,'en','th');assert.ok(r&&typeof r.text==='string','falls back, still answers')}
+ const before=hits;await tr('another line again','en','th');assert.equal(hits,before,'paused after three failures in a row');
+ await page.evaluate(()=>localStorage.setItem('chat_ai_cfg',JSON.stringify({vkey:'k',vmodel:'m',tmode:'off'})));
+});
