@@ -1,21 +1,8 @@
 # TalkBridge device log
 
-Both handsets write here. Drained 2026-12-23T02:49:51Z, every 30s. Newest at the bottom.
+Both handsets write here. Drained 2026-12-23T09:13:04Z, every 30s. Newest at the bottom.
 
 ```
-01:46:38.710 [android-5qe] chat_sent {"t":"but"}
-01:46:38.974 [android-5qe] rx_receipts_marked {"room":"6wyjxz","n":1,"delivered":1,"seen":13}
-01:46:39.097 [android-flz] r8_name_msg {"type":"chat-msg","name":"h","had":"h"}
-01:46:39.104 [android-flz] md1_rendered {"id":"48pg8y","dropped":1}
-01:46:39.104 [android-flz] read_receipts_sent {"n":1}
-01:46:39.104 [android-flz] chat_rx {"t":"but"}
-01:46:39.114 [android-flz] rc_panel_rendered {"live":11,"bin":16,"wired":11,"dropped":5}
-01:46:39.115 [android-flz] rc_home_rendered {"cards":1,"wired":1,"dropped":5}
-01:46:39.115 [android-flz] joiner_create_control {"shown":true,"dropped":5}
-01:46:43.225 [android-5qe] pr3_dot {"others":1}
-01:46:43.296 [android-flz] pr3_dot {"others":0}
-01:46:43.218 [android-5qe] pr3_dot {"others":1}
-01:46:44.638 [android-5qe] rc_panel_rendered {"live":1,"bin":0,"wired":1,"dropped":2}
 01:46:44.639 [android-5qe] rc_home_rendered {"cards":0,"wired":0,"dropped":2}
 01:46:44.639 [android-5qe] joiner_create_control {"shown":false,"dropped":2}
 01:46:44.990 [android-5qe] dg_final {"t":"you know bless bless your mom's heart"}
@@ -4002,4 +3989,17 @@ Both handsets write here. Drained 2026-12-23T02:49:51Z, every 30s. Newest at the
 02:41:26.106 [android-uc7] cr3_attended {"on":false,"why":"blur"}
 02:41:26.146 [android-uc7] rc_panel_rendered {"live":3,"bin":0,"wired":3,"dropped":3}
 02:41:26.146 [android-uc7] rc_home_rendered {"cards":0,"wired":0,"dropped":4}
-02:41:26.148 [android-uc7] joiner_create_control {"shown":true,"dropped":4}```
+02:41:26.148 [android-uc7] joiner_create_control {"shown":true,"dropped":4}
+03:02:31.813 [android-5qe] v2_retry {"n":294,"ms":2000,"why":"close"}
+03:02:35.944 [android-5qe] relay_open {"room":"cf44a79a-mxzhy6hcb807ek"}
+03:02:35.963 [android-5qe] chat_resend {"n":6}
+03:02:35.966 [android-5qe] cr3_lane_open {"room":"cf44a79a-mxzhy6hcb807ek","explicit":false}
+03:02:36.043 [android-5qe] rx_receipts_marked {"room":"b807ek","n":6,"delivered":0,"seen":28}
+03:02:36.087 [android-5qe] pr3_dot {"others":0}
+03:02:38.694 [android-5qe] listen_open {"room":"31af0eb5-mwhfc8zb6wyjxz"}
+03:02:38.697 [android-5qe] cr3_lane_open {"room":"31af0eb5-mwhfc8zb6wyjxz","explicit":false}
+03:55:28.214 [android-5qe] relay_open {"room":"cf44a79a-mxzhy6hcb807ek"}
+03:55:28.313 [android-5qe] cr3_lane_open {"room":"cf44a79a-mxzhy6hcb807ek","explicit":false}
+03:55:28.401 [android-5qe] pr3_dot {"others":0}
+03:55:28.569 [android-5qe] listen_open {"room":"31af0eb5-mwhfc8zb6wyjxz"}
+03:55:28.569 [android-5qe] cr3_lane_open {"room":"31af0eb5-mwhfc8zb6wyjxz","explicit":false}```
