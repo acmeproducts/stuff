@@ -1,6 +1,6 @@
 # TalkBridge activity log
 
-Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-22T22:28:42Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
+Who created, joined, called and chatted, one line per event, no message text (§7.21; relay v6.14). Drained 2026-12-23T02:44:31Z. Newest at the bottom. Person = the name typed in the app, letters and digits only (no name: Guest 1, Guest 2 … per room); room = its short id. Live view: https://acmeproducts.github.io/stuff/talkbridge/dash.html
 
 ```
 2026-10-19 07:05:25  room wvshos  voice call from miko — answered by text
@@ -469,4 +469,138 @@ Who created, joined, called and chatted, one line per event, no message text (§
 2026-12-19 10:50:52  room sgql89 Noon  noon joined  th → en
 2026-12-19 10:51:41  room sgql89  mike chat
 2026-12-19 10:51:56  room sgql89  video call from noon — answered by mike  started 10:51:03  ended 10:51:56  lasted 53s
-2026-12-19 10:53:01  room sgql89  video call from mike — answered by noon  started 10:52:01  ended 10:53:01  lasted 59s```
+2026-12-19 10:53:01  room sgql89  video call from mike — answered by noon  started 10:52:01  ended 10:53:01  lasted 59s
+2026-12-23 01:39:53  room 6wyjxz mike  h joined  en → th
+2026-12-23 01:41:35  room 6wyjxz  h chat
+2026-12-23 01:41:39  room 6wyjxz  h chat
+2026-12-23 01:44:15  room 6wyjxz  mike chat
+2026-12-23 01:44:20  room 6wyjxz  mike chat
+2026-12-23 01:45:46  room 6wyjxz  voice call from h — declined by mike
+2026-12-23 01:45:59  room 6wyjxz  h chat
+2026-12-23 01:46:03  room 6wyjxz  h chat
+2026-12-23 01:46:04  room 6wyjxz  h chat
+2026-12-23 01:46:12  room 6wyjxz  h chat
+2026-12-23 01:46:15  room 6wyjxz  h chat
+2026-12-23 01:46:16  room 6wyjxz  h chat
+2026-12-23 01:46:21  room 6wyjxz  h chat
+2026-12-23 01:46:26  room 6wyjxz  h chat
+2026-12-23 01:46:29  room 6wyjxz  h chat
+2026-12-23 01:46:33  room 6wyjxz  h chat
+2026-12-23 01:46:33  room 6wyjxz  h chat
+2026-12-23 01:46:38  room 6wyjxz  h chat
+2026-12-23 01:46:46  room 6wyjxz  h chat
+2026-12-23 01:46:49  room 6wyjxz  h chat
+2026-12-23 01:46:54  room 6wyjxz  h chat
+2026-12-23 01:46:56  room 6wyjxz  h chat
+2026-12-23 01:46:58  room 6wyjxz  h chat
+2026-12-23 01:47:02  room 6wyjxz  h chat
+2026-12-23 01:47:08  room 6wyjxz  h chat
+2026-12-23 01:47:11  room 6wyjxz  h chat
+2026-12-23 01:47:15  room 6wyjxz  h chat
+2026-12-23 01:47:20  room 6wyjxz  h chat
+2026-12-23 01:47:25  room 6wyjxz  h chat
+2026-12-23 01:47:30  room 6wyjxz  h chat
+2026-12-23 01:47:32  room 6wyjxz  h chat
+2026-12-23 01:47:42  room 6wyjxz  h chat
+2026-12-23 01:47:51  room 6wyjxz  h chat
+2026-12-23 01:47:56  room 6wyjxz  h chat
+2026-12-23 01:49:48  room 6wyjxz  h chat
+2026-12-23 01:49:48  room 6wyjxz  h chat
+2026-12-23 01:49:54  room 6wyjxz  h chat
+2026-12-23 01:49:59  room 6wyjxz  h chat
+2026-12-23 01:50:03  room 6wyjxz  h chat
+2026-12-23 01:50:07  room 6wyjxz  h chat
+2026-12-23 01:50:18  room 6wyjxz  h chat
+2026-12-23 01:50:21  room 6wyjxz  h chat
+2026-12-23 01:50:25  room 6wyjxz  h chat
+2026-12-23 01:50:28  room 6wyjxz  h chat
+2026-12-23 01:51:25  room 6wyjxz  h chat
+2026-12-23 01:51:30  room 6wyjxz  h chat
+2026-12-23 01:51:34  room 6wyjxz  h chat
+2026-12-23 01:51:38  room 6wyjxz  h chat
+2026-12-23 01:51:47  room 6wyjxz  h chat
+2026-12-23 01:52:39  room 6wyjxz  h chat
+2026-12-23 01:52:43  room 6wyjxz  h chat
+2026-12-23 01:52:48  room 6wyjxz  h chat
+2026-12-23 01:52:50  room 6wyjxz  h chat
+2026-12-23 01:52:55  room 6wyjxz  h chat
+2026-12-23 01:52:57  room 6wyjxz  h chat
+2026-12-23 01:53:01  room 6wyjxz  h chat
+2026-12-23 01:53:04  room 6wyjxz  h chat
+2026-12-23 01:53:07  room 6wyjxz  h chat
+2026-12-23 01:53:12  room 6wyjxz  h chat
+2026-12-23 01:53:17  room 6wyjxz  h chat
+2026-12-23 01:53:17  room 6wyjxz  h chat
+2026-12-23 01:53:22  room 6wyjxz  h chat
+2026-12-23 01:53:27  room 6wyjxz  h chat
+2026-12-23 01:53:29  room 6wyjxz  h chat
+2026-12-23 01:53:36  room 6wyjxz  h chat
+2026-12-23 01:53:41  room 6wyjxz  h chat
+2026-12-23 01:53:45  room 6wyjxz  h chat
+2026-12-23 01:53:47  room 6wyjxz  h chat
+2026-12-23 01:53:53  room 6wyjxz  h chat
+2026-12-23 01:53:55  room 6wyjxz  h chat
+2026-12-23 01:54:01  room 6wyjxz  h chat
+2026-12-23 01:54:03  room 6wyjxz  h chat
+2026-12-23 01:54:08  room 6wyjxz  h chat
+2026-12-23 01:54:09  room 6wyjxz  h chat
+2026-12-23 01:54:13  room 6wyjxz  h chat
+2026-12-23 01:54:17  room 6wyjxz  h chat
+2026-12-23 01:54:22  room 6wyjxz  h chat
+2026-12-23 01:54:22  room 6wyjxz  h chat
+2026-12-23 01:54:28  room 6wyjxz  h chat
+2026-12-23 01:54:31  room 6wyjxz  h chat
+2026-12-23 01:54:35  room 6wyjxz  h chat
+2026-12-23 01:54:37  room 6wyjxz  h chat
+2026-12-23 01:54:39  room 6wyjxz  h chat
+2026-12-23 01:54:44  room 6wyjxz  h chat
+2026-12-23 01:54:46  room 6wyjxz  h chat
+2026-12-23 01:54:46  room 6wyjxz  h chat
+2026-12-23 02:11:32  room b807ek thai  mike created  en → th
+2026-12-23 02:14:39  room b807ek thai  h joined  th → en
+2026-12-23 02:14:58  room b807ek  h chat
+2026-12-23 02:15:12  room b807ek  h chat
+2026-12-23 02:15:17  room b807ek  h chat
+2026-12-23 02:15:20  room b807ek  h chat
+2026-12-23 02:16:19  room b807ek  Thai chat
+2026-12-23 02:16:27  room b807ek  Thai chat
+2026-12-23 02:16:28  room b807ek  Thai chat
+2026-12-23 02:16:33  room b807ek  Thai chat
+2026-12-23 02:16:33  room b807ek  Thai chat
+2026-12-23 02:16:42  room b807ek  Thai chat
+2026-12-23 02:16:42  room b807ek  Thai chat
+2026-12-23 02:17:10  room b807ek  h chat
+2026-12-23 02:17:18  room b807ek  h chat
+2026-12-23 02:17:22  room b807ek  h chat
+2026-12-23 02:17:26  room b807ek  h chat
+2026-12-23 02:17:28  room b807ek  h chat
+2026-12-23 02:17:46  room b807ek  Thai chat
+2026-12-23 02:18:02  room b807ek  Thai chat
+2026-12-23 02:18:32  room b807ek  h chat
+2026-12-23 02:18:48  room b807ek  h chat
+2026-12-23 02:18:52  room b807ek  h chat
+2026-12-23 02:18:57  room b807ek  h chat
+2026-12-23 02:19:04  room b807ek  h chat
+2026-12-23 02:19:05  room b807ek  h chat
+2026-12-23 02:19:08  room b807ek  h chat
+2026-12-23 02:19:18  room b807ek  h chat
+2026-12-23 02:19:23  room b807ek  h chat
+2026-12-23 02:19:26  room b807ek  h chat
+2026-12-23 02:19:26  room b807ek  h chat
+2026-12-23 02:19:32  room b807ek  h chat
+2026-12-23 02:19:57  room b807ek  h chat
+2026-12-23 02:22:49  room b807ek  mike chat
+2026-12-23 02:22:52  room b807ek  mike chat
+2026-12-23 02:24:46  room b807ek  mike chat
+2026-12-23 02:24:50  room b807ek  mike chat
+2026-12-23 02:24:55  room b807ek  mike chat
+2026-12-23 02:25:14  room b807ek  mike chat
+2026-12-23 02:25:16  room b807ek  mike chat
+2026-12-23 02:25:41  room b807ek speak Thai  mike renamed the room
+2026-12-23 02:37:12  room b807ek  voice call from h — answered by mike  started 02:36:51  ended 02:37:12  lasted 21s
+2026-12-23 02:39:18  room b807ek  h chat
+2026-12-23 02:39:31  room b807ek  h chat
+2026-12-23 02:40:05  room b807ek  h chat
+2026-12-23 02:40:06  room b807ek  h chat
+2026-12-23 02:40:15  room b807ek  h chat
+2026-12-23 02:40:33  room b807ek  h chat```
