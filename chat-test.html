@@ -324,41 +324,6 @@ var trCache=new Map(),TR_CACHE_MAX=200;
 /* ===== bridge27: cleanTr ===== */
 function cleanTr(t){return norm(String(t||'').replace(/<\/?[a-zA-Z][^>]*>/g,''))}
 /* ===== bridge27: translateWithRetry ===== */
-/* ===== AI translation (owner 23 Dec): the Venice (or OpenRouter) key already used for the translation check can translate live, with the last few lines as context. Thai and Vietnamese by default; any failure or a slow answer falls back to Google at once, and three failures in a row switch it off for two minutes so a bad model never slows the conversation. ===== */
-var AI_TR={fail:0,offUntil:0,ctx:[]},AI_TR_MS=3500,AI_NAMES={en:'English',th:'Thai',vi:'Vietnamese',zh:'Chinese (Simplified)',ko:'Korean',ms:'Malay',id:'Indonesian',fil:'Filipino',ja:'Japanese',es:'Spanish',de:'German',fr:'French',ar:'Arabic',hi:'Hindi'};
-function aiTrCfg(){var c=null;try{c=JSON.parse(localStorage.getItem('chat_ai_cfg')||'null')}catch(e){}if(!c){try{var d=JSON.parse(localStorage.getItem('ds_cfg_v2')||'null');c=d?{vkey:d.vkey,vmodel:d.vmodel,orkey:d.orkey,ormodel:d.ormodel}:{}}catch(e){c={}}}return c||{}}
-function aiTrWants(from,to){
-  var c=aiTrCfg();if(!((c.vkey&&(c.tmodel||c.vmodel))||(c.orkey&&c.ormodel)))return null;
-  var m=c.tmode||'thvi';if(m==='off')return null;
-  if(m==='thvi'&&!(to==='th'||to==='vi'||from==='th'||from==='vi'))return null;
-  if(Date.now()<AI_TR.offUntil)return null;
-  return c;
-}
-function aiTranslate(text,from,to,c){
-  var order=[];
-  if(c.vkey&&(c.tmodel||c.vmodel))order.push({id:'venice',url:'https://api.venice.ai/api/v1/chat/completions',key:c.vkey,model:c.tmodel||c.vmodel});
-  if(c.orkey&&c.ormodel)order.push({id:'openrouter',url:'https://openrouter.ai/api/v1/chat/completions',key:c.orkey,model:c.ormodel});
-  var recent=AI_TR.ctx.slice(-3);AI_TR.ctx.push({from:from,text:text});if(AI_TR.ctx.length>6)AI_TR.ctx.shift();
-  var o=order[0],t0=Date.now(),ctl=typeof AbortController!=='undefined'?new AbortController():null,timer=setTimeout(function(){if(ctl)ctl.abort()},AI_TR_MS);
-  var sys='You are the live interpreter in a face-to-face conversation. Translate the speaker\'s last line from '+(AI_NAMES[from]||from)+' into '+(AI_NAMES[to]||to)+'. It is spoken, informal and may be Malaysian or Singaporean English (words like "lah", "can", "got") or have small recognition errors: translate what the speaker meant, in the natural spoken register a native speaker would use. Keep names, numbers and places. Use the earlier lines only to resolve what is being talked about. Reply with the translation only, no notes, no quotes, no romanisation.';
-  var user=(recent.length?'Earlier lines (context only):\n'+recent.map(function(x){return '['+(AI_NAMES[x.from]||x.from)+'] '+x.text}).join('\n')+'\n\n':'')+'Translate this line into '+(AI_NAMES[to]||to)+':\n'+text;
-  var body={model:o.model,max_tokens:400,temperature:0.2,messages:[{role:'system',content:sys},{role:'user',content:user}]};if(o.id==='venice')body.venice_parameters={include_venice_system_prompt:false};
-  return fetch(o.url,{method:'POST',cache:'no-store',signal:ctl?ctl.signal:undefined,headers:{'Content-Type':'application/json','Authorization':'Bearer '+o.key},body:JSON.stringify(body)})
-    .then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(o.id+' '+r.status);return j})})
-    .then(function(j){
-      clearTimeout(timer);
-      var t=cleanTr(String(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content||'').replace(/<think>[\s\S]*?<\/think>/g,'').replace(/^["“「]+|["”」]+$/g,'').trim());
-      if(!t)throw new Error('empty');
-      AI_TR.fail=0;return {text:t,provider:o.id,model:o.model,ms:Date.now()-t0};
-    })
-    .catch(function(e){
-      clearTimeout(timer);AI_TR.fail++;
-      var why=e&&e.name==='AbortError'?'timeout':String(e&&e.message||e).slice(0,60);
-      log('ai_trans',{outcome:'error',provider:o.id,model:o.model,ms:Date.now()-t0,e:why,fails:AI_TR.fail},'warn');
-      if(AI_TR.fail>=3){AI_TR.offUntil=Date.now()+120000;AI_TR.fail=0;log('ai_trans',{outcome:'paused',minutes:2},'warn');if(window.toastMsg)try{toastMsg('AI translation is slow or failing — using Google for 2 minutes')}catch(x){}}
-      return null;
-    });
-}
 function translateWithRetry(text,from,to,retries){
   if(!text||!from||!to||from===to)return Promise.resolve({text:text,ok:true});
   var k=from+'|'+to+'|'+text;
@@ -401,10 +366,7 @@ function translateWithRetry(text,from,to,retries){
         return{text:text,ok:false};
       });
   };
-  var aic=aiTrWants(from,to);
-  if(!aic)return attempt(retries||0);
-  var ta=Date.now();
-  return aiTranslate(text,from,to,aic).then(function(r){return r?keep(r.text,'ai-'+r.provider,ta):attempt(retries||0)});
+  return attempt(retries||0);
 }
 /* ===== bridge27: speakText ===== */
 function speakText(text,lang){
@@ -2210,7 +2172,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chat-test-audio-r36';
+    var CHAT_BUILD='chat-test-audio-r35';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3388,14 +3350,6 @@ var portal=(function(){
   }
   provider('Venice','venice',c.vkey,c.vmodel,async function(k){var r=await fetch('https://api.venice.ai/api/v1/models',{cache:'no-store',headers:{'Authorization':'Bearer '+k}});var j;try{j=await r.json()}catch(e){throw new Error('non-JSON reply — possible CORS block')}if(!r.ok)throw new Error(r.status+': '+((j.error&&(j.error.message||j.error))||'rejected'));return (j.data||[]).map(function(m){return m.id}).filter(Boolean).sort()});
   provider('OpenRouter','openrouter',c.orkey,c.ormodel,async function(k){var r=await fetch('https://openrouter.ai/api/v1/auth/key',{cache:'no-store',headers:{'Authorization':'Bearer '+k}});var j;try{j=await r.json()}catch(e){throw new Error('non-JSON reply — possible CORS block')}if(!r.ok)throw new Error(r.status+': '+((j.error&&(j.error.message||j.error))||'key rejected'));var rm=await fetch('https://openrouter.ai/api/v1/models',{cache:'no-store'});var jm=await rm.json();return (jm.data||[]).map(function(m){return m.id}).filter(Boolean).sort()});
-  /* owner 23 Dec: live translation with the same AI key */
-  var tr=node('div',null,'cl-field');tr.appendChild(node('p','Live translation with AI','cl-field'));
-  var tsel=document.createElement('select');[['thvi','Thai and Vietnamese only (default)'],['all','Every language'],['off','Off — Google only']].forEach(function(o){var x=document.createElement('option');x.value=o[0];x.textContent=o[1];tsel.appendChild(x)});tsel.value=c.tmode||'thvi';
-  tsel.onchange=function(){aiSave({tmode:tsel.value})};tr.appendChild(tsel);
-  var tin=document.createElement('input');tin.type='text';tin.placeholder='Translation model (blank = the review model)';tin.value=c.tmodel||'';tin.setAttribute('aria-label','Translation model');tin.style.cssText='display:block;margin-top:6px;width:100%';
-  tin.onchange=function(){aiSave({tmodel:tin.value.trim()})};tr.appendChild(tin);
-  tr.appendChild(node('p','Uses the Venice (or OpenRouter) key above, with the last few lines as context. A fast model works best: if an answer takes over 3.5 s Google answers instead, and three slow answers in a row pause it for 2 minutes.','cl-note'));
-  f.appendChild(tr);
   /* r16: keys are saved to and restored from the browser's own password manager (synced across devices by
      Chrome), as ONE deliberately named entry, instead of the browser guessing from password fields. The app
      keeps a working copy on this device, because it needs the keys to run. */
