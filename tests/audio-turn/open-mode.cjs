@@ -676,3 +676,15 @@ test('hands-free pause: settings hold the phrase and the clap switch',async({pag
  await page.getByRole('button',{name:'Save device settings',exact:true}).click();
  assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.claps]}),[true]);
 });
+test('Microsoft Translator: used first once a key and region are saved (every language), Google is the backup, three failures pause it',async({page})=>{
+ await create(page,'MsTr');
+ let hits=0,mode='ok',urls=[],heads=[];
+ await page.route('https://api.cognitive.microsofttranslator.com/**',async route=>{hits++;urls.push(route.request().url());heads.push(route.request().headers());if(mode==='fail')return route.fulfill({status:401,body:'{}'});route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{translations:[{text:'Xin chào',to:'vi'}]}])})});
+ const tr=(t,f,to)=>page.evaluate(([t,f,to])=>translateWithRetry(t,f,to,0),[t,f,to]);
+ await tr('warm up one','en','th');assert.equal(hits,0,'no key saved: Google only');
+ await page.evaluate(()=>localStorage.setItem('chat_ms_tr',JSON.stringify({key:'K1',region:'southeastasia'})));
+ let r=await tr('hello there friend','en','vi');assert.equal(r.text,'Xin chào');assert.equal(hits,1);assert.ok(urls[0].includes('from=en&to=vi'));assert.equal(heads[0]['ocp-apim-subscription-region'],'southeastasia');
+ await tr('good morning to you','en','zh');assert.ok(urls[1].includes('to=zh-Hans'),'Chinese uses the Microsoft code');
+ mode='fail';for(let i=0;i<3;i++){r=await tr('line number '+i,'en','th');assert.ok(r&&typeof r.text==='string','falls back and still answers')}
+ const before=hits;await tr('another line again','en','th');assert.equal(hits,before,'paused after three failures in a row');
+});
