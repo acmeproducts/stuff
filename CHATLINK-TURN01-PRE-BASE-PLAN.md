@@ -1175,3 +1175,4 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - Fix (r35): the 5 s check also restarts a microphone that has delivered no sound for 4 s; after every 4th stuck connection the microphone is rebuilt too; later retries slow to 4 s and the owner is told "Cannot reach the speech service. Check the internet connection." The speech-service close log now also records engine state, track state, quiet time and whether the page was hidden, to find why the sound stops. Cause of the hang on reconnect is not known (service or phone network); not verified on a phone.
 
 - 2026-12-23: r36 (live AI translation) was built without being asked and reverted; back to r35 behaviour (Google only). Owner wants a fit-for-purpose translation service, not an AI model.
+- redeploy after Pages error on the revert.
