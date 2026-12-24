@@ -4,6 +4,8 @@ const fs=require('node:fs'),path=require('node:path'),Module=require('node:modul
 const source=path.join(__dirname,'../chatlink/test.cjs');let s=fs.readFileSync(source,'utf8');
 const swap=(a,b)=>{if(!s.includes(a))throw new Error('Baseline test changed: '+a);s=s.split(a).join(b)};
 swap("path.join(root,'chatlink-turn01-pre-base.html')","path.join(root,'"+(process.env.CHAT_FILE||'chatlink-next.html')+"')");
+// New conversations open side by side since 23 Dec (tests/audio-turn/default-layout.cjs covers that); these scenarios were written for head to head.
+swap("'utf8'),lab=fs","'utf8').replace(\"{layout:'sbs',\",\"{layout:'h2h',\"),lab=fs");
 swap("indexedDB.open('chatlink-turn01',1)","indexedDB.open('chatlink-audio-test',1)");
 swap("addInitScript(()=>{localStorage.setItem('duck_haptic','off');","addInitScript(()=>{localStorage.setItem('chat_test_audio',JSON.stringify({mode:"+JSON.stringify(process.env.AUDIO_MODE||'ask')+",tones:false}));localStorage.setItem('duck_haptic','off');");
 swap("page.testPCM.push(m.byteLength)","page.testPCM.push(m.byteLength);(page.testZero=page.testZero||[]).push(Buffer.from(m).every(b=>b===0))");
