@@ -1176,7 +1176,3 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 
 - 2026-12-23: r36 (live AI translation) was built without being asked and reverted; back to r35 behaviour (Google only). Owner wants a fit-for-purpose translation service, not an AI model.
 - redeploy after Pages error on the revert.
-
-## 2026-12-23 — owner: needs a fit-for-purpose translation service, fast (build r36)
-- Added Microsoft Translator as the first-choice engine for every language once a key and region are saved (Settings → AI keys). Nothing changes until then. Google stays as the backup (2.5 s limit, three failures pause it for 2 minutes). Logged as trans_ok provider microsoft; errors as ms_trans. Key is stored on the device only, in a masked text box (no password field).
-- Not verified: Microsoft's quality for Thai and Vietnamese on real conversation, and that the browser call is allowed from the page (the test uses a stand-in). The owner cannot get testers, so the plan is to compare on real sentences once a key is saved.
