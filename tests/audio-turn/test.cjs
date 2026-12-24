@@ -1,7 +1,7 @@
 // Controller gates, run without a browser: fake clock, fake speech, fake audio.
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 // The controller lives inside chat-test.html; test it from there.
-const html=fs.readFileSync(__dirname+'/../../chat-test.html','utf8'),B='/* ===== audio-turn: begin ===== */',E='/* ===== audio-turn: end ===== */';
+const html=fs.readFileSync(__dirname+'/../../'+(process.env.CHAT_FILE||'chatlink-next.html'),'utf8'),B='/* ===== audio-turn: begin ===== */',E='/* ===== audio-turn: end ===== */';
 if(html.split(B).length!==2||html.split(E).length!==2)throw new Error('audio-turn markers missing');
 const code=html.slice(html.indexOf(B)+B.length,html.indexOf(E));
 function world(opts){
@@ -17,9 +17,9 @@ function world(opts){
   log:(ev,d,l)=>logs.push({ev,d,l}),Date:{now:()=>now},setTimeout:(f,ms)=>{const t={at:now+ms,f};timers.push(t);return t},clearTimeout:t=>{timers=timers.filter(x=>x!==t)},Math,JSON,Object,String,Number,Array,Promise,Uint8Array,atob:x=>Buffer.from(x,'base64').toString('binary')};
  vm.runInNewContext(code,ctx);const a=w.audioTurn;
  const langs=Object.assign({south:'en',north:'th'},opts.langs);
- a.bind({speakerOn:()=>!!opts.speaker,mic,langOf:s=>langs[s],diag:(m,e)=>diags.push(m),toast(){},send:(s,t)=>sent.push([s,t]),ownsMic:()=>false,paint(){},compose:(s,t)=>composed.push([s,t])});
+ a.bind({words:opts.words,speakerOn:()=>!!opts.speaker,mic,langOf:s=>langs[s],diag:(m,e)=>diags.push(m),toast(){},send:(s,t)=>sent.push([s,t]),ownsMic:()=>false,paint(){},compose:(s,t)=>composed.push([s,t])});
  const advance=ms=>{const end=now+ms;for(;;){timers.sort((x,y)=>x.at-y.at);const t=timers[0];if(!t||t.at>end)break;timers.shift();now=t.at;t.f()}now=end};
- return {a,mic,logs,diags,sent,composed,spoken,store,langs,synth,advance,get cancels(){return cancels},tick:()=>new Promise(r=>setImmediate(r)),ev:n=>logs.filter(x=>x.ev==='audio:'+n)};
+ return {a,mic,logs,diags,sent,composed,spoken,store,langs,synth,advance,now:()=>now,get cancels(){return cancels},tick:()=>new Promise(r=>setImmediate(r)),ev:n=>logs.filter(x=>x.ev==='audio:'+n)};
 }
 const tests=[];const test=(n,f)=>tests.push([n,f]);
 test('Built-in words: pause words pause (partial or final, a little mis-heard), resume words resume, nothing is sent or kept meanwhile, a sentence that merely contains one is ordinary speech, and a spoken confirmation plays only if the speaker is on',async()=>{
@@ -185,5 +185,32 @@ test('Microphone whose sound stopped arriving (engine stalled, track still looks
  const P=t.mic.south;P.on=true;P.stream={getAudioTracks:()=>[{readyState:'live',muted:false}]};P.audioCtx={state:'running'};
  P.lastFrameAt=9000;t.a.keep('check');assert.equal(P.stopped||0,0,'sound arrived a second ago: fine');
  P.lastFrameAt=3000;t.a.keep('check');assert.equal(P.stopped,1,'no sound for 6 s: restarted');
+});
+/* Replays of the 23 Dec field conversation: listener timings and confidences from the device log. */
+const TH=new Set(JSON.parse(fs.readFileSync(__dirname+'/../../dict/th.json','utf8')).map(x=>String(x).toLowerCase())),EN=new Set(JSON.parse(fs.readFileSync(__dirname+'/../../dict/en.json','utf8')).map(x=>String(x).toLowerCase()));
+async function twin(langs){const t=world({langs,words:l=>l==='th'?TH:l==='en'?EN:null});t.a.sync();await t.tick();
+ ['south','north'].forEach(s=>{const P=t.mic[s];P.utt=[];P.flushNow=()=>{const p=P.utt.splice(0);if(p.length)t.a.heard(s,p.map(x=>x.t).join(' '),s==='south'?'en':(langs&&langs.north||'th'),{confidence:Math.min(...p.map(x=>x.c)),finals:p.map(x=>x.at)})}});
+ t.fin=(s,txt,c)=>t.mic[s].utt.push({t:txt,c,at:t.now()});t.end=s=>t.mic[s].flushNow();return t}
+test('One sound, one message: "Okay" heard by both listeners at once is posted once, to whoever did not speak last (14:14)',async()=>{
+ const t=await twin();t.a.heard('south','and then you go to the market','en',{confidence:1,finals:[1]});t.advance(6000);assert.equal(t.sent.length,1);
+ t.fin('south','Okay. Talk.',.96);t.fin('north','โอ เค',1);t.advance(1040);t.end('south');t.advance(1000);t.end('north');t.advance(4000);
+ assert.equal(t.sent.length,2,'one more message, not two');assert.deepEqual(Array.from(t.sent[1]),['north','โอ เค']);assert.equal(t.composed.length,0);
+});
+test('One sound, one message: "Yeah" / Thai "oh okay wait" 0.25 s apart, Thai clearly stronger (12:34)',async()=>{
+ const t=await twin();t.fin('north','อ๋อ',.99);t.advance(1780);t.fin('north','โอ เค เดี๋ยว',.98);t.advance(250);t.fin('south','Yeah.',.75);t.advance(770);t.end('south');t.advance(1010);t.end('north');t.advance(4000);
+ assert.equal(t.sent.length,1);assert.equal(t.sent[0][0],'north');
+});
+test('English spelled out in Thai letters loses to the English version of the same sound (14:51)',async()=>{
+ const t=await twin();t.fin('south','every time you say okay it',.76);t.fin('north','เอ ด ยู เซ ก โอ เค ท รา น เซ ต',.88);t.advance(4380);t.fin('south','translates but okay',.61);t.advance(20);t.fin('north','ก ลง บ ัตร ชี ทาง แท ร ็ ก ต. ก. ลอง.',.7);
+ t.advance(1030);t.end('north');t.advance(1000);t.end('south');t.advance(4000);
+ assert.equal(t.sent.length,1);assert.equal(t.sent[0][0],'south');
+});
+test('Real back-and-forth is untouched: two different phrases 1.5 s apart both post, and someone still talking is not cut off',async()=>{
+ const t=await twin();t.fin('south','Do you want some water?',.98);t.advance(600);t.end('south');t.advance(900);t.fin('north','เอา ครับ',.97);t.advance(1000);t.end('north');t.advance(3000);
+ assert.deepEqual(t.sent.map(x=>x[0]),['south','north']);
+ t.fin('north','ร้าน ที่ ฉัน ไป',.97);t.fin('south','more tea',.4);t.advance(50);t.mic.north.partAt=t.now();t.end('south');t.advance(500);assert.equal(t.mic.north.utt.length,1,'the speaker still talking keeps their sentence');
+});
+test('Vietnamese rooms get the same rule; other languages keep the old behaviour',async()=>{
+ for(const [north,n] of [['vi',1],['ms',2]]){const t=await twin({south:'en',north});t.fin('south','Okay.',.96);t.fin('north','Ok',1);t.mic.north.utt[0].t='Oke bạn';t.advance(1000);t.end('south');t.advance(1000);t.end('north');t.advance(4000);assert.equal(t.sent.length,n,north)}
 });
 (async()=>{let fail=0;for(const [n,f] of tests){try{await f();console.log('PASS',n)}catch(e){fail++;console.log('FAIL',n);console.log(e)}}if(fail){process.exitCode=1;console.log(fail+' failed')}else console.log('all '+tests.length+' passed')})();

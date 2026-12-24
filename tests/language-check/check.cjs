@@ -7,7 +7,7 @@ const root=path.join(__dirname,'../..');
 const KNOWN={};
 (async()=>{
  const b=await chromium.launch({channel:process.env.CHAT_BROWSER_CHANNEL||undefined});const page=await b.newPage();
- await page.goto('file://'+path.join(root,'chat-test.html'));await page.waitForFunction(()=>typeof window.langCheck==='function');
+ await page.goto('file://'+path.join(root,process.env.CHAT_FILE||'chatlink-next.html'));await page.waitForFunction(()=>typeof window.langCheck==='function');
  const rows=await page.evaluate(()=>window.langCheck());await b.close();
  const dicts=new Set(fs.readdirSync(path.join(root,'dict')).filter(f=>/^[a-z]+\.json$/.test(f)).map(f=>f.replace('.json','')));
  const found={};console.log('code  name                    flag  stt           tts     keyboard  dict');

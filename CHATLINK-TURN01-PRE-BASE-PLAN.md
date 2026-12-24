@@ -1176,3 +1176,11 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 
 - 2026-12-23: r36 (live AI translation) was built without being asked and reverted; back to r35 behaviour (Google only). Owner wants a fit-for-purpose translation service, not an AI model.
 - redeploy after Pages error on the revert.
+
+## 2026-12-23 — owner: separate test and production pages
+- `chatlink-app.html` = production, changed only by copying an owner-approved test build. Started as an exact copy of the live r35 (only the build label differs).
+- `chatlink-next.html` = test; all new work goes here. The tests run against it by default; set CHAT_FILE to test another page.
+- `chat-test.html` stays unchanged at r35 so existing links and guest invites keep working. All three pages share the same rooms, keys and settings on a device.
+- Next r37: "one sound, one message" for English with Thai or Vietnamese. When both listeners finish a phrase within 0.4 s of each other, only one version is posted: the stronger one; Thai that is mostly not real words (English spelled in Thai letters) loses; a clearly heard short tie such as "okay" goes to whoever did not speak last. Weak ties still go to the compose box. Four replays, three of them from the 23 Dec field conversation, fail on production and pass on next.
+- Known limits: the app separates languages, not voices, so English spoken by the partner is still posted on the English side. Not tested on a real phone. The earlier unmerged Microsoft Translator option was dropped.
+- Not started: short-reply list, closing the gaps in Thai text, joining sentences cut at a pause.
