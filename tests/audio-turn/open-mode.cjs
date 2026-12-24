@@ -676,3 +676,14 @@ test('hands-free pause: settings hold the phrase and the clap switch',async({pag
  await page.getByRole('button',{name:'Save device settings',exact:true}).click();
  assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.claps]}),[true]);
 });
+test('short replies come from the list and Thai arrives without gaps: "Okay." posts once as the Thai word, chopped Thai is joined before it is shown and translated',async({page})=>{
+ await openRoom(page,'Said');const asked=[];
+ page.on('request',r=>{const u=new URL(r.url());if(u.hostname==='translate.googleapis.com')asked.push(u.searchParams.get('q'))});
+ const t=page.testSockets,en=t.filter(w=>w.url().includes('language=en-US')).slice(-1)[0],th=t.filter(w=>w.url().includes('language=th')).slice(-1)[0];
+ final(th,'ร ้า น นี้ ดี หรอ ครับ',.98);await page.waitForFunction(()=>HIST.length===1&&HIST[0].status==='complete',null,{timeout:15000});
+ assert.equal(await page.evaluate(()=>HIST[0].text),'ร้านนี้ดีหรอครับ');assert.ok(asked.length&&asked.every(q=>!/[\u0e00-\u0e7f]\s+[\u0e00-\u0e7f]/.test(q)),'the translator never sees the gaps');
+ const n=asked.length;await page.waitForTimeout(2600);
+ final(en,'Okay.',.97);await page.waitForFunction(()=>HIST.length===2&&HIST[1].status==='complete',null,{timeout:15000});
+ assert.equal(await page.evaluate(()=>HIST[1].tr),'โอเค');assert.equal(asked.length,n,'no translator call for a short reply');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+});

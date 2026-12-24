@@ -1185,3 +1185,11 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - Known limits: the app separates languages, not voices, so English spoken by the partner is still posted on the English side. Not tested on a real phone. The earlier unmerged Microsoft Translator option was dropped.
 - Not started: short-reply list, closing the gaps in Thai text, joining sentences cut at a pause.
 - 2026-12-23 (owner): side by side is the default for new conversations on all three pages (chat-test r35b, chatlink-app r35b, chatlink-next r38). Existing rooms keep their layout. Checked by tests/audio-turn/default-layout.cjs.
+
+## 2026-12-24 — owner: "go, build those two fixes on the test page" (chatlink-next r39 only)
+- Short replies: about 25 common replies each way for English with Thai and Vietnamese come from a fixed list, not the translator, alone or as the first/last sentence of a longer line. Yes/no follow the other person's last question (Thai and Vietnamese). Politeness endings by speaker gender are not added yet. A native speaker has not checked the list.
+- Thai gaps: heard Thai is joined before it is shown and translated.
+- The Northern Thai word swap was changing ordinary Thai (meal to day, party, relax, many). Those words are now swapped only when the line also has a clearly Northern word.
+- "ok"/"no" heard clearly (0.8 or more) are no longer dropped as noise.
+- Found, not changed: a line spoken with pauses is translated piece by piece for the live preview, and the finished message reuses those joined pieces instead of translating the whole sentence. About 1 in 4 Thai-room and 1 in 7 Vietnamese-room lines in a month of logs had more than one piece.
+- Checks: tests/audio-turn/said.cjs, plus a browser scenario in open-mode.cjs. Not tested on a phone.
