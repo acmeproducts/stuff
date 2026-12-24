@@ -1191,5 +1191,5 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - Thai gaps: heard Thai is joined before it is shown and translated.
 - The Northern Thai word swap was changing ordinary Thai (meal to day, party, relax, many). Those words are now swapped only when the line also has a clearly Northern word.
 - "ok"/"no" heard clearly (0.8 or more) are no longer dropped as noise.
-- Found, not changed: a line spoken with pauses is translated piece by piece for the live preview, and the finished message reuses those joined pieces instead of translating the whole sentence. About 1 in 4 Thai-room and 1 in 5 Vietnamese-room lines in a month of logs had more than one piece.
+- Found, not changed: a line spoken with pauses is translated piece by piece for the live preview, and the finished message reuses those joined pieces instead of translating the whole sentence. About 1 in 4 Thai-room and 1 in 7 Vietnamese-room lines in a month of logs had more than one piece.
 - Checks: tests/audio-turn/said.cjs, plus a browser scenario in open-mode.cjs. Not tested on a phone.
