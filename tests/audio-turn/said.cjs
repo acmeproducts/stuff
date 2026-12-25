@@ -1,10 +1,9 @@
-// What was said: Thai gaps, short replies, and the Northern Thai guard. No browser, no network.
+// What was said: Thai gaps and short replies; and no page rewrites Thai words (the Northern Thai swap was removed 24 Dec). No browser, no network.
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
 const h=fs.readFileSync(path.join(__dirname,'../..',process.env.CHAT_FILE||'chatlink-next.html'),'utf8');
 const cut=(a,b)=>{const i=h.indexOf(a),j=h.indexOf(b,i);assert.ok(i>=0&&j>i,a);return h.slice(i,j)};
 const asked=[],c={log(){},norm:s=>String(s||'').replace(/\s+/g,' ').trim(),translateWithRetry:(t,f,to)=>{asked.push(t);return Promise.resolve({ok:true,text:'<'+t+'>'})}};
-vm.createContext(c);vm.runInContext(cut('/* ===== said: begin','/* ===== said: end')+'\n'+cut('var NT_PHRASE_MAP','/* ===== bridge27')
- ,c);
+vm.createContext(c);vm.runInContext(cut('/* ===== said: begin','/* ===== said: end'),c);
 const R=(t,f,to,q)=>c.shortReply(t,f,to,q||'');
 (async()=>{
  // Thai gaps
@@ -29,8 +28,11 @@ const R=(t,f,to,q)=>c.shortReply(t,f,to,q||'');
  r=await c.translateSaid('Vâng. Tôi hiểu ý anh.','vi','en',2,'');assert.equal(r.text,'Yes. <Tôi hiểu ý anh.>');
  // question lookup
  const L=[{side:'north',ts:1000,text:'q'},{side:'south',ts:5000,text:'a'}];assert.equal(c.askedBefore(L,'south',5000),'q');assert.equal(c.askedBefore(L,'south',9000),'','their own line is not a question');assert.equal(c.askedBefore(L.slice(0,1),'south',200000),'','too long ago');
- // Northern Thai swaps leave ordinary Thai alone and still work for Northern speech
- for(const t of ['มื้อเย็น','หลายคน','ปาร์ตี้','ผ่อนคลาย'])assert.equal(c.applyNorthernThaiMap(t),t,t);
- assert.equal(c.applyNorthernThaiMap('บ่แซ่บหลาย'),'ไม่อร่อยมาก');assert.ok(c.applyNorthernThaiMap('บ่ฮู้').includes('ไม่'));
+ // Thai is passed on exactly as heard, on every page
+ for(const f of ['chat-test','chatlink-app','chatlink-next']){
+  const s=fs.readFileSync(path.join(__dirname,'../..',f+'.html'),'utf8');assert.ok(!/NorthernThai|NT_WORD_MAP|NT_PHRASE_MAP/.test(s),f);
+  const i=s.indexOf('async function normalizeOutgoing'),body=s.slice(i,s.indexOf('\n}\n',i)+3),x={resolveEffectiveLang:()=>({srcLang:'th',normalizeFrom:null}),detectLangAsync:async()=>'th'};vm.createContext(x);vm.runInContext(body,x);
+  for(const w of ['มื้อเย็น','หลายคน','ปาร์ตี้','ผ่อนคลาย'])assert.equal((await x.normalizeOutgoing({},w,'th')).text,w,f+' '+w);
+ }
  console.log('said: all passed');
 })().catch(e=>{console.log('FAIL',e.message,e.stack.split('\n')[1]);process.exitCode=1});

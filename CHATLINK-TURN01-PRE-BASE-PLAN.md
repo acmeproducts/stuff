@@ -1193,3 +1193,4 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - "ok"/"no" heard clearly (0.8 or more) are no longer dropped as noise.
 - Found, not changed: a line spoken with pauses is translated piece by piece for the live preview, and the finished message reuses those joined pieces instead of translating the whole sentence. About 1 in 4 Thai-room and 1 in 7 Vietnamese-room lines in a month of logs had more than one piece.
 - Checks: tests/audio-turn/said.cjs, plus a browser scenario in open-mode.cjs. Not tested on a phone.
+- 2026-12-24 (owner): the Northern Thai word swap is removed from all three pages (chat-test r35c, chatlink-app r35c, chatlink-next r40). It rewrote ordinary Thai words. Northern dialect now goes to the translator as heard.

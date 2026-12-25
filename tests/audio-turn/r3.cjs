@@ -9,8 +9,8 @@ test('r3: Google translates first; MyMemory is the logged fallback',async({page}
  assert.ok((await r3Events(page,'trans_fallback')).some(d=>/429/.test(d.e)));assert.ok((await r3Events(page,'trans_ok')).some(d=>d.provider==='mymemory'));
 });
 test('r3: own bubble shows what was heard when normalization changed it',async({page})=>{
- await create(page,'Heard');await send(page,'north','สวัสดีเจ้า');await settled(page,1);
- assert.equal(await page.locator('#tx-north .bsaid').first().textContent(),'Heard: สวัสดีเจ้า');assert.equal(await page.locator('#tx-south .bsaid').count(),0);
+ await create(page,'Heard');await send(page,'north','good morning friend');await settled(page,1);
+ assert.equal(await page.locator('#tx-north .bsaid').first().textContent(),'Heard: good morning friend');assert.equal(await page.locator('#tx-south .bsaid').count(),0);
 });
 test('r3: jump-to-latest arrow appears when scrolled up and returns to the latest',async({page})=>{
  await create(page,'Scroll');
@@ -24,7 +24,7 @@ test('r3: settings drop import/export, open diagnostics; per-room export under t
  await create(page,'Export me');await send(page,'south','hello friend');await settled(page,1);
  await menu(page);await page.locator('#cl-settings').click();
  assert.equal(await page.getByRole('button',{name:'Import from chat-admin / lab'}).count(),0);assert.equal(await page.getByRole('button',{name:'Export conversations'}).count(),0);
- assert.equal(await page.getByText('Backup restore',{exact:false}).count(),0);assert.ok(await page.getByText('Build chatlink-').count());
+ assert.equal(await page.getByText('Backup restore',{exact:false}).count(),0);assert.ok(await page.getByText('Build chat').count());
  await page.getByRole('button',{name:'Diagnostics log',exact:true}).click();await page.locator('#diag-panel.show').waitFor();
  for(const n of ['Export','Copy','Clear'])assert.ok(await page.locator('#diag-panel').getByRole('button',{name:n,exact:true}).isVisible());
  assert.ok(/trans_ok|trans_fallback/.test(await page.locator('#diag-lines').textContent()),'translation diagnostics present');
