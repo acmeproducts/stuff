@@ -321,6 +321,8 @@ var DG_WORKLET_CODE='class TBAudioCapture extends AudioWorkletProcessor{construc
 function gL(c){return LANGS[c]||{flag:'🏳',name:c,tts:c}}
 /* ===== bridge27: trCache ===== */
 var trCache=new Map(),TR_CACHE_MAX=200;
+/* a line cut in mid-sentence by a pause: its joined pieces, kept only in case translating the whole line fails */
+var joinedTr={key:'',text:''};
 /* ===== bridge27: cleanTr ===== */
 function cleanTr(t){return norm(String(t||'').replace(/<\/?[a-zA-Z][^>]*>/g,''))}
 /* ===== bridge27: translateWithRetry ===== */
@@ -2144,11 +2146,12 @@ function dgLangParam(room) {
         if(c&&liveSpec[best.p]!==c){liveSpec[best.p]=c;var sd=best.p,src=langOf(sd),tgt=langOf(otherSide(sd));
             if(src!==tgt){
                 /* a growing turn: translate only the part that is new and join it to what was already translated, instead of sending the whole text again each time.
-                   The joined result is stored in the translation cache under the whole text, so the finished message finds it ready and makes no call of its own. */
+                   This is only the preview. When the earlier part ended as a sentence the joined result is as good as the whole, so it goes in the cache and the finished message uses it at once.
+                   When a pause cut the sentence in two, the finished message is translated again as one line (the preview stays up meanwhile). */
                 var prev=liveTrDone[sd],done=function(text){if(liveShown&&liveShown.side===sd&&liveSpec[sd]===c){liveShown.tr=text;lastLiveTr={src:c,tr:text,side:sd,ts:Date.now()};paintLive()}};
                 if(prev&&prev.tgt===tgt&&c.indexOf(prev.src)===0&&c.length>prev.src.length){
                     var rest=norm(c.slice(prev.src.length));
-                    translateSaid(rest,src,tgt,0,'').then(function(r){if(r&&r.ok){var joined=norm(prev.tr+' '+r.text);trCache.set(src+'|'+tgt+'|'+c,joined);liveTrDone[sd]={src:c,tgt:tgt,tr:joined};done(joined)}});
+                    translateSaid(rest,src,tgt,0,'').then(function(r){if(r&&r.ok){var joined=norm(prev.tr+' '+r.text);var whole=prev.whole!==false&&/[.?!。？！]["')\]]*$/.test(prev.src);if(whole)trCache.set(src+'|'+tgt+'|'+c,joined);else joinedTr={key:src+'|'+tgt+'|'+c,text:joined};liveTrDone[sd]={src:c,tgt:tgt,tr:joined,whole:whole};done(joined)}});
                 }else translateSaid(c,src,tgt,0,askedBefore(HIST,sd,Date.now())).then(function(r){if(r&&r.ok){liveTrDone[sd]={src:c,tgt:tgt,tr:r.text};done(r.text)}});
             }}
         paintLive();
@@ -2257,7 +2260,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chatlink-next-r40';
+    var CHAT_BUILD='chatlink-next-r41';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3469,7 +3472,7 @@ var portal=(function(){
    var known=entry.via&&entry.via.input==='voice'&&entry.via.heardAs&&entry.via.heardAs!=='?'?entry.via.heardAs:undefined;var normalized=await normalizeOutgoing({myLang:ctx.src,theirLang:ctx.tgt,myLangMode:'fixed'},entry.original||entry.text,known);window.audioTurn.note('normalization-completed','ok',{side:ctx.side,lang:normalized.lang});
    var saveNormalized=function(){return change('rooms',ctx.roomId,function(r){if(!r||r.trashedAt)return;var m=r.messages.find(function(m){return m.id===id});if(!m)return;m.text=normalized.text;m.src=normalized.lang;m.status='pending';return r})};
    if(!await track(saveNormalized(),saveNormalized))return;await refresh(ctx.roomId);
-   var tr=normalized.lang===ctx.tgt?{ok:true,text:normalized.text}:await translateSaid(normalized.text,normalized.lang,ctx.tgt,2,askedBefore(room.messages,ctx.side,entry.ts));window.audioTurn.note(tr&&tr.ok?'translation-completed':'translation-failed',tr&&tr.ok?'ok':'error',{side:ctx.side,tgt:ctx.tgt});
+   var tr=normalized.lang===ctx.tgt?{ok:true,text:normalized.text}:await translateSaid(normalized.text,normalized.lang,ctx.tgt,2,askedBefore(room.messages,ctx.side,entry.ts));if(!(tr&&tr.ok)&&joinedTr.key===normalized.lang+'|'+ctx.tgt+'|'+normalized.text)tr={ok:true,text:joinedTr.text};window.audioTurn.note(tr&&tr.ok?'translation-completed':'translation-failed',tr&&tr.ok?'ok':'error',{side:ctx.side,tgt:ctx.tgt});
    var update=function(){return change('rooms',ctx.roomId,function(r){if(!r||r.trashedAt)return;var m=r.messages.find(function(m){return m.id===id});if(!m)return;m.tr=tr&&tr.ok?norm(tr.text):null;m.status=m.tr?'complete':'failed';return r})};
    if(!await track(update(),update))return;await refresh(ctx.roomId);remoteLog('msg_complete',{side:ctx.side,pendingMs:Date.now()-entry.ts,trOk:!!(tr&&tr.ok),via:entry.via&&entry.via.input});window.clUsage.add('message',{room:active&&active.id===ctx.roomId?active.label:'',pair:ctx.src+'>'+ctx.tgt,side:ctx.side,mode:entry.via&&entry.via.input==='voice'?'spoken':'typed',trOk:!!(tr&&tr.ok),stt:entry.via&&entry.via.input==='voice'?String(entry.via.pipe||'speech'):undefined});if(active&&active.id===ctx.roomId&&generation===ctx.gen&&!opened&&tr.ok)speakIfOn(ctx.side,norm(tr.text),ctx.tgt);
   }finally{jobs.delete(job);if(active&&active.id===ctx.roomId)renderAll();}
