@@ -387,7 +387,7 @@ test('icons are painted with the very first paint of the bubble: the speaker wor
  assert.deepEqual(info[0].off,[false,true],'source column: speaker active (it has words), use inactive until the message exists');
  if(info[1].txt==='…')assert.deepEqual(info[1].off,[true,true],'translation column: both inactive while it has no words yet');
 });
-test('translation calls: only the new part of a growing turn is translated, and the finished message finds the combined translation ready',async({page})=>{
+test('translation calls: only the new part of a growing turn is translated, and a line cut in mid-sentence is translated once more as a whole when it is finished, or keeps the pieces if that fails',async({page})=>{
  const calls=[];await page.route('https://translate.googleapis.com/**',route=>{const q=new URL(route.request().url()).searchParams.get('q');calls.push(q);return route.fulfill({json:[[['EN:'+q,q]]]})});
  await create(page,'Delta','en','ko');
  await page.evaluate(()=>window.clLive('south','first sentence here','',.9));
@@ -397,8 +397,12 @@ test('translation calls: only the new part of a growing turn is translated, and 
  assert.ok(calls.includes('and then the second one'),'only the new part was sent ('+JSON.stringify(calls)+')');
  assert.ok(!calls.includes('first sentence here and then the second one'),'the whole growing text was not sent again');
  const before=calls.length;await send(page,'south','first sentence here and then the second one');await settled(page,1);
- assert.equal(calls.length,before,'the finished message used the combined translation already held: no further call');
- const tr=await page.evaluate(()=>HIST[0].tr);assert.match(tr,/EN:first sentence here/);assert.match(tr,/EN:and then the second one/);
+ assert.equal(calls.length,before+1,'one more call, for the whole line');
+ assert.equal(await page.evaluate(()=>HIST[0].tr),'EN:first sentence here and then the second one');
+ await page.evaluate(()=>window.clLive('south','we could meet','',.9));await page.waitForFunction(()=>/EN:we could meet/.test(document.querySelector('#tx-south .row.cl-live')?.innerText||''),null,{timeout:4000});
+ await page.evaluate(()=>window.clLive('south','we could meet at the station','',.9));await page.waitForFunction(()=>/EN:at the station/.test(document.querySelector('#tx-south .row.cl-live')?.innerText||''),null,{timeout:4000});
+ await page.route('https://translate.googleapis.com/**',r=>r.abort());await page.route('https://api.mymemory.translated.net/**',r=>r.abort());
+ await send(page,'south','we could meet at the station');await settled(page,2);assert.equal(await page.evaluate(()=>HIST[1].tr),'EN:we could meet EN:at the station','translator down: the pieces are kept');
 });
 test('open mode: a low-confidence guess from the other language that finishes first does not become a message while the real speaker is still being heard',async({page})=>{
  await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});

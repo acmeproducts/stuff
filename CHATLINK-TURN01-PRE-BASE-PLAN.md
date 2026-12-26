@@ -1194,3 +1194,9 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - Found, not changed: a line spoken with pauses is translated piece by piece for the live preview, and the finished message reuses those joined pieces instead of translating the whole sentence. About 1 in 4 Thai-room and 1 in 7 Vietnamese-room lines in a month of logs had more than one piece.
 - Checks: tests/audio-turn/said.cjs, plus a browser scenario in open-mode.cjs. Not tested on a phone.
 - 2026-12-24 (owner): the Northern Thai word swap is removed from all three pages (chat-test r35c, chatlink-app r35c, chatlink-next r40). It rewrote ordinary Thai words. Northern dialect now goes to the translator as heard.
+
+## 2026-12-26 (UTC) — NEW BASELINE r41 on all three pages (owner: "make all the changes to all versions I want a new baseline")
+- chatlink-app, chatlink-next and chat-test are now the same app; only the build label differs (and "TEST" in the test page's title). Contains one sound one message, short replies, Thai without gaps, side by side by default, no Northern Thai swap.
+- New in r41: a line cut in mid-sentence by a pause is translated again as a whole when finished; the live preview is unchanged. If that call fails, the joined pieces are kept. A pause after a finished sentence still reuses the pieces, with no extra call.
+- Previous production was r35c (merge of PR 1121); restore chatlink-app.html from there to go back.
+- Not tested on a phone; the short-reply list has not been checked by a native speaker.

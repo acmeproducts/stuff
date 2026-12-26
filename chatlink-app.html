@@ -321,9 +321,100 @@ var DG_WORKLET_CODE='class TBAudioCapture extends AudioWorkletProcessor{construc
 function gL(c){return LANGS[c]||{flag:'🏳',name:c,tts:c}}
 /* ===== bridge27: trCache ===== */
 var trCache=new Map(),TR_CACHE_MAX=200;
+/* a line cut in mid-sentence by a pause: its joined pieces, kept only in case translating the whole line fails */
+var joinedTr={key:'',text:''};
 /* ===== bridge27: cleanTr ===== */
 function cleanTr(t){return norm(String(t||'').replace(/<\/?[a-zA-Z][^>]*>/g,''))}
 /* ===== bridge27: translateWithRetry ===== */
+/* ===== said: begin ===== */
+/* r39 (owner, 24 Dec): what was SAID, made ready for the translator. English with Thai or Vietnamese only.
+   1. tidyThai: the speech service returns Thai with a space after every syllable; written Thai has none, and the translator reads the gaps as word breaks.
+   2. Short replies: a word such as "okay" or "no" gives a translator nothing to go on, so these come from a checked list, and yes/no fit the question just asked. */
+function tidyThai(t){return String(t||'').replace(/([\u0e00-\u0e7f])\s+(?=[\u0e00-\u0e7f])/g,'$1').replace(/\u0e4d([\u0e48-\u0e4b]?)\u0e32/g,'$1\u0e33')}
+var SHORT_EN=[
+ ['ok|okay|okey|alright|all right','โอเค','Ok'],
+ ['yes|yeah|yep|yup|yes please','@yes','@yes'],
+ ['no|nope|nah','@no','@no'],
+ ['sure|of course','ได้เลย','Được chứ'],
+ ['right|correct|exactly|thats right','ใช่แล้ว','Đúng rồi'],
+ ['thanks|thank you|thank you very much|thank you so much|thanks a lot','ขอบคุณ','Cảm ơn'],
+ ['no thanks|no thank you|im good|im okay|im ok|im fine','@fine','@fine'],
+ ['no problem|no worries|never mind|nevermind|its okay|its ok|thats okay|thats ok|youre welcome|you are welcome','ไม่เป็นไร','Không sao'],
+ ['wait|hold on|wait a minute|wait a moment|one moment|just a moment|one second|just a second','รอแป๊บนึง','Chờ một chút'],
+ ['sorry|im sorry','ขอโทษ','Xin lỗi'],
+ ['excuse me','ขอโทษนะ','Xin lỗi'],
+ ['hello|hi|hey','สวัสดี','Xin chào'],
+ ['bye|goodbye|bye bye|see you','บ๊ายบาย','Tạm biệt'],
+ ['really','จริงเหรอ','Thật à?'],
+ ['i see|oh i see','อ๋อ เข้าใจแล้ว','À, hiểu rồi'],
+ ['got it|understood|i understand|i got it','เข้าใจแล้ว','Hiểu rồi'],
+ ['i know','รู้แล้ว','Biết rồi'],
+ ['i dont know|dont know|not sure|im not sure','ไม่รู้','Không biết'],
+ ['i dont understand','ไม่เข้าใจ','Không hiểu'],
+ ['maybe|perhaps','อาจจะ','Có thể'],
+ ['not yet','ยัง','Chưa'],
+ ['how much|how much is it|how much is this','เท่าไหร่','Bao nhiêu tiền?'],
+ ['say again|say that again|pardon|come again|please repeat','พูดอีกทีได้ไหม','Nói lại được không?'],
+ ['good|great|very good','ดีเลย','Tốt lắm']];
+var SHORT_TO_EN={
+ th:[['โอเค|โอเคๆ|โอเช|ตกลง','Okay'],['ใช่|ใช่แล้ว|ใช่ๆ|อืมใช่','Yes'],['ไม่|ไม่ใช่|เปล่า|ไม่ๆ','No'],['ได้|ได้เลย|ได้ๆ|ได้สิ','Sure'],['ไม่ได้','No, sorry'],['เอา|เอาๆ','Yes, please'],['ไม่เอา','No, thanks'],
+  ['ขอบคุณ|ขอบคุณมาก|ขอบใจ','Thank you'],['ไม่เป็นไร',"That's okay"],['ขอโทษ','Sorry'],['เดี๋ยว|เดี๋ยวก่อน|รอแป๊บ|แป๊บนึง|รอแป๊บนึง|รอสักครู่|สักครู่','One moment'],['สวัสดี','Hello'],['บ๊ายบาย|ลาก่อน','Goodbye'],
+  ['จริงเหรอ|จริงหรอ|จริงดิ','Really?'],['เข้าใจแล้ว|เข้าใจ','I understand'],['ไม่เข้าใจ',"I don't understand"],['ไม่รู้',"I don't know"],['ยัง','Not yet'],['เท่าไหร่|เท่าไร','How much?'],['อ๋อ|อ่อ','Oh, I see'],['อาจจะ','Maybe']],
+ vi:[['ok|oke|okê|okay|được|được rồi|ừ được','Okay'],['vâng|dạ|dạ vâng|ừ|đúng|đúng rồi|phải','Yes'],['không|không phải|dạ không','No'],['không được','No, sorry'],['không cần|không cảm ơn|thôi','No, thanks'],['được chứ','Sure'],
+  ['cảm ơn|cám ơn|cảm ơn bạn|cảm ơn anh|cảm ơn chị|cảm ơn nhiều','Thank you'],['không sao|không có gì|không sao đâu',"That's okay"],['xin lỗi','Sorry'],['chờ chút|chờ một chút|đợi chút|đợi một chút|chờ tí|đợi tí','One moment'],['xin chào|chào|chào bạn|chào anh|chào chị','Hello'],['tạm biệt','Goodbye'],
+  ['thật à|thật hả|thật không','Really?'],['hiểu rồi|hiểu','I understand'],['không hiểu',"I don't understand"],['không biết',"I don't know"],['chưa','Not yet'],['bao nhiêu|bao nhiêu tiền','How much?'],['có thể','Maybe']]};
+function shortKey(t,lang){
+  var k=String(t||'').toLowerCase().normalize('NFC');
+  if(lang==='th'){k=tidyThai(k).replace(/[\s.,!?…]+/g,'');var b=k.replace(/(นะ)?(ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|จ้ะ|จ๊ะ)$/,'');return b||k}
+  k=k.replace(/['’]/g,'').replace(/[.,!?…]+/g,' ').replace(/\s+/g,' ').trim();
+  k=lang==='vi'?k.replace(/ (ạ|nhé|nha)$/,''):k.replace(/ (lah|la|ah)$/,'');
+  var w=k.split(' ');if(w.length>1&&w.every(function(x){return x===w[0]}))k=w[0];      // "okay okay", "no no no"
+  return k;
+}
+var shortMaps={};
+function shortMap(from,to){
+  var id=from+'>'+to;if(shortMaps[id])return shortMaps[id];var m=new Map(),rows=from==='en'?SHORT_EN.map(function(r){return[r[0],r[to==='th'?1:2]]}):to==='en'?SHORT_TO_EN[from]||[]:[];
+  rows.forEach(function(r){r[0].split('|').forEach(function(v){m.set(shortKey(v,from),r[1])})});return shortMaps[id]=m;
+}
+function saidPair(from,to){return (from==='en'&&(to==='th'||to==='vi'))||(to==='en'&&(from==='th'||from==='vi'))}
+/* asked = the other person's last line, if it was just now: "yes" to a Thai "can ...?" is "can", to "do you want ...?" it is "want" */
+function shortReply(text,from,to,asked){
+  if(!saidPair(from,to))return null;var hit=shortMap(from,to).get(shortKey(text,from));if(!hit)return null;
+  var q=/\?\s*$/.test(String(text)),a=to==='th'?tidyThai(asked||'').replace(/\s+/g,''):String(asked||'').toLowerCase().normalize('NFC'),th=to==='th';
+  if(q&&from==='en'&&shortKey(text,from).indexOf('ok')===0)return th?'โอเคไหม':'Ok không?';
+  if(q&&hit.charAt(0)==='@')return th?(hit==='@no'?'ไม่เหรอ':'ใช่ไหม'):(hit==='@no'?'Không à?':'Phải không?');
+  if(hit.charAt(0)!=='@')return hit;
+  var no=hit==='@no',end='(ไหม|มั้ย|มั๊ย|รึเปล่า|หรือเปล่า)';
+  if(hit==='@fine'){
+    if(th)return /สบายดี|เป็นยังไง|เป็นไง|เป็นอย่างไร/.test(a)&&!/no/.test(shortKey(text,from))?'สบายดี':'ไม่เป็นไร ขอบคุณ';
+    return /khỏe|khoẻ|thế nào/.test(a)&&!/no/.test(shortKey(text,from))?'Khỏe':'Không cần đâu, cảm ơn';
+  }
+  if(th){
+    if(new RegExp('ได้'+end).test(a))return no?'ไม่ได้':'ได้';
+    if(new RegExp('(เอา|อยากได้|รับ).*'+end).test(a))return no?'ไม่เอา':'เอา';
+    if(new RegExp('มี.*'+end).test(a))return no?'ไม่มี':'มี';
+    if(/(ใช่ไหม|ใช่มั้ย)/.test(a))return no?'ไม่ใช่':'ใช่';
+    return no?'ไม่':'ใช่';
+  }
+  if(/được không/.test(a))return no?'Không được':'Được';
+  if(/(phải|đúng) không/.test(a))return no?'Không phải':'Đúng rồi';
+  if(/(có|muốn).*không/.test(a))return no?'Không':'Có';
+  return no?'Không':'Vâng';
+}
+function isShortWord(text,lang){var o=lang==='en'?'th':'en';return !!shortReply(text,lang,o,'')}
+/* Translate a spoken or typed line: short replies from the list, also when they open or close a longer line ("Okay. So we ...", "You know it? No."), everything else by the translator as before. */
+function translateSaid(text,from,to,retries,asked){
+  if(!saidPair(from,to))return translateWithRetry(text,from,to,retries);
+  var segs=String(text||'').match(/\S[\s\S]*?(?:[.?!]+(?=\s|$)|$)/g)||[],fixed=segs.map(function(x,i){return /^\d/.test(segs[i+1]||'')?null:shortReply(x,from,to,i===0?asked:'')});
+  if(!fixed.some(Boolean))return translateWithRetry(text,from,to,retries);
+  var jobs=[],run=[],flush=function(){if(run.length){jobs.push(translateWithRetry(run.join(' '),from,to,retries));run=[]}};
+  segs.forEach(function(x,i){if(fixed[i]){flush();jobs.push(Promise.resolve({ok:true,text:fixed[i]}))}else run.push(x.trim())});flush();
+  log('short_reply',{from:from,to:to,used:fixed.filter(Boolean).length,parts:segs.length,asked:!!asked},'ok');
+  return Promise.all(jobs).then(function(r){return r.every(function(x){return x&&x.ok})?{ok:true,text:r.map(function(x){return norm(x.text)}).join(to==='en'||to==='vi'?'. ':' ').replace(/([.?!])\. /g,'$1 ')}:{ok:false,text:text}});
+}
+/* the other person's last line before this moment, when it was within a minute and a half */
+function askedBefore(list,side,ts){for(var i=(list||[]).length-1;i>=0;i--){var m=list[i];if(m.ts>=ts)continue;return m.side!==side&&ts-m.ts<90000?String(m.text||''):''}return ''}
+/* ===== said: end ===== */
 function translateWithRetry(text,from,to,retries){
   if(!text||!from||!to||from===to)return Promise.resolve({text:text,ok:true});
   var k=from+'|'+to+'|'+text;
@@ -527,7 +618,8 @@ function speakText(text,lang){
     Drop it when it is one character (two for scripts that use letters), or when the other listener is hearing at least 3 times as much evidence (confidence x characters) right now. */
  function ghost(item){
   const t=norm(item.text),cjk=/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(t);
-  if(t.length<=(cjk?1:2)){rec('transcript-rejected','blocked',{side:item.pipe,reason:'noise',conf:+item.conf.toFixed(2)});return true}
+  const real=twinRoom()&&item.conf>=0.8&&typeof isShortWord==='function'&&isShortWord(t,langs()[item.pipe]);      // "ok" and "no" are words, not noise, when clearly heard
+  if(!real&&t.length<=(cjk?1:2)){rec('transcript-rejected','blocked',{side:item.pipe,reason:'noise',conf:+item.conf.toFixed(2)});return true}
   const other=item.pipe==='south'?'north':'south',mine=item.conf*t.length,theirs=hooks&&hooks.liveEv?hooks.liveEv(other,hooks.turnStart?hooks.turnStart(item.pipe):0):0;
   if(theirs>=3*mine){rec('transcript-rejected','blocked',{side:item.pipe,reason:'weak-guess',conf:+item.conf.toFixed(2)});return true}
   return false;
@@ -586,7 +678,7 @@ function speakText(text,lang){
  }
  function heard(pipe,text,lang,alt){
   if(peek(text)||command(text))return;
-  const item={pipe:pipe,text:text,lang:langCode(lang,alt),conf:alt&&typeof alt.confidence==='number'?alt.confidence:0.5,ts:now(),tts:tts.phase,gen:gen};
+  const item={pipe:pipe,text:text,lang:langCode(lang,alt),conf:alt&&typeof alt.confidence==='number'?alt.confidence:0.5,ts:now(),tts:tts.phase,gen:gen,finals:alt&&Array.isArray(alt.finals)?alt.finals:[]};
   rec('transcript-accepted','ok',{side:pipe,lang:item.lang||'?',conf:+item.conf.toFixed(2),tts:item.tts});
   if(openMode()&&ghost(item))return;
   if(!openMode()){
@@ -603,12 +695,15 @@ function speakText(text,lang){
      is that listener's guess at the same sounds, not a new message. (A real reply starts after the turn ended, so its first words are later and it is kept.) */
   const startedAt=hooks&&hooks.turnStart?hooks.turnStart(pipe):0;
   if(lastDel&&lastDel.side!==pipe&&now()-lastDel.at<cfg().shadowMs&&item.conf<=lastDel.conf&&startedAt&&startedAt<lastDel.itemTs){rec('transcript-rejected','blocked',{side:pipe,reason:'straggler',conf:+item.conf.toFixed(2),after:lastDel.side});return}
+  /* The same sound was already posted from the other listener (it finished while this one was still waiting out its pause). */
+  if(twinRoom()&&lastDel&&lastDel.pipe!==pipe&&now()-lastDel.at<5000&&item.finals.length&&sameSound(item,lastDel)&&item.finals.filter(x=>lastDel.finals.some(y=>Math.abs(x-y)<=SAME_MS)).length*2>=item.finals.length){rec('transcript-rejected','blocked',{side:pipe,reason:'same-sound',why:'already-posted',conf:+item.conf.toFixed(2)});return}
   /* Only compare the two listeners for the full window when the other one has actually been hearing words during this turn; when it has been silent there is nothing to wait for. */
   const contested=!!(hooks&&hooks.liveAge&&hooks.liveAge(pipe==='south'?'north':'south')<2500);
   if(!pend)pend={gen:gen,items:[],contested:contested,timer:setTimeout(decide,contested?cfg().windowMs:cfg().quickMs)};
   pend.items.push(item);
  }
  function decide(){
+  if(pend&&pend.gen===gen&&twinRoom()){pullTwin(pend);pickTwin(pend)}
   /* A lone, weak result from one listener while the other listener is still hearing words is usually that listener guessing at the same sounds and finishing first. Wait a little (twice at most) so both can be compared. */
   if(pend&&pend.gen===gen&&(pend.defers||0)<2){
    const pipes=[...new Set(pend.items.map(i=>i.pipe))];
@@ -638,12 +733,51 @@ function speakText(text,lang){
   if(hooks)hooks.compose(side,item.text);
   cue('bong');
  }
+ /* ---------- one sound, one message (r37, English with Thai or Vietnamese) ----------
+    Both listeners hear every sound. When both finish a phrase at the same moment it was one sound, so only one of the two versions may become a message. */
+ const SAME_MS=400,SHORT_LETTERS=14;
+ function twinRoom(){const l=langs(),o=l.south==='en'?l.north:l.north==='en'?l.south:null;return o==='th'||o==='vi'}
+ function lastFinal(i){return i.finals&&i.finals.length?i.finals[i.finals.length-1]:0}
+ function sameSound(a,b){const t=lastFinal(a);return !!t&&(b.finals||[]).some(x=>Math.abs(x-t)<=SAME_MS)}
+ function lettersN(t){return (String(t).match(/\p{L}/gu)||[]).length}
+ /* How much of a longer line is made of real words of its language (1 when it is short or there is no dictionary). English spelled out in Thai letters scores low. */
+ function realWords(text,lang){
+  const set=hooks&&hooks.words?hooks.words(lang):null;if(!set||lettersN(text)<20)return 1;
+  if(lang==='th'){
+   const t=String(text).replace(/[^฀-๿]/g,'').replace(/ํา/g,'ำ'),n=t.length,b=new Array(n+1).fill(0);
+   for(let i=n-1;i>=0;i--){b[i]=b[i+1];for(let k=3;k<=16&&i+k<=n;k++)if(set.has(t.slice(i,i+k)))b[i]=Math.max(b[i],k+b[i+k])}
+   const r=n?b[0]/n:1;return r>=0.72?1:r;
+  }
+  const w=String(text).toLowerCase().match(/[\p{L}\p{M}]+(?:'[\p{L}\p{M}]+)?/gu)||[],r=w.length?w.filter(x=>set.has(x)).length/w.length:1;return r>=0.6?1:r;
+ }
+ /* The other listener finished the same sound but is still waiting out its pause: take its version now so the two can be compared. */
+ function pullTwin(p){
+  const pipes=[...new Set(p.items.map(i=>i.pipe))];if(pipes.length!==1)return;
+  const P=hooks&&hooks.mic&&hooks.mic[pipes[0]==='south'?'north':'south'];if(!P||!P.flushNow||!P.utt||!P.utt.length)return;
+  const at=P.utt[P.utt.length-1].at||0;
+  if(!at||(P.partAt||0)>at||!p.items.some(i=>(i.finals||[]).some(x=>Math.abs(x-at)<=SAME_MS)))return;
+  P.flushNow();
+ }
+ function pickTwin(p){
+  const l=langs(),a=p.items.filter(i=>i.pipe==='south').pop(),b=p.items.filter(i=>i.pipe==='north').pop();
+  if(!a||!b||!(sameSound(a,b)||sameSound(b,a)))return;
+  const sa=a.conf*realWords(a.text,l.south),sb=b.conf*realWords(b.text,l.north);let win=null,why='';
+  if(Math.abs(sa-sb)>=cfg().margin){win=sa>sb?a:b;why='stronger'}
+  else if(Math.min(sa,sb)>=0.7&&Math.max(lettersN(a.text),lettersN(b.text))<=SHORT_LETTERS){      // "okay" sounds the same in both languages: it is most likely the reply of whoever did not speak last
+   const other=last.side==='south'?b:a;
+   if(last.side&&now()-last.ts<cfg().turnMs){win=other;why='reply'}else{win=sa>=sb?a:b;why='stronger'}
+  }
+  if(!win)return;
+  const lose=win===a?b:a;p.items=p.items.filter(i=>i.pipe===win.pipe);
+  rec('transcript-rejected','blocked',{side:lose.pipe,reason:'same-sound',why:why,conf:+lose.conf.toFixed(2),fit:+realWords(lose.text,l[lose.pipe]).toFixed(2),won:+win.conf.toFixed(2)});
+  p.twin=true;
+ }
  let lastDel=null;   // the last message delivered: its side, confidence and time (a weak result from the other listener right after it is a straggler)
  function deliver(side,item,reason,extra){
   if(item.gen!==gen){rec('stale-session','blocked',{side:side,reason:'discarded'});return}
   const l=langs();
   rec('transcript-routed','ok',Object.assign({side:side,reason:reason,src:l[side],tgt:l[side==='south'?'north':'south'],conf:+item.conf.toFixed(2),tts:item.tts},extra||{}));
-  last={side:side,ts:now()};lastDel={side:side,conf:item.conf,at:now(),itemTs:item.ts};
+  last={side:side,ts:now()};lastDel={side:side,conf:item.conf,at:now(),itemTs:item.ts,pipe:item.pipe,finals:item.finals||[]};
   send(side,item.text,Object.assign({input:'voice',mode:openMode()?'open':'ask',pipe:item.pipe,heardAs:item.lang||'?',conf:+item.conf.toFixed(2),reason:reason,tts:item.tts},extra||{}));
  }
  function send(side,text,via){if(hooks)hooks.send(side,text,via)}
@@ -1465,15 +1599,16 @@ function dgLangParam(room) {
                     var sepL=(room.myLang==='zh'||room.myLang==='ja')?'':' ';
                     if(alt&&alt.transcript&&window.audioTurn.peek(String(alt.transcript))){if(window.clLive)window.clLive(side,'','',0);return}
                     if(alt&&alt.transcript&&!d.is_final){
-                        if(!quiet&&window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),String(alt.transcript),alt.confidence);
+                        P.partAt=Date.now();
+                        if(!quiet&&window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),lang==='th'?tidyThai(alt.transcript):String(alt.transcript),alt.confidence);
                         /* words are still arriving, so the speaker is still talking: the 4 s fallback counts from the LAST WORDS, not from the last final (it used to cut long speech in pieces) */
                         if(P.utt.length&&P.uttTimer){clearTimeout(P.uttTimer);P.uttTimer=setTimeout(function(){flushUtt('fallback')},DG_UTT_FALLBACK_MS)}
                         return}
                     if(alt&&alt.transcript&&d.is_final){
-                        var t=String(alt.transcript).trim();
+                        var t=String(alt.transcript).trim();if(lang==='th')t=tidyThai(t);
                         if(!t)return;
                         log('dg_final',{side:side,lang:lang,chars:t.length,conf:typeof alt.confidence==='number'?+alt.confidence.toFixed(2):null},'info');
-                        P.utt.push({t:t,alt:alt});clearTimeout(P.uttTimer);
+                        P.utt.push({t:t,alt:alt,at:Date.now()});clearTimeout(P.uttTimer);
                         if(!quiet&&window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),'',alt.confidence);
                         if(cont){
                             if(!P.chunkAt)P.chunkAt=Date.now();
@@ -1485,12 +1620,13 @@ function dgLangParam(room) {
                 }catch(e2){}
             };
             P.utt=[];clearTimeout(P.uttTimer);
+            P.flushNow=function(){flushUtt('same-sound')};
             function flushUtt(reason){
                 clearTimeout(P.uttTimer);P.uttTimer=null;P.chunkAt=0;
                 if(!live()||!P.utt.length)return;
                 var parts=P.utt.splice(0),sep=(room.myLang==='zh'||room.myLang==='ja')?'':' ';
                 var t=parts.map(function(x){return x.t}).join(sep);
-                var alt=Object.assign({},parts[0].alt,{confidence:Math.min.apply(null,parts.map(function(x){return typeof x.alt.confidence==='number'?x.alt.confidence:0.5}))});
+                var alt=Object.assign({},parts[0].alt,{confidence:Math.min.apply(null,parts.map(function(x){return typeof x.alt.confidence==='number'?x.alt.confidence:0.5})),finals:parts.map(function(x){return x.at})});
                 log('dg_utterance',{side:side,lang:lang,parts:parts.length,chars:t.length,reason:reason},'info');
                 if(window.clLive)window.clLive(side,'','',0);
                 if(P.enWs){
@@ -2010,12 +2146,13 @@ function dgLangParam(room) {
         if(c&&liveSpec[best.p]!==c){liveSpec[best.p]=c;var sd=best.p,src=langOf(sd),tgt=langOf(otherSide(sd));
             if(src!==tgt){
                 /* a growing turn: translate only the part that is new and join it to what was already translated, instead of sending the whole text again each time.
-                   The joined result is stored in the translation cache under the whole text, so the finished message finds it ready and makes no call of its own. */
+                   This is only the preview. When the earlier part ended as a sentence the joined result is as good as the whole, so it goes in the cache and the finished message uses it at once.
+                   When a pause cut the sentence in two, the finished message is translated again as one line (the preview stays up meanwhile). */
                 var prev=liveTrDone[sd],done=function(text){if(liveShown&&liveShown.side===sd&&liveSpec[sd]===c){liveShown.tr=text;lastLiveTr={src:c,tr:text,side:sd,ts:Date.now()};paintLive()}};
                 if(prev&&prev.tgt===tgt&&c.indexOf(prev.src)===0&&c.length>prev.src.length){
                     var rest=norm(c.slice(prev.src.length));
-                    translateWithRetry(rest,src,tgt,0).then(function(r){if(r&&r.ok){var joined=norm(prev.tr+' '+r.text);trCache.set(src+'|'+tgt+'|'+c,joined);liveTrDone[sd]={src:c,tgt:tgt,tr:joined};done(joined)}});
-                }else translateWithRetry(c,src,tgt,0).then(function(r){if(r&&r.ok){liveTrDone[sd]={src:c,tgt:tgt,tr:r.text};done(r.text)}});
+                    translateSaid(rest,src,tgt,0,'').then(function(r){if(r&&r.ok){var joined=norm(prev.tr+' '+r.text);var whole=prev.whole!==false&&/[.?!。？！]["')\]]*$/.test(prev.src);if(whole)trCache.set(src+'|'+tgt+'|'+c,joined);else joinedTr={key:src+'|'+tgt+'|'+c,text:joined};liveTrDone[sd]={src:c,tgt:tgt,tr:joined,whole:whole};done(joined)}});
+                }else translateSaid(c,src,tgt,0,askedBefore(HIST,sd,Date.now())).then(function(r){if(r&&r.ok){liveTrDone[sd]={src:c,tgt:tgt,tr:r.text};done(r.text)}});
             }}
         paintLive();
     }
@@ -2123,7 +2260,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chatlink-app-r35c';
+    var CHAT_BUILD='chatlink-app-r41';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3335,7 +3472,7 @@ var portal=(function(){
    var known=entry.via&&entry.via.input==='voice'&&entry.via.heardAs&&entry.via.heardAs!=='?'?entry.via.heardAs:undefined;var normalized=await normalizeOutgoing({myLang:ctx.src,theirLang:ctx.tgt,myLangMode:'fixed'},entry.original||entry.text,known);window.audioTurn.note('normalization-completed','ok',{side:ctx.side,lang:normalized.lang});
    var saveNormalized=function(){return change('rooms',ctx.roomId,function(r){if(!r||r.trashedAt)return;var m=r.messages.find(function(m){return m.id===id});if(!m)return;m.text=normalized.text;m.src=normalized.lang;m.status='pending';return r})};
    if(!await track(saveNormalized(),saveNormalized))return;await refresh(ctx.roomId);
-   var tr=normalized.lang===ctx.tgt?{ok:true,text:normalized.text}:await translateWithRetry(normalized.text,normalized.lang,ctx.tgt,2);window.audioTurn.note(tr&&tr.ok?'translation-completed':'translation-failed',tr&&tr.ok?'ok':'error',{side:ctx.side,tgt:ctx.tgt});
+   var tr=normalized.lang===ctx.tgt?{ok:true,text:normalized.text}:await translateSaid(normalized.text,normalized.lang,ctx.tgt,2,askedBefore(room.messages,ctx.side,entry.ts));if(!(tr&&tr.ok)&&joinedTr.key===normalized.lang+'|'+ctx.tgt+'|'+normalized.text)tr={ok:true,text:joinedTr.text};window.audioTurn.note(tr&&tr.ok?'translation-completed':'translation-failed',tr&&tr.ok?'ok':'error',{side:ctx.side,tgt:ctx.tgt});
    var update=function(){return change('rooms',ctx.roomId,function(r){if(!r||r.trashedAt)return;var m=r.messages.find(function(m){return m.id===id});if(!m)return;m.tr=tr&&tr.ok?norm(tr.text):null;m.status=m.tr?'complete':'failed';return r})};
    if(!await track(update(),update))return;await refresh(ctx.roomId);remoteLog('msg_complete',{side:ctx.side,pendingMs:Date.now()-entry.ts,trOk:!!(tr&&tr.ok),via:entry.via&&entry.via.input});window.clUsage.add('message',{room:active&&active.id===ctx.roomId?active.label:'',pair:ctx.src+'>'+ctx.tgt,side:ctx.side,mode:entry.via&&entry.via.input==='voice'?'spoken':'typed',trOk:!!(tr&&tr.ok),stt:entry.via&&entry.via.input==='voice'?String(entry.via.pipe||'speech'):undefined});if(active&&active.id===ctx.roomId&&generation===ctx.gen&&!opened&&tr.ok)speakIfOn(ctx.side,norm(tr.text),ctx.tgt);
   }finally{jobs.delete(job);if(active&&active.id===ctx.roomId)renderAll();}
