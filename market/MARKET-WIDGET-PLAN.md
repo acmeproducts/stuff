@@ -152,3 +152,10 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **8. Rates:** on a rate's chip and in the readout the points are the bold number; the percent stays soft.
 - **Graveyard:** the three gridlines at high, middle, low; the big date; the sloped monthly line.
 - **Before/after (lab, as r14, 384×824, dark and light, stand-in prices, real CPI and unemployment copies):** r14 scored 690 of 754 on the new checks; r15 754 of 754. Added at all 8 ranges: CPI and Jobs lines start at zero and have no sloped segment; gridlines are round and include zero; the date line carries the range note. Added once: tab dots 3,3,2 and 2,3,2 after removing Dow; date text ≤ 16 px; rate points bold, index points not; a touch lists all 8 lines, stays inside the chart, and closes on an outside tap. Two lab faults fixed, not page faults: weekly stand-in data now ends on the request's end date, and two tolerances allow for rounded display.
+
+## r16 — 2026-12-26
+
+- **Live check of r15 (cloud browser, real data, Oil · 10Y · CPI · Jobs at 3M):** loaded 4 of 4; CPI and Jobs start at zero and move in steps; the date is one small line; tab dots show. Fault found: only the 0% gridline was drawn.
+- **Cause (fact, code):** the gridline step was rounded up (span 31 → step 20), leaving one line inside the span. The lab's stand-in data happened to give two, so the check passed.
+- **Change:** the step is rounded down to the largest round number that fits three times into the span (span 31 → step 10: −10%, 0%, +10%), so there are 3 to 7 lines.
+- **Before/after (lab):** the check now requires 3 to 8 gridlines; r15 scored 746 of 754 on it, r16 754 of 754.
