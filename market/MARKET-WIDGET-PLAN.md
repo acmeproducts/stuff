@@ -139,3 +139,16 @@ Page: `market/market-widget.html` → https://acmeproducts.github.io/stuff/marke
 - **Graveyard:** one chip per row (r13); the header as a line of names.
 - **Known, not changed:** at 1M and 3M the CPI and Jobs lines draw flat at their end value instead of stepping from zero.
 - **Before/after (lab, as r13):** r13 fails the new checks (no tags, no tabs, chart 240 px); r14 692 of 692. Added: 8 tags with × and 8 distinct colours, 32 px high; three tabs 36 px high; each tab shows its chips on one row three across, nothing cut, at all 8 ranges; × on the Dow tag removes Dow and survives a reload; the Dow chip adds it back; the open tab survives a reload; chart ≥ 380 px; no page scroll.
+
+## r15 — 2026-12-26
+
+- **Owner asked for an assessment of r14** (phone screenshot: Oil, 10Y, CPI, Jobs at 3M), got eight numbered recommendations, and answered: "All except 3, need a better strategy the tabs were a stop gap solution it may not fit all chips in header". Items 1, 2, 4, 5, 6, 7, 8 are built here. Item 3 (percent on the top tags) is not built; a replacement for tags and tabs is proposed to the owner and waits for a yes.
+- **1. CPI line (fact, owner's screenshot):** CPI sat flat at +13% for the whole three months. Cause (fact, code): a monthly line was drawn at its later figures from the left edge instead of starting from its anchor. Change: a monthly line starts at its anchor, so at zero. The chip numbers are unchanged.
+- **2. Steps:** a monthly line moves only in steps, in the multi view and alone. In the multi view each later figure steps in at about the day it was published. Theory, not a fact from the data: the site copies date a figure by the month it is for, not by its release; the page adds 42 days for CPI and 35 for jobs (CPI comes out mid next month, jobs early next month) and keeps the step inside the range.
+- **4. Tabs:** each tab shows a dot in the colour of every plotted line inside it.
+- **5. Gridlines:** at round numbers (step 1, 2, 2.5 or 5 times a power of ten, nearest a third of the span), zero always one of them, labelled "0%" and drawn stronger; labels carry %.
+- **6. Date:** in the multi view the date is one small line with the note ("Dec 24 · Change over 3M · in %"); the refresh button is 36 px there.
+- **7. Touch:** a touch on the chart opens a readout inside the chart listing every plotted line at that moment: colour, name, value, amount, percent. A tap outside the chart closes it. The open tab's chips still follow the touch.
+- **8. Rates:** on a rate's chip and in the readout the points are the bold number; the percent stays soft.
+- **Graveyard:** the three gridlines at high, middle, low; the big date; the sloped monthly line.
+- **Before/after (lab, as r14, 384×824, dark and light, stand-in prices, real CPI and unemployment copies):** r14 scored 690 of 754 on the new checks; r15 754 of 754. Added at all 8 ranges: CPI and Jobs lines start at zero and have no sloped segment; gridlines are round and include zero; the date line carries the range note. Added once: tab dots 3,3,2 and 2,3,2 after removing Dow; date text ≤ 16 px; rate points bold, index points not; a touch lists all 8 lines, stays inside the chart, and closes on an outside tap. Two lab faults fixed, not page faults: weekly stand-in data now ends on the request's end date, and two tolerances allow for rounded display.
