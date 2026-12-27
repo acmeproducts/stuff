@@ -8,6 +8,8 @@
      POST /confirm              the device says it saved the key; the link is then locked for good
    Usage log (own storage, no message text):
      POST /usage          a device sends a batch of events          GET /admin/usage    owner reads them back
+   Thai translation (test page, 27 Dec 2026):
+     POST /thai           passes one line to iApp's ChindaMT with the caller's own key; nothing is stored or logged here
    GET /health
    A link cannot be passed on: after /confirm the server never serves the key for that code again. */
 const VERSION = 'c2';
@@ -17,6 +19,7 @@ const DEFAULT_DAYS = 7, MAX_DAYS = 30;       // a never-opened link expires
 const CODE_RE = /^[a-z0-9]{32,64}$/;
 const KEEP_DAYS = 90, MAX_BATCH = 50, MAX_DAY_EVENTS = 5000, DAY_MS = 86400000;
 const KINDS = ['message', 'room', 'session', 'opened'];
+const THAI_URL = 'https://api.iapp.co.th/v3/store/text/mt/translate', THAI_MAX = 2000, THAI_MS = 5000;
 const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 /* only these fields are ever kept; anything else a device sends (including message text) is dropped */
 function cleanEvent(e, dev, now) {
@@ -106,6 +109,22 @@ export default {
         const events = (Array.isArray(body.events) ? body.events : []).slice(0, MAX_BATCH).map(e => cleanEvent(e, body.dev, now)).filter(Boolean);
         try { if (events.length) await ucall(env, '/add', { events, now }); } catch (e) { return json(req, { ok: false, error: 'not saved' }, 500); }
         return json(req, { ok: true, kept: events.length });
+      }
+      /* A web page may not call iApp directly, so this relays it: one fixed address, Thai and English only, the caller's own key, no storage. */
+      if (url.pathname === '/thai' && req.method === 'POST') {
+        if (!ALLOWED_ORIGINS.includes(req.headers.get('Origin') || '')) return json(req, { ok: false, error: 'not allowed' }, 403);
+        const key = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+        if (!/^[\x21-\x7e]{8,200}$/.test(key)) return json(req, { ok: false, error: 'a key is needed' }, 401);
+        const b = await req.json().catch(() => ({})), text = String(b.text || '').trim(), pair = b.from + '>' + b.to;
+        if (pair !== 'en>th' && pair !== 'th>en') return json(req, { ok: false, error: 'Thai and English only' }, 400);
+        if (!text || text.length > THAI_MAX) return json(req, { ok: false, error: 'text length' }, 400);
+        const rules = [b.to === 'th' ? 'Use natural, polite, everyday spoken Thai, as in a face-to-face conversation' : 'Use natural, everyday spoken English, as in a face-to-face conversation'];
+        let r;
+        try { r = await fetch(THAI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key }, body: JSON.stringify({ text, source_lang: b.from, target_lang: b.to, rules }), signal: AbortSignal.timeout(THAI_MS) }); }
+        catch (e) { return json(req, { ok: false, error: 'the Thai service did not answer' }, 504); }
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return json(req, { ok: false, error: 'the Thai service answered ' + r.status }, r.status >= 400 && r.status < 600 ? r.status : 502);
+        return typeof j.translation === 'string' && j.translation.trim() ? json(req, { ok: true, text: j.translation }) : json(req, { ok: false, error: 'the Thai service gave no translation' }, 502);
       }
       /* ---- owner side ---- */
       if (url.pathname.startsWith('/admin/')) {

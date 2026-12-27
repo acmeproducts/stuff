@@ -1200,3 +1200,10 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - New in r41: a line cut in mid-sentence by a pause is translated again as a whole when finished; the live preview is unchanged. If that call fails, the joined pieces are kept. A pause after a finished sentence still reuses the pieces, with no extra call.
 - Previous production was r35c (merge of PR 1121); restore chatlink-app.html from there to go back.
 - Not tested on a phone; the short-reply list has not been checked by a native speaker.
+
+## 2026-12-27 — ChindaMT for Thai on the test page only (chatlink-next r42; owner: "yes")
+- Complaints from Thai speakers continue; logs show English is heard well (0.96), so the weak point is Google's English to Thai. No fast service is proven best; ChindaMT is a trial. Remove it if Thai speakers notice no difference.
+- Finished Thai messages go to iApp ChindaMT; short replies come from the list; live preview stays with Google. Google takes over after 2.5 s, on any failure, or when switched off. Three failures pause it 2 minutes, a refused key 10 minutes.
+- Key and switch: Settings, AI keys, "Thai translation: ChindaMT (test)". Kept on the device only.
+- iApp's documentation says browsers cannot call it directly, so the chatlink runner has a new POST /thai relay (fixed address, Thai and English only, caller's own key, nothing stored). Request fields come from search extracts of their documentation and have not been tried against the real service.
+- Production and chat-test are unchanged at r41.

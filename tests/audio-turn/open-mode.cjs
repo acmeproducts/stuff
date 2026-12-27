@@ -691,3 +691,13 @@ test('short replies come from the list and Thai arrives without gaps: "Okay." po
  assert.equal(await page.evaluate(()=>HIST[1].tr),'โอเค');assert.equal(asked.length,n,'no translator call for a short reply');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 });
+test('Thai service: Settings tests and saves the key, a finished Thai message uses it, and it can be switched off',async({page})=>{
+ const sent=[];await page.route('https://chatlink-runner.myacctfortracking.workers.dev/thai',route=>{const h=route.request().headers();if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});const b=route.request().postDataJSON();sent.push(b);const bad=/wrong/.test(h.authorization);return route.fulfill({status:bad?401:200,headers:{'access-control-allow-origin':'*'},json:bad?{ok:false,error:'x'}:{ok:true,text:'ทดสอบ '+b.text}})});
+ await create(page,'ThaiMt');await menu(page);await page.getByRole('button',{name:/settings/i}).first().click();await page.getByRole('button',{name:/AI keys/i}).or(page.getByRole('tab',{name:/AI keys/i})).first().click();
+ const key=page.getByLabel('ChindaMT API key'),box=page.locator('.cl-keysync',{hasText:'ChindaMT'});
+ await key.fill('wrong-key-1');await box.getByRole('button',{name:'Test & save'}).click();await box.getByText('the key was refused').waitFor();assert.equal(await page.evaluate(()=>localStorage.getItem('cl_thai_mt')),null,'a refused key is not saved');
+ await key.fill('good-key-12');await box.getByRole('button',{name:'Test & save'}).click();await box.getByText('✓ saved').waitFor();
+ if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/thai-settings.png'});
+ await page.locator('#cl-close').click();await send(page,'south','where is the market');await settled(page,1);assert.equal(await page.evaluate(()=>HIST[0].tr),'ทดสอบ where is the market');
+ await page.evaluate(()=>localStorage.setItem('cl_thai_mt',JSON.stringify({key:'good-key-12',on:false})));const n=sent.length;await send(page,'south','where is the museum');await settled(page,2);assert.equal(sent.length,n,'off: not called');
+});
