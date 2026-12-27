@@ -34,7 +34,7 @@ const R=(t,f,to,q)=>c.shortReply(t,f,to,q||'');
  r=await c.translateSaid('Where is the station','en','th',2,'',true);assert.equal(r.text,'ไทย');assert.equal(calls[0][0],'https://r/thai');
  r=await c.translateSaid('Where is the station','en','th',2,'',false);assert.equal(r.text,'<Where is the station>','the live preview stays with Google');
  r=await c.translateSaid('Okay. So we go','en','th',2,'',true);assert.equal(r.text,'โอเค ไทย','the short-reply list still comes first');
- const n0=calls.length;await c.translateSaid('Okay.','en','th',2,'',true);await c.translateSaid('Where is it','en','vi',2,'',true);assert.equal(calls.length,n0,'no credit spent on short replies or other languages');
+ const n0=calls.length;await c.translateSaid('Okay.','en','th',2,'',true);await c.translateSaid('Where is it','en','vi',2,'',true);r=await c.translateSaid('ไปตลาดกัน','th','en',2,'',true);assert.equal(r.text,'<ไปตลาดกัน>','Thai to English stays with Google');assert.equal(calls.length,n0,'no credit spent on short replies or other languages');
  reply=async()=>{throw new Error('down')};for(let i=0;i<3;i++){r=await c.translateSaid('line '+i,'en','th',2,'',true);assert.equal(r.text,'<line '+i+'>','falls back')}
  const n1=calls.length;await c.translateSaid('one more','en','th',2,'',true);assert.equal(calls.length,n1,'paused after three failures');
  vm.runInContext('THAI.offUntil=0',c);reply=async()=>({ok:false,status:401,json:async()=>({ok:false,error:'x'})});await c.translateSaid('refused','en','th',2,'',true);const n2=calls.length;await c.translateSaid('again','en','th',2,'',true);assert.equal(calls.length,n2,'a refused key pauses at once');
