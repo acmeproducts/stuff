@@ -26,6 +26,21 @@ const R=(t,f,to,q)=>c.shortReply(t,f,to,q||'');
  r=await c.translateSaid('No. 5 is mine','en','th',2,'');assert.equal(r.text,'<No. 5 is mine>','a number is not a refusal');
  r=await c.translateSaid('It costs 3.50 today. Cheap.','en','th',2,'');assert.equal(r.text,'<It costs 3.50 today. Cheap.>','nothing on the list: sent whole');
  r=await c.translateSaid('Vâng. Tôi hiểu ý anh.','vi','en',2,'');assert.equal(r.text,'Yes. <Tôi hiểu ý anh.>');
+ // Thai service: finished messages only, Google when off, slow, failing or refused
+ const store={},calls=[];let reply=async()=>({ok:true,status:200,json:async()=>({ok:true,text:'ไทย'})});
+ Object.assign(c,{localStorage:{getItem:k=>store[k]||null},window:{clRunner:()=>'https://r'},fetch:(u,o)=>{calls.push([u,o]);return reply(o)},setTimeout,clearTimeout,AbortController,Promise,Date,Map});
+ r=await c.translateSaid('Where is the station','en','th',2,'',true);assert.equal(r.text,'<Where is the station>','no key: Google');assert.equal(calls.length,0);
+ store.cl_thai_mt=JSON.stringify({key:'k1234567',on:true});
+ r=await c.translateSaid('Where is the station','en','th',2,'',true);assert.equal(r.text,'ไทย');assert.equal(calls[0][0],'https://r/thai');
+ r=await c.translateSaid('Where is the station','en','th',2,'',false);assert.equal(r.text,'<Where is the station>','the live preview stays with Google');
+ r=await c.translateSaid('Okay. So we go','en','th',2,'',true);assert.equal(r.text,'โอเค ไทย','the short-reply list still comes first');
+ const n0=calls.length;await c.translateSaid('Okay.','en','th',2,'',true);await c.translateSaid('Where is it','en','vi',2,'',true);assert.equal(calls.length,n0,'no credit spent on short replies or other languages');
+ reply=async()=>{throw new Error('down')};for(let i=0;i<3;i++){r=await c.translateSaid('line '+i,'en','th',2,'',true);assert.equal(r.text,'<line '+i+'>','falls back')}
+ const n1=calls.length;await c.translateSaid('one more','en','th',2,'',true);assert.equal(calls.length,n1,'paused after three failures');
+ vm.runInContext('THAI.offUntil=0',c);reply=async()=>({ok:false,status:401,json:async()=>({ok:false,error:'x'})});await c.translateSaid('refused','en','th',2,'',true);const n2=calls.length;await c.translateSaid('again','en','th',2,'',true);assert.equal(calls.length,n2,'a refused key pauses at once');
+ vm.runInContext('THAI.offUntil=0;THAI_MS=60',c);reply=o=>new Promise((k,x)=>o.signal.addEventListener('abort',()=>{const e=new Error('a');e.name='AbortError';x(e)}));r=await c.translateSaid('slow one','en','th',2,'',true);assert.equal(r.text,'<slow one>','too slow: Google');
+ store.cl_thai_mt=JSON.stringify({key:'k1234567',on:false});vm.runInContext('THAI.offUntil=0',c);const n3=calls.length;await c.translateSaid('switched off','en','th',2,'',true);assert.equal(calls.length,n3);
+ for(const f of ['chat-test','chatlink-app'])assert.ok(!fs.readFileSync(path.join(__dirname,'../..',f+'.html'),'utf8').includes('chindamt'),f+' is untouched');
  // question lookup
  const L=[{side:'north',ts:1000,text:'q'},{side:'south',ts:5000,text:'a'}];assert.equal(c.askedBefore(L,'south',5000),'q');assert.equal(c.askedBefore(L,'south',9000),'','their own line is not a question');assert.equal(c.askedBefore(L.slice(0,1),'south',200000),'','too long ago');
  // Thai is passed on exactly as heard, on every page

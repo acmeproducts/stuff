@@ -403,17 +403,42 @@ function shortReply(text,from,to,asked){
 }
 function isShortWord(text,lang){var o=lang==='en'?'th':'en';return !!shortReply(text,lang,o,'')}
 /* Translate a spoken or typed line: short replies from the list, also when they open or close a longer line ("Okay. So we ...", "You know it? No."), everything else by the translator as before. */
-function translateSaid(text,from,to,retries,asked){
+function translateSaid(text,from,to,retries,asked,finished){
+  var send=finished?translateFinal:translateWithRetry;
   if(!saidPair(from,to))return translateWithRetry(text,from,to,retries);
   var segs=String(text||'').match(/\S[\s\S]*?(?:[.?!]+(?=\s|$)|$)/g)||[],fixed=segs.map(function(x,i){return /^\d/.test(segs[i+1]||'')?null:shortReply(x,from,to,i===0?asked:'')});
-  if(!fixed.some(Boolean))return translateWithRetry(text,from,to,retries);
-  var jobs=[],run=[],flush=function(){if(run.length){jobs.push(translateWithRetry(run.join(' '),from,to,retries));run=[]}};
+  if(!fixed.some(Boolean))return send(text,from,to,retries);
+  var jobs=[],run=[],flush=function(){if(run.length){jobs.push(send(run.join(' '),from,to,retries));run=[]}};
   segs.forEach(function(x,i){if(fixed[i]){flush();jobs.push(Promise.resolve({ok:true,text:fixed[i]}))}else run.push(x.trim())});flush();
   log('short_reply',{from:from,to:to,used:fixed.filter(Boolean).length,parts:segs.length,asked:!!asked},'ok');
   return Promise.all(jobs).then(function(r){return r.every(function(x){return x&&x.ok})?{ok:true,text:r.map(function(x){return norm(x.text)}).join(to==='en'||to==='vi'?'. ':' ').replace(/([.?!])\. /g,'$1 ')}:{ok:false,text:text}});
 }
 /* the other person's last line before this moment, when it was within a minute and a half */
 function askedBefore(list,side,ts){for(var i=(list||[]).length-1;i>=0;i--){var m=list[i];if(m.ts>=ts)continue;return m.side!==side&&ts-m.ts<90000?String(m.text||''):''}return ''}
+/* ---------- Thai service (r42, test page only, owner 27 Dec): iApp ChindaMT, a translator built for Thai and English ----------
+   Only finished messages use it (each call costs a credit); the live preview stays with Google. Google also answers if it is slow, fails or is switched off. */
+var THAI={fail:0,offUntil:0,told:false,cache:new Map()},THAI_MS=2500;
+function thaiCfg(){var c=null;try{c=JSON.parse(localStorage.getItem('cl_thai_mt')||'null')}catch(e){}return c||{}}
+function thaiCall(text,from,to,key,ms){
+  var t0=Date.now(),ctl=typeof AbortController!=='undefined'?new AbortController():null,timer=setTimeout(function(){if(ctl)ctl.abort()},ms||THAI_MS);
+  return fetch(window.clRunner()+'/thai',{method:'POST',cache:'no-store',signal:ctl?ctl.signal:undefined,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({text:text,from:from,to:to})})
+    .then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok||!j.ok||!norm(j.text)){var e=new Error(String(j.error||'no answer').slice(0,80));e.status=r.status;throw e}clearTimeout(timer);return {text:norm(j.text),ms:Date.now()-t0}})})
+    .catch(function(e){clearTimeout(timer);if(e&&e.name==='AbortError')e=new Error('too slow');throw e});
+}
+function translateFinal(text,from,to,retries){
+  var c=thaiCfg(),pair=from+'>'+to,k=pair+'|'+text,google=function(){return translateWithRetry(text,from,to,retries)};
+  if((pair!=='en>th'&&pair!=='th>en')||!c.key||c.on===false||Date.now()<THAI.offUntil||text.length>2000)return google();
+  if(THAI.cache.has(k))return Promise.resolve({ok:true,text:THAI.cache.get(k)});
+  var t0=Date.now();
+  return thaiCall(text,from,to,c.key).then(function(r){
+    THAI.fail=0;if(THAI.cache.size>=100)THAI.cache.delete(THAI.cache.keys().next().value);THAI.cache.set(k,r.text);
+    log('trans_ok',{provider:'chindamt',from:from,to:to,ms:r.ms,inChars:text.length,outChars:r.text.length},'ok');return {ok:true,text:r.text};
+  },function(e){
+    THAI.fail++;var bad=e.status===401||e.status===402||e.status===403;log('thai_mt',{outcome:'error',ms:Date.now()-t0,status:e.status||0,e:e.message,fails:THAI.fail},'warn');
+    if(bad||THAI.fail>=3){THAI.offUntil=Date.now()+(bad?600000:120000);THAI.fail=0;log('thai_mt',{outcome:'paused',minutes:bad?10:2},'warn');if(!THAI.told&&window.clToast){THAI.told=true;window.clToast(bad?'Thai service refused the key or is out of credits. Google is translating.':'Thai service is slow. Google is translating for now.')}}
+    return google();
+  });
+}
 /* ===== said: end ===== */
 function translateWithRetry(text,from,to,retries){
   if(!text||!from||!to||from===to)return Promise.resolve({text:text,ok:true});
@@ -2260,7 +2285,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chatlink-next-r41';
+    var CHAT_BUILD='chatlink-next-r42';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3238,6 +3263,7 @@ function dgLangParam(room) {
         });
 
         var wordSets={};
+        window.clToast=toastMsg;
         window.audioTurn.bind({mic:mic,langOf:langOf,diag:diag,toast:toastMsg,
             paused:function(on,info){window.clPausedUI(on,info)},
             speakerOn:function(){return !!(sessionTts.south||sessionTts.north)},
@@ -3436,6 +3462,20 @@ var portal=(function(){
      var save={};save[id==='venice'?'vkey':'orkey']=k;save[id==='venice'?'vmodel':'ormodel']=m;aiSave(save);st.textContent='✓ verified & saved: '+m+' · key '+maskKey(k);log('ai_validate',{provider:id,model:m},'ok');}
     catch(e){st.textContent='✗ '+e.message+' — checked model '+m+' with key '+maskKey(k);log('ai_validate',{provider:id,model:m,e:String(e.message).slice(0,80)},'error')}};
   }
+  /* Thai service: test page only */
+  (function(){
+   var t=thaiCfg(),box=node('div',null,'cl-keysync');f.appendChild(box);box.appendChild(node('p','Thai translation: ChindaMT (test)','cl-field'));
+   box.appendChild(node('p','A translator built for Thai and English. It handles finished messages; Google does the live preview and takes over if this is slow or fails. Prepaid credits at iapp.co.th.','cl-note'));
+   var key=keyField(box,'ChindaMT API key',t.key||'');key.setAttribute('aria-label','ChindaMT API key');
+   var l=node('label',null,'cl-field'),on=document.createElement('input');on.type='checkbox';on.checked=t.on!==false;l.style.cssText='display:flex;align-items:center;gap:10px;min-height:44px';on.style.cssText='width:22px;height:22px;min-height:0;margin:0;flex:none';l.append(on,document.createTextNode(' Use it for Thai'));box.appendChild(l);
+   var row=node('div',null,'cl-actions'),go=node('button','Test & save','cl-primary'),rm=node('button','Remove key'),st=node('span','','cl-note');go.type=rm.type='button';st.setAttribute('role','status');row.append(go,rm);box.append(row,st);
+   var put=function(o){localStorage.setItem('cl_thai_mt',JSON.stringify(o));THAI.offUntil=0;THAI.fail=0;THAI.told=false};
+   on.onchange=function(){var o=thaiCfg();if(!o.key)return;o.on=on.checked;put(o);st.textContent=on.checked?'On.':'Off. Google translates Thai.'};
+   go.onclick=async function(){var k=aiCleanKey(key.value);if(!k){st.textContent='✗ enter the key first';return}go.disabled=true;st.textContent='Testing…';
+    try{var r=await thaiCall('Nice to meet you. Where are you from?','en','th',k,6000);on.checked=true;put({key:k,on:true});st.textContent='✓ saved · '+r.text+' · '+(r.ms/1000).toFixed(1)+' s';log('thai_mt',{outcome:'saved',ms:r.ms},'ok')}
+    catch(e){st.textContent='✗ not saved: '+(e.status===401||e.status===403?'the key was refused':e.message)}finally{go.disabled=false}};
+   rm.onclick=function(){localStorage.removeItem('cl_thai_mt');key.value='';st.textContent='Removed. Google translates Thai.'};
+  })();
   provider('Venice','venice',c.vkey,c.vmodel,async function(k){var r=await fetch('https://api.venice.ai/api/v1/models',{cache:'no-store',headers:{'Authorization':'Bearer '+k}});var j;try{j=await r.json()}catch(e){throw new Error('non-JSON reply — possible CORS block')}if(!r.ok)throw new Error(r.status+': '+((j.error&&(j.error.message||j.error))||'rejected'));return (j.data||[]).map(function(m){return m.id}).filter(Boolean).sort()});
   provider('OpenRouter','openrouter',c.orkey,c.ormodel,async function(k){var r=await fetch('https://openrouter.ai/api/v1/auth/key',{cache:'no-store',headers:{'Authorization':'Bearer '+k}});var j;try{j=await r.json()}catch(e){throw new Error('non-JSON reply — possible CORS block')}if(!r.ok)throw new Error(r.status+': '+((j.error&&(j.error.message||j.error))||'key rejected'));var rm=await fetch('https://openrouter.ai/api/v1/models',{cache:'no-store'});var jm=await rm.json();return (jm.data||[]).map(function(m){return m.id}).filter(Boolean).sort()});
   /* r16: keys are saved to and restored from the browser's own password manager (synced across devices by
@@ -3472,7 +3512,7 @@ var portal=(function(){
    var known=entry.via&&entry.via.input==='voice'&&entry.via.heardAs&&entry.via.heardAs!=='?'?entry.via.heardAs:undefined;var normalized=await normalizeOutgoing({myLang:ctx.src,theirLang:ctx.tgt,myLangMode:'fixed'},entry.original||entry.text,known);window.audioTurn.note('normalization-completed','ok',{side:ctx.side,lang:normalized.lang});
    var saveNormalized=function(){return change('rooms',ctx.roomId,function(r){if(!r||r.trashedAt)return;var m=r.messages.find(function(m){return m.id===id});if(!m)return;m.text=normalized.text;m.src=normalized.lang;m.status='pending';return r})};
    if(!await track(saveNormalized(),saveNormalized))return;await refresh(ctx.roomId);
-   var tr=normalized.lang===ctx.tgt?{ok:true,text:normalized.text}:await translateSaid(normalized.text,normalized.lang,ctx.tgt,2,askedBefore(room.messages,ctx.side,entry.ts));if(!(tr&&tr.ok)&&joinedTr.key===normalized.lang+'|'+ctx.tgt+'|'+normalized.text)tr={ok:true,text:joinedTr.text};window.audioTurn.note(tr&&tr.ok?'translation-completed':'translation-failed',tr&&tr.ok?'ok':'error',{side:ctx.side,tgt:ctx.tgt});
+   var tr=normalized.lang===ctx.tgt?{ok:true,text:normalized.text}:await translateSaid(normalized.text,normalized.lang,ctx.tgt,2,askedBefore(room.messages,ctx.side,entry.ts),true);if(!(tr&&tr.ok)&&joinedTr.key===normalized.lang+'|'+ctx.tgt+'|'+normalized.text)tr={ok:true,text:joinedTr.text};window.audioTurn.note(tr&&tr.ok?'translation-completed':'translation-failed',tr&&tr.ok?'ok':'error',{side:ctx.side,tgt:ctx.tgt});
    var update=function(){return change('rooms',ctx.roomId,function(r){if(!r||r.trashedAt)return;var m=r.messages.find(function(m){return m.id===id});if(!m)return;m.tr=tr&&tr.ok?norm(tr.text):null;m.status=m.tr?'complete':'failed';return r})};
    if(!await track(update(),update))return;await refresh(ctx.roomId);remoteLog('msg_complete',{side:ctx.side,pendingMs:Date.now()-entry.ts,trOk:!!(tr&&tr.ok),via:entry.via&&entry.via.input});window.clUsage.add('message',{room:active&&active.id===ctx.roomId?active.label:'',pair:ctx.src+'>'+ctx.tgt,side:ctx.side,mode:entry.via&&entry.via.input==='voice'?'spoken':'typed',trOk:!!(tr&&tr.ok),stt:entry.via&&entry.via.input==='voice'?String(entry.via.pipe||'speech'):undefined});if(active&&active.id===ctx.roomId&&generation===ctx.gen&&!opened&&tr.ok)speakIfOn(ctx.side,norm(tr.text),ctx.tgt);
   }finally{jobs.delete(job);if(active&&active.id===ctx.roomId)renderAll();}

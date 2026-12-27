@@ -4,8 +4,10 @@ let pass = 0, fail = 0;
 const ok = (n, c, x) => { if (c) { pass++; console.log('PASS', n); } else { fail++; console.log('FAIL', n, x === undefined ? '' : JSON.stringify(x).slice(0, 260)); } };
 
 const OWNER = 'ghp_owner_secret', DG = 'deepgram_secret_key_0123456789abcdef0123';
+const thai = []; let thaiReply = () => new Response(JSON.stringify({ translation: 'สวัสดี', warnings: [] }));
 globalThis.fetch = async (url, opts = {}) => {            // stand-in for GitHub: only the repo-permission check is used
   url = String(url);
+  if (url === 'https://api.iapp.co.th/v3/store/text/mt/translate') { thai.push({ headers: opts.headers, body: JSON.parse(opts.body) }); return thaiReply(); }
   if (/api\.github\.com\/repos\/[^/]+\/[^/]+$/.test(url)) return new Response(JSON.stringify({ permissions: { push: !/nopush/.test(opts.headers.Authorization) } }), { status: /bad/.test(opts.headers.Authorization) ? 401 : 200 });
   return new Response('?', { status: 500 });
 };
@@ -114,5 +116,17 @@ const newLink = async (name = 'Sam') => (await (await call('/admin/invite', { me
   const h = await newLink('Ren'); r = await call('/redeem', { method: 'POST', body: { code: h.code } }); const renClaim = (await r.json()).claim;
   r = await call('/confirm', { method: 'POST', body: { code: h.code, claim: renClaim } }); ok('if the usage log is down, a guest link still opens', r.status === 200);
   env.USAGE = brokenUsage;
+  const T = (body, opt = {}) => call('/thai', { method: 'POST', body, token: 'iapp_key_123456', ...opt });
+  r = await T({ text: 'hello', from: 'en', to: 'th' }); j = await r.json(); ok('Thai relay returns the translation', j.ok && j.text === 'สวัสดี', j);
+  ok('Thai relay sends the key, languages and one tone rule', thai[0].headers.apikey === 'iapp_key_123456' && thai[0].body.source_lang === 'en' && thai[0].body.target_lang === 'th' && thai[0].body.rules.length === 1, thai[0]);
+  r = await T({ text: 'hello', from: 'en', to: 'vi' }); ok('Thai relay refuses other languages', r.status === 400);
+  r = await T({ text: 'x'.repeat(2001), from: 'en', to: 'th' }); ok('Thai relay refuses very long text', r.status === 400);
+  r = await T({ text: 'hello', from: 'en', to: 'th' }, { origin: 'https://evil.example' }); ok('Thai relay refuses other sites', r.status === 403);
+  r = await T({ text: 'hello', from: 'en', to: 'th' }, { token: '' }); ok('Thai relay needs a key', r.status === 401);
+  ok('refused calls never reach the Thai service', thai.length === 1);
+  thaiReply = () => new Response('{}', { status: 401 }); r = await T({ text: 'hello', from: 'en', to: 'th' }); ok('a rejected key is reported as such', r.status === 401);
+  thaiReply = () => new Response('{}'); r = await T({ text: 'hello', from: 'en', to: 'th' }); ok('an empty answer is an error', r.status === 502);
+  thaiReply = () => { throw new Error('down'); }; r = await T({ text: 'hello', from: 'en', to: 'th' }); ok('a dead Thai service is reported', r.status === 504);
+  ok('the relay stores nothing', !JSON.stringify([...mem.values(), ...umem.values()]).includes('iapp_key'));
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
