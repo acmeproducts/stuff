@@ -1215,3 +1215,10 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - r37's tie rule credited a repeated Thai word to the English speaker as an invented "No."; a clearer version (0.06 or more) now decides before the turn rule. Clear Thai of real length is no longer dropped as a weak guess. "Yes/no/okay" right after the English speaker's question is credited to the other person.
 - Thresholds come from a small sample. The remaining problem is the speech service's hearing of short Thai.
 - The r43 relay update had failed on a typo in its own test; fixed here (first live with this release).
+
+## 2026-12-27 — Thai training for one person (chatlink-teach.html t1, chatlink-next r45; owner: focus on one specific person, be comprehensive)
+- New page, Thai only for the speaker: 205 short words and 30 situations, one card at a time, rounds of 40 (about 5 minutes). It listens exactly as the app does. A word heard right twice (or once at 0.95 or more) is finished; a failing word returns after at least 6 cards, alone, with the polite ending and in a sentence. Speech that came back empty is recorded as such. The English listener's version is kept too.
+- A mistake becomes part of the index only when it repeats for the same word (twice or more, 4 in 5) and is not itself a listed word. The index is saved on the phone after every round; chatlink-next uses it at once. With an index present, unclear Thai may also become a listed phrase that sounds the same (strict limit); otherwise it still asks for a repeat. What was heard stays visible on the bubble.
+- Recordings stay in the browser until exported. Never commit them or the results: this repository is public.
+- Open: whether this person's mistakes repeat. The owner's page shows it as "Same mistake each time". If low, the index cannot work and the recordings are the way to test other speech services.
+- The Thai wording of cards and instructions has not been checked by a Thai speaker.

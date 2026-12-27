@@ -439,6 +439,32 @@ function translateFinal(text,from,to,retries){
     return google();
   });
 }
+/* ===== match: begin ===== */
+/* Thai words by sound. The same code is in the app's test page and in chatlink-teach.html; tests/audio-turn/teach.cjs checks that they stay the same. */
+function thaiTidy(t){return String(t||'').replace(/([\u0e00-\u0e7f])\s+(?=[\u0e00-\u0e7f])/g,'$1').replace(/\u0e4d([\u0e48-\u0e4b]?)\u0e32/g,'$1\u0e33')}
+/* one spelling for comparing: no spaces, marks or polite endings, and a word said twice counts once */
+function thaiNorm(t){
+  var k=thaiTidy(t).replace(/[\s.,!?…"“”ๆ]+/g,''),b=k.replace(/(นะ)?(ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|จ้ะ|จ๊ะ)$/,'');k=b||k;
+  var h=k.length/2;return h>=2&&h===Math.floor(h)&&k.slice(0,h)===k.slice(h)?k.slice(0,h):k;
+}
+var THAI_SOUND={};[['L','ลนรณฬญ'],['t','ตฏ'],['T','ทธถฐฒฑ'],['k','ก'],['K','ขคฆ'],['p','ป'],['b','บ'],['P','พภผ'],['F','ฟฝ'],['S','สศษซ'],['j','จ'],['C','ชฉฌ'],['m','ม'],['w','ว'],['y','ย'],['d','ดฎ'],['h','หฮ'],['N','ง'],['o','อ']].forEach(function(p){p[1].split('').forEach(function(c){THAI_SOUND[c]=p[0]})});
+function thaiSound(t){return thaiNorm(t).replace(/[่้๊๋์็ะ]/g,'').split('').map(function(c){return THAI_SOUND[c]||c}).join('')}
+function soundGap(a,b){a=thaiSound(a);b=thaiSound(b);var p=[],i,j,q;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){q=[i];for(j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]?1:0));p=q}return p[b.length]/Math.max(a.length,b.length,1)}
+/* the one phrase on the list that sounds nearly the same, or null when there is none or two are close */
+function soundMatch(text,words){
+  var best=null,d1=9,d2=9;if(thaiSound(text).length<2)return null;
+  (words||[]).forEach(function(w){var d=soundGap(text,w);if(d<d1){d2=d1;d1=d;best=w}else if(d<d2)d2=d});
+  return d1<=0.2&&d2-d1>=0.08?best:null;
+}
+/* ===== match: end ===== */
+/* This person's index, made on chatlink-teach.html: a mistake that repeated there is put right; unclear Thai may also become a listed phrase that sounds the same. Without an index nothing changes. */
+var thaiIx={raw:null,ix:null};
+function thaiIndex(){var r=null;try{r=localStorage.getItem('cl_thai_index')}catch(e){}if(r!==thaiIx.raw){thaiIx.raw=r;try{thaiIx.ix=JSON.parse(r||'null')}catch(e){thaiIx.ix=null}}return thaiIx.ix}
+function fixThai(text,unclear){
+  var ix=thaiIndex();if(!ix||!ix.map)return null;var k=thaiNorm(text),w=Object.prototype.hasOwnProperty.call(ix.map,k)?ix.map[k]:null;
+  if(w)return {text:w,how:'learned'};
+  w=unclear?soundMatch(text,ix.words):null;return w&&thaiNorm(w)!==k?{text:w,how:'sound'}:null;
+}
 /* ===== said: end ===== */
 function translateWithRetry(text,from,to,retries){
   if(!text||!from||!to||from===to)return Promise.resolve({text:text,ok:true});
@@ -815,7 +841,11 @@ function speakText(text,lang){
  let lastDel=null;   // the last message delivered: its side, confidence and time (a weak result from the other listener right after it is a straggler)
  function deliver(side,item,reason,extra){
   if(item.gen!==gen){rec('stale-session','blocked',{side:side,reason:'discarded'});return}
-  if(unclearThai(item)){askAgain(item);return}
+  if(langs()[item.pipe]==='th'&&twinRoom()&&scriptOf(item.text)==='thai'){
+   const u=unclearThai(item),fx=typeof fixThai==='function'?fixThai(item.text,u):null;
+   if(fx){extra=Object.assign({},extra||{},{fixed:fx.text,how:fx.how});rec('thai-index','ok',{side:item.pipe,how:fx.how,conf:+item.conf.toFixed(2)})}
+   else if(u){askAgain(item);return}
+  }
   if(side===item.pipe&&answers(item)){side=side==='south'?'north':'south';reason='answer'}
   lastText=String(item.text);
   const l=langs();
@@ -2303,7 +2333,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chatlink-next-r44';
+    var CHAT_BUILD='chatlink-next-r45';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3480,6 +3510,7 @@ var portal=(function(){
      var save={};save[id==='venice'?'vkey':'orkey']=k;save[id==='venice'?'vmodel':'ormodel']=m;aiSave(save);st.textContent='✓ verified & saved: '+m+' · key '+maskKey(k);log('ai_validate',{provider:id,model:m},'ok');}
     catch(e){st.textContent='✗ '+e.message+' — checked model '+m+' with key '+maskKey(k);log('ai_validate',{provider:id,model:m,e:String(e.message).slice(0,80)},'error')}};
   }
+  (function(){var b=node('div',null,'cl-keysync');b.appendChild(node('p','Teach the app one person’s Thai (test)','cl-field'));b.appendChild(node('p','A Thai-only page of short words to say, about 5 minutes a round. Mistakes that repeat are then corrected here automatically.','cl-note'));var a=button('Open the training page',function(){location.href='chatlink-teach.html'});b.appendChild(a);f.appendChild(b)})();
   /* Thai service: test page only */
   (function(){
    var t=thaiCfg(),box=node('div',null,'cl-keysync');f.appendChild(box);box.appendChild(node('p','Thai translation: ChindaMT (test)','cl-field'));
@@ -3527,7 +3558,7 @@ var portal=(function(){
  }
  async function processMessage(ctx,id){var job=ctx.roomId+'|'+id;if(jobs.has(job))return;jobs.add(job);
   try{var room=await read('rooms',ctx.roomId),entry=room&&room.messages.find(function(m){return m.id===id});if(!entry||room.trashedAt)return;await refresh(ctx.roomId);
-   var known=entry.via&&entry.via.input==='voice'&&entry.via.heardAs&&entry.via.heardAs!=='?'?entry.via.heardAs:undefined;var normalized=await normalizeOutgoing({myLang:ctx.src,theirLang:ctx.tgt,myLangMode:'fixed'},entry.original||entry.text,known);window.audioTurn.note('normalization-completed','ok',{side:ctx.side,lang:normalized.lang});
+   var known=entry.via&&entry.via.input==='voice'&&entry.via.heardAs&&entry.via.heardAs!=='?'?entry.via.heardAs:undefined;var normalized=await normalizeOutgoing({myLang:ctx.src,theirLang:ctx.tgt,myLangMode:'fixed'},entry.original||entry.text,known);if(entry.via&&entry.via.fixed&&normalized.lang==='th')normalized.text=entry.via.fixed;window.audioTurn.note('normalization-completed','ok',{side:ctx.side,lang:normalized.lang});
    var saveNormalized=function(){return change('rooms',ctx.roomId,function(r){if(!r||r.trashedAt)return;var m=r.messages.find(function(m){return m.id===id});if(!m)return;m.text=normalized.text;m.src=normalized.lang;m.status='pending';return r})};
    if(!await track(saveNormalized(),saveNormalized))return;await refresh(ctx.roomId);
    var tr=normalized.lang===ctx.tgt?{ok:true,text:normalized.text}:await translateSaid(normalized.text,normalized.lang,ctx.tgt,2,askedBefore(room.messages,ctx.side,entry.ts),true);if(!(tr&&tr.ok)&&joinedTr.key===normalized.lang+'|'+ctx.tgt+'|'+normalized.text)tr={ok:true,text:joinedTr.text};window.audioTurn.note(tr&&tr.ok?'translation-completed':'translation-failed',tr&&tr.ok?'ok':'error',{side:ctx.side,tgt:ctx.tgt});
