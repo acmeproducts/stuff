@@ -1222,3 +1222,13 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - Recordings stay in the browser until exported. Never commit them or the results: this repository is public.
 - Open: whether this person's mistakes repeat. The owner's page shows it as "Same mistake each time". If low, the index cannot work and the recordings are the way to test other speech services.
 - The Thai wording of cards and instructions has not been checked by a Thai speaker.
+
+## 2026-12-27 — the closed loop: train, talk, flag, fix (chatlink-next r46, chatlink-teach t2; owner: "yes, start building it on the test page")
+- Replaces the first training page. One private book on the relay (new Durable Object `Book`) is shared by her page and any of the owner's phones. Her page opens from a private link that binds to the first phone; owner phones connect with the GitHub token.
+- `chatlink-cards.json`: 205 phrases for her to approve and say, 321 lines said to her to approve only. Nothing is used before she approves it; the relay enforces this for Thai text. Prepared wording has not been checked by a native speaker, which is what her approval is for.
+- Her page: teach a word of her own (typed or spoken; a model suggests the meaning and explains it in Thai; she can correct it in Thai; related words offered), practice, fix, and her list. The model runs on the relay with the owner's Venice or OpenRouter key and is never called during a conversation. Google is the backup.
+- The app: whole-line match only, in this order: yes/no by the question asked, her card, the short-reply list, ChindaMT, Google. Her repeated mis-hearings are corrected (seen twice, or once if she corrected it).
+- Long-press a line: "Wrong words" sends the transcript and a short recording (from an in-memory two-minute buffer) to her page, deleted once fixed; the owner's own lines go to her for approval. "Sounds wrong" only collects text, voice, phone and reason; look for the cause at about 15.
+- Owner's side: Settings, Her phrases: add a phrase, approve other English wordings, voice problems, her link, export in the TalkBridge phrasebook format.
+- Never commit her cards, flags or recordings: this repository is public.
+- Checked end to end with two simulated phones and the real relay code (tests/audio-turn/teach.cjs). Not used by real people yet.

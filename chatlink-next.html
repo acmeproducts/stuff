@@ -224,6 +224,7 @@ body.sbs .kb .key{height:auto}
 body.sbs .klang{min-height:46px}
 #cl-rail .cl-mic,#cl-rail .cl-layout,#cl-rail .cl-listen{flex:0 0 auto;min-width:44px;min-height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px}
 .cl-jump.show{display:flex}
+#cl-rail .cl-tabs{flex-wrap:wrap}#cl-rail .cl-tabs button{flex:1 1 auto;white-space:nowrap}.cl-hold{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.cl-flag{position:fixed;inset:0;z-index:94;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px}.cl-flag-card{background:#fff;color:#0f172a;border-radius:18px;width:100%;max-width:440px;padding:14px;display:grid;gap:8px;max-height:92vh;overflow:auto;margin-bottom:env(safe-area-inset-bottom)}.cl-flag-line{margin:0 0 4px;font-size:14px;color:#475569;overflow-wrap:anywhere}.cl-flag button{display:flex;justify-content:space-between;gap:12px;min-height:50px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;color:#0f172a;font-size:17px;padding:8px 14px;align-items:center}.cl-flag button.cl-flag-x{background:#fff;color:#475569}.cl-flag button:focus-visible{outline:3px solid #f59e0b}
 .bsaid{font-size:11px;color:#64748b;margin-top:4px;font-style:italic}
 .cl-live-bub{opacity:.7;border:1px dashed rgba(16,185,129,.6)}.bub.s.cl-live-bub{border-color:rgba(59,130,246,.6)}
 #diag-panel .diagtools button{min-height:40px;padding:6px 12px}
@@ -403,10 +404,13 @@ function shortReply(text,from,to,asked){
 }
 function isShortWord(text,lang){var o=lang==='en'?'th':'en';return !!shortReply(text,lang,o,'')}
 /* Translate a spoken or typed line: short replies from the list, also when they open or close a longer line ("Okay. So we ...", "You know it? No."), everything else by the translator as before. */
+/* yes and no follow the question that was asked; otherwise her card, then the short-reply list */
+function saidFixed(x,from,to,asked){var y=from==='en'&&/^@/.test(shortMap(from,to).get(shortKey(x,from))||'');return (y?null:bookSays(x,from,to))||shortReply(x,from,to,asked)||bookSays(x,from,to)}
 function translateSaid(text,from,to,retries,asked,finished){
+  var card=saidPair(from,to)&&bookCard(text,from,to);if(card&&!(from==='en'&&/^@/.test(shortMap(from,to).get(shortKey(text,from))||''))){if(finished)log('trans_ok',{provider:'hers',from:from,to:to,ms:0,inChars:text.length,outChars:0},'ok');return Promise.resolve({ok:true,text:to==='th'?card.th:card.en,card:card.id})}
   var send=finished?translateFinal:translateWithRetry;
   if(!saidPair(from,to))return translateWithRetry(text,from,to,retries);
-  var segs=String(text||'').match(/\S[\s\S]*?(?:[.?!]+(?=\s|$)|$)/g)||[],fixed=segs.map(function(x,i){return /^\d/.test(segs[i+1]||'')?null:shortReply(x,from,to,i===0?asked:'')});
+  var segs=String(text||'').match(/\S[\s\S]*?(?:[.?!]+(?=\s|$)|$)/g)||[],fixed=segs.map(function(x,i){return /^\d/.test(segs[i+1]||'')?null:saidFixed(x,from,to,i===0?asked:'')});
   if(!fixed.some(Boolean))return send(text,from,to,retries);
   var jobs=[],run=[],flush=function(){if(run.length){jobs.push(send(run.join(' '),from,to,retries));run=[]}};
   segs.forEach(function(x,i){if(fixed[i]){flush();jobs.push(Promise.resolve({ok:true,text:fixed[i]}))}else run.push(x.trim())});flush();
@@ -456,15 +460,46 @@ function soundMatch(text,words){
   (words||[]).forEach(function(w){var d=soundGap(text,w);if(d<d1){d2=d1;d1=d;best=w}else if(d<d2)d2=d});
   return d1<=0.2&&d2-d1>=0.08?best:null;
 }
-/* ===== match: end ===== */
-/* This person's index, made on chatlink-teach.html: a mistake that repeated there is put right; unclear Thai may also become a listed phrase that sounds the same. Without an index nothing changes. */
-var thaiIx={raw:null,ix:null};
-function thaiIndex(){var r=null;try{r=localStorage.getItem('cl_thai_index')}catch(e){}if(r!==thaiIx.raw){thaiIx.raw=r;try{thaiIx.ix=JSON.parse(r||'null')}catch(e){thaiIx.ix=null}}return thaiIx.ix}
-function fixThai(text,unclear){
-  var ix=thaiIndex();if(!ix||!ix.map)return null;var k=thaiNorm(text),w=Object.prototype.hasOwnProperty.call(ix.map,k)?ix.map[k]:null;
-  if(w)return {text:w,how:'learned'};
-  w=unclear?soundMatch(text,ix.words):null;return w&&thaiNorm(w)!==k?{text:w,how:'sound'}:null;
+/* English for comparing: lower case, no punctuation, short forms written out */
+var EN_LONG=[[/\bi'm\b/g,'i am'],[/\b(it|that|what|he|she|there|where|who|how)'s\b/g,'$1 is'],[/\b(you|we|they)'re\b/g,'$1 are'],[/\blet's\b/g,'let us'],[/\bcan't\b/g,'cannot'],[/\bcan not\b/g,'cannot'],[/\bwon't\b/g,'will not'],[/\b(do|does|did|is|are|was|were|have|has|would|could|should)n't\b/g,'$1 not'],[/\b(i|you|we|they|it|he|she)'ll\b/g,'$1 will'],[/\b(i|you|we|they)'ve\b/g,'$1 have'],[/\bi'd\b/g,'i would']];
+function enKey(t){
+  var k=String(t||'').toLowerCase().replace(/[’‘]/g,"'");EN_LONG.forEach(function(r){k=k.replace(r[0],r[1])});
+  k=k.replace(/'/g,'').replace(/[^a-z0-9]+/g,' ').trim().replace(/ (lah|la|ah)$/,'');var w=k.split(' ');return w.length>1&&w.every(function(x){return x===w[0]})?w[0]:k;
 }
+var ASKS=/^(what|where|when|who|why|how|which|do|does|did|are|is|was|were|can|could|will|would|shall|should|have|has|may)\b/;
+/* Lookup tables from approved cards. d.th, d.en, d.ens (other English wordings), d.heard (how the app has mis-heard it). Whole lines only, never pieces of a longer sentence. */
+function bookTables(cards){
+  var th={},en={},mis={},words=[];
+  cards.forEach(function(d){
+    if(!d||d.st!=='ok'||!d.th||!d.en)return;var k=thaiNorm(d.th),q=/\?\s*$/.test(d.en);
+    if(k&&!d.hear&&!th[k])th[k]=d;
+    [d.en].concat(d.ens||[]).forEach(function(v){var e=enKey(v);if(e&&!en[e])en[e]={d:d,q:q&&!ASKS.test(e),s:!q&&!ASKS.test(e)}});
+    if(!d.hear){if(k.length<=12)words.push(d.th);Object.keys(d.heard||{}).forEach(function(h){(mis[h]=mis[h]||[]).push([d,d.heard[h]])})}
+  });
+  /* a mistake counts when it was seen twice (or she corrected it herself), nearly always meant the same phrase, and is not itself a phrase she taught */
+  var fix={};Object.keys(mis).forEach(function(h){if(th[h])return;var l=mis[h].sort(function(a,b){return b[1]-a[1]}),n=l.reduce(function(s,x){return s+x[1]},0);if(l[0][1]>=2&&l[0][1]/n>=0.75)fix[h]=l[0][0]});
+  return {th:th,en:en,fix:fix,words:words};
+}
+/* a one-word question such as "Tired?" needs its question mark, and a statement card is not used for a question */
+function bookFind(tb,text,from){
+  if(!tb)return null;if(from==='th')return tb.th[thaiNorm(text)]||null;
+  var h=tb.en[enKey(text)];if(!h)return null;var asked=/\?\s*$/.test(String(text));return (h.q&&!asked)||(h.s&&asked)?null:h.d;
+}
+/* ===== match: end ===== */
+/* ---------- her phrases (r46): cards she approved on chatlink-teach.html come before the short-reply list, ChindaMT and Google ---------- */
+var BOOK=(function(){try{return JSON.parse(localStorage.getItem('cl_book')||'null')}catch(e){return null}})()||{token:'',rev:0,items:{},out:[]},bookT={n:-1,tb:null},bookN=0;
+function bookTb(){
+  if(bookT.n===bookN)return bookT.tb;var l=Object.keys(BOOK.items).map(function(k){return BOOK.items[k]}).filter(function(x){return x.type==='card'}).map(function(x){return Object.assign({id:x.id},x.d)});
+  l.sort(function(a,b){var o=function(d){return d.by==='me'?0:d.by==='her'?1:2};return o(a)-o(b)});bookT={n:bookN,tb:l.length?bookTables(l):null};return bookT.tb;
+}
+function bookCard(text,from,to){return (from==='th'&&to==='en')||(from==='en'&&to==='th')?bookFind(bookTb(),text,from):null}
+function bookSays(text,from,to){var c=bookCard(text,from,to);return c?(to==='th'?c.th:c.en):null}
+/* what was heard, put right: a mistake she has made clear, or for unclear Thai one phrase of hers that sounds the same */
+function fixThai(text,unclear){
+  var tb=bookTb();if(!tb)return null;var k=thaiNorm(text);if(tb.th[k])return null;if(tb.fix[k])return {text:tb.fix[k].th,how:'learned'};
+  var w=unclear?soundMatch(text,tb.words):null;return w?{text:w,how:'sound'}:null;
+}
+function knownThai(text){var tb=bookTb();return !!(tb&&tb.th[thaiNorm(text)])}
 /* ===== said: end ===== */
 function translateWithRetry(text,from,to,retries){
   if(!text||!from||!to||from===to)return Promise.resolve({text:text,ok:true});
@@ -729,7 +764,7 @@ function speakText(text,lang){
  }
  function heard(pipe,text,lang,alt){
   if(peek(text)||command(text))return;
-  const item={pipe:pipe,text:text,lang:langCode(lang,alt),conf:alt&&typeof alt.confidence==='number'?alt.confidence:0.5,ts:now(),tts:tts.phase,gen:gen,finals:alt&&Array.isArray(alt.finals)?alt.finals:[]};
+  const item={pipe:pipe,text:text,lang:langCode(lang,alt),conf:alt&&typeof alt.confidence==='number'?alt.confidence:0.5,ts:now(),tts:tts.phase,gen:gen,finals:alt&&Array.isArray(alt.finals)?alt.finals:[],span:alt&&alt.span||null};
   rec('transcript-accepted','ok',{side:pipe,lang:item.lang||'?',conf:+item.conf.toFixed(2),tts:item.tts});
   if(openMode()&&ghost(item))return;
   if(!openMode()){
@@ -800,6 +835,7 @@ function speakText(text,lang){
  /* r44: short Thai is often mis-heard, and a wrong word translated with a straight face is worse than none. Weakly heard Thai, or a middling result that is not made of real words, asks the speaker to say it again. */
  function unclearThai(item){
   if(!twinRoom()||langs()[item.pipe]!=='th'||scriptOf(item.text)!=='thai')return false;
+  if(item.conf>=0.5&&typeof knownThai==='function'&&knownThai(item.text))return false;
   if(item.conf<=0.7)return true;
   const set=hooks&&hooks.words?hooks.words('th'):null;return !!set&&item.conf<0.93&&thaiCover(item.text,set)<0.3;
  }
@@ -851,7 +887,7 @@ function speakText(text,lang){
   const l=langs();
   rec('transcript-routed','ok',Object.assign({side:side,reason:reason,src:l[side],tgt:l[side==='south'?'north':'south'],conf:+item.conf.toFixed(2),tts:item.tts},extra||{}));
   last={side:side,ts:now()};lastDel={side:side,conf:item.conf,at:now(),itemTs:item.ts,pipe:item.pipe,finals:item.finals||[]};
-  send(side,item.text,Object.assign({input:'voice',mode:openMode()?'open':'ask',pipe:item.pipe,heardAs:item.lang||'?',conf:+item.conf.toFixed(2),reason:reason,tts:item.tts},extra||{}));
+  send(side,item.text,Object.assign({input:'voice',mode:openMode()?'open':'ask',pipe:item.pipe,heardAs:item.lang||'?',conf:+item.conf.toFixed(2),reason:reason,tts:item.tts},item.span?{span:item.span}:{},extra||{}));
  }
  function send(side,text,via){if(hooks)hooks.send(side,text,via)}
 
@@ -1651,7 +1687,7 @@ function dgLangParam(room) {
                     if(!window.audioTurn.admit(side)){var z=new Int16Array(f.length);P.ws.send(z.buffer);if(P.enWs&&P.enWs.readyState===1)P.enWs.send(z.buffer);return}
                     var b=new Int16Array(f.length);
                     for(var i=0;i<f.length;i++){var s=Math.max(-1,Math.min(1,f[i]));b[i]=s<0?s*0x8000:s*0x7FFF}
-                    P.ws.send(b.buffer);
+                    P.ws.send(b.buffer);if(window.clRing)window.clRing(side,b);
                     if(P.enWs&&P.enWs.readyState===1)P.enWs.send(b.buffer);
                 };
             };
@@ -1681,7 +1717,7 @@ function dgLangParam(room) {
                         var t=String(alt.transcript).trim();if(lang==='th')t=tidyThai(t);
                         if(!t)return;
                         log('dg_final',{side:side,lang:lang,chars:t.length,conf:typeof alt.confidence==='number'?+alt.confidence.toFixed(2):null},'info');
-                        P.utt.push({t:t,alt:alt,at:Date.now()});clearTimeout(P.uttTimer);
+                        P.utt.push({t:t,alt:alt,at:Date.now(),dur:(Number(d.duration)||0)*1000});clearTimeout(P.uttTimer);
                         if(!quiet&&window.clLive)window.clLive(side,P.utt.map(function(x){return x.t}).join(sepL),'',alt.confidence);
                         if(cont){
                             if(!P.chunkAt)P.chunkAt=Date.now();
@@ -1699,7 +1735,7 @@ function dgLangParam(room) {
                 if(!live()||!P.utt.length)return;
                 var parts=P.utt.splice(0),sep=(room.myLang==='zh'||room.myLang==='ja')?'':' ';
                 var t=parts.map(function(x){return x.t}).join(sep);
-                var alt=Object.assign({},parts[0].alt,{confidence:Math.min.apply(null,parts.map(function(x){return typeof x.alt.confidence==='number'?x.alt.confidence:0.5})),finals:parts.map(function(x){return x.at})});
+                var alt=Object.assign({},parts[0].alt,{confidence:Math.min.apply(null,parts.map(function(x){return typeof x.alt.confidence==='number'?x.alt.confidence:0.5})),finals:parts.map(function(x){return x.at}),span:[side,Math.round(parts[0].at-parts[0].dur-900),parts[parts.length-1].at]});
                 log('dg_utterance',{side:side,lang:lang,parts:parts.length,chars:t.length,reason:reason},'info');
                 if(window.clLive)window.clLive(side,'','',0);
                 if(P.enWs){
@@ -2255,7 +2291,7 @@ function dgLangParam(room) {
         var del=document.createElement('button');del.type='button';del.className='bdel';del.textContent='✕';
         del.addEventListener('click',function(ev){ev.stopPropagation();
             portal.deleteMessage(e.id)});
-        hdr.appendChild(del);portal.decorateMessage(e,hdr);
+        hdr.appendChild(del);portal.decorateMessage(e,hdr);if(!e.live)holdable(b,e);
         b.appendChild(hdr);
 
         var cols=document.createElement('div');cols.className='bcols';
@@ -2270,6 +2306,44 @@ function dgLangParam(room) {
         b.appendChild(cols);
         row.appendChild(b);
         return row;
+    }
+    /* the last two minutes of each microphone, in memory only, so that a flagged line can carry its recording */
+    var RING={south:[],north:[]};window.clRing=function(side,b){var r=RING[side];r.push({at:Date.now(),b:b});while(r.length&&Date.now()-r[0].at>120000)r.shift()};
+    function ringCut(span){if(!span)return null;var out=[],n=0;(RING[span[0]]||[]).forEach(function(f){if(f.at>=span[1]&&f.at<=span[2]+300&&n<16000*10){out.push(f.b);n+=f.b.length}});if(n<4000)return null;var a=new Int16Array(n),o=0;out.forEach(function(x){a.set(x,o);o+=x.length});var u=new Uint8Array(a.buffer),s='';for(var i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+    /* long-press a line: wrong words goes to her page, sounds wrong is collected for a later look at the voice */
+    function holdable(b,e){
+        var t=null,x=0,y=0,fired=false;b.classList.add('cl-hold');
+        b.addEventListener('pointerdown',function(ev){if(ev.target.closest('button'))return;x=ev.clientX;y=ev.clientY;fired=false;clearTimeout(t);t=setTimeout(function(){fired=true;flagSheet(e)},550)});
+        ['pointerup','pointercancel','pointerleave'].forEach(function(k){b.addEventListener(k,function(){clearTimeout(t)})});
+        b.addEventListener('pointermove',function(ev){if(Math.abs(ev.clientX-x)+Math.abs(ev.clientY-y)>12)clearTimeout(t)});
+        b.addEventListener('click',function(ev){if(fired){ev.stopPropagation();ev.preventDefault();fired=false}},true);b.addEventListener('contextmenu',function(ev){ev.preventDefault()});
+    }
+    function flagSheet(e){
+        var old=document.querySelector('.cl-flag');if(old)old.remove();var ov=document.createElement('div');ov.className='cl-flag';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','What is wrong with this line?');var c=document.createElement('div');c.className='cl-flag-card';ov.appendChild(c);
+        var q=document.createElement('p');q.className='cl-flag-line';q.textContent=e.text+(e.tr?' → '+e.tr:'');c.appendChild(q);
+        function add(en,th,fn,cls){var b=document.createElement('button');b.type='button';if(cls)b.className=cls;var s=document.createElement('span');s.textContent=en;var t=document.createElement('span');t.textContent=th;t.lang='th';b.append(s,t);b.onclick=fn;c.appendChild(b);return b}
+        function close(){ov.remove()}ov.onclick=function(ev){if(ev.target===ov)close()};ov.onkeydown=function(ev){if(ev.key==='Escape')close()};
+        var thai=e.src==='th'||e.tgt==='th',on=window.clBook&&window.clBook.on();
+        if(thai)add('Wrong words','คำผิด',function(){close();if(!on){toastMsg('Connect her page first: Settings → Her phrases',3500);return}flagWords(e)});
+        add('Sounds wrong','เสียงอ่านผิด',function(){c.querySelectorAll('button').forEach(function(b){b.remove()});[['Wrong word','คนละคำ'],['Wrong tone','วรรณยุกต์ผิด'],['English accent','สำเนียงฝรั่ง'],['Cut off','เสียงขาด'],['Too fast','เร็วไป'],['Not sure','ไม่แน่ใจ']].forEach(function(r){add(r[0],r[1],function(){close();flagVoice(e,r[0])})})});
+        add('Cancel','ยกเลิก',close,'cl-flag-x');document.body.appendChild(ov);c.querySelector('button').focus();
+    }
+    function flagWords(e){
+        var B=window.clBook;
+        if(e.src==='en'){      // his own line: the Thai goes to her for approval or correction
+            var hit=bookCard(e.text,'en','th');if(hit&&hit.hear)B.put(hit.id,'card',Object.assign({},hit,{st:'wait'}));else B.put(B.id('m'),'card',{hear:1,by:'me',en:e.text,th:e.tr||'',why:'',ens:[],st:'wait'});
+            toastMsg('Sent to her\nส่งไปให้แก้แล้ว',2600);return;
+        }
+        var id=B.id('f'),pcm=ringCut(e.via&&e.via.span),prev=askedBefore(HIST,e.side,e.ts);
+        var pm=null;for(var i=HIST.length-1;i>=0;i--)if(HIST[i].ts<e.ts&&HIST[i].side!==e.side&&e.ts-HIST[i].ts<90000){pm=HIST[i];break}
+        var d={kind:'words',st:'open',heard:e.original||e.text,shown:e.text,tr:e.tr||'',conf:e.via&&e.via.conf||null,prev:prev?(pm&&pm.tgt==='th'?pm.tr:prev)||'':''};
+        if(pcm){d.clip=1;B.post('/book/clip',{id:id,pcm:pcm},25000).then(function(r){if(!r.ok)throw 0}).catch(function(){remoteLog('flag_clip',{ok:false})})}
+        B.put(id,'flag',d);remoteLog('flag',{kind:'words',clip:!!pcm,conf:d.conf});toastMsg('Saved for her to correct\nเก็บไว้ให้แก้แล้ว',2600);
+    }
+    function flagVoice(e,why){
+        var lang=e.tgt,vs=[];try{vs=speechSynthesis.getVoices().filter(function(v){return String(v.lang).toLowerCase().indexOf(lang)===0}).map(function(v){return v.name+(v.default?' (default)':'')+(v.localService?'':' (online)')}).slice(0,8)}catch(x){}
+        window.clBook.put(window.clBook.id('v'),'flag',{kind:'voice',st:'open',text:e.tr||e.text,lang:lang,tag:gL(lang).tts,from:e.text,why:why,rate:1,voices:vs,phone:String(navigator.userAgent).slice(0,160),at:new Date().toISOString()});
+        remoteLog('flag',{kind:'voice',why:why,lang:lang});toastMsg('Voice problem saved\nบันทึกปัญหาเสียงแล้ว',2600);
     }
     function colFor(d,panel){
         var c=document.createElement('div');c.className='bcol';
@@ -2333,7 +2407,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chatlink-next-r45';
+    var CHAT_BUILD='chatlink-next-r46';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3491,7 +3565,79 @@ var portal=(function(){
    name.value='';var l=guestLink(j.code);out.value=l;out.style.display='block';try{await navigator.clipboard.writeText(l);status.textContent='Link copied. Send it to '+n+'.'}catch(e){status.textContent='Send this link to '+n+' (select and copy it below).'}await refresh()},'cl-primary'));
   f.appendChild(button('Update shared key',async function(){saveTok();var v=await adminCall('/admin/vault','POST',{keys:{deepgram:dgKey()}});status.textContent=v.ok?'Shared key updated for new links.':(v.error||'Could not update.')}));
   f.appendChild(status);f.appendChild(out);f.appendChild(listBox);await refresh()}
- function settingsTabs(which){var t=node('div',null,'cl-tabs');[['device','Device',settings],['ai','AI keys',aiSettings],['share','Share',shareSettings]].forEach(function(x){var b=button(x[1],x[2],'cl-tab'+(x[0]===which?' on':''));b.setAttribute('aria-pressed',x[0]===which?'true':'false');t.appendChild(b)});return t}
+ /* ---------- her phrases: connection, the owner's own phrases, flags ---------- */
+ var bookBusy=null;
+ function bookKeep(){bookN++;try{localStorage.setItem('cl_book',JSON.stringify(BOOK))}catch(e){}}
+ async function bookPost(path,body,ms){var c=new AbortController(),k=setTimeout(function(){c.abort()},ms||15000);try{var r=await fetch(window.clRunner()+path,{method:'POST',cache:'no-store',signal:c.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+BOOK.token},body:JSON.stringify(body)}),j=await r.json().catch(function(){return {}});j.status=r.status;return j}finally{clearTimeout(k)}}
+ function bookSync(){
+  if(!BOOK.token)return Promise.resolve(false);if(bookBusy)return bookBusy;
+  var sent=BOOK.out.slice(0,150).map(function(i){return BOOK.items[i]}).filter(Boolean).map(function(x){return {id:x.id,type:x.type,at:x.at,d:x.d}});
+  return bookBusy=bookPost('/book/sync',{since:BOOK.rev,items:sent}).then(function(j){
+   if(!j.ok){if(j.status===401)BOOK.cut=1;return false}BOOK.cut=0;BOOK.out=BOOK.out.filter(function(i){var s=sent.filter(function(x){return x.id===i})[0];return !(s&&BOOK.items[i]&&BOOK.items[i].at===s.at)});
+   j.items.forEach(function(x){var o=BOOK.items[x.id];if(!o||x.at>=o.at)BOOK.items[x.id]=x});BOOK.rev=j.rev;BOOK.name=j.name;BOOK.paired=j.paired;BOOK.ai=j.ai;if(j.items.length||sent.length)bookKeep();return true;
+  }).catch(function(){return false}).then(function(ok){bookBusy=null;return ok});
+ }
+ function bookPut(id,type,d){var o=BOOK.items[id],c=Object.assign({},d);delete c.id;BOOK.items[id]={id:id,type:type,at:Math.max(Date.now(),o?o.at+1:0),d:c};if(BOOK.out.indexOf(id)<0)BOOK.out.push(id);bookKeep();bookSync()}
+ function bookId(p){return p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+ /* prepared phrases the two of them really used but she has not looked at yet move to the front of her pile */
+ var bookReady=null;
+ window.bookWant=function(text,from,used){
+  if(!BOOK.token||used)return;if(!bookReady){try{var r=JSON.parse(localStorage.getItem('cl_cards')||'null')}catch(e){}if(!r)return;bookReady=bookTables(r.say.map(function(c){return {id:c[0],th:c[1],en:c[2],ens:c[4],st:'ok'}}).concat(r.hear.map(function(c){return {id:c[0],hear:1,en:c[1],th:c[2],ens:c[3],st:'ok'}})))}
+  var c=bookFind(bookReady,text,from);if(!c||(BOOK.items[c.id]&&BOOK.items[c.id].d.st!=='new'))return;var n=Object.assign({},BOOK.items.want&&BOOK.items.want.d.n);n[c.id]=(n[c.id]||0)+1;bookPut('want','want',{n:n});
+ };
+ function bookStart(){if(!BOOK.token)return;bookSync();if(!bookStart.on){bookStart.on=setInterval(function(){if(!document.hidden)bookSync()},45000);document.addEventListener('visibilitychange',function(){if(!document.hidden)bookSync()})}
+  fetch('chatlink-cards.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j){localStorage.setItem('cl_cards',JSON.stringify(j));bookReady=null}}).catch(function(){})}
+ window.clBook={state:function(){return BOOK},sync:bookSync,put:bookPut,id:bookId,post:bookPost,start:bookStart,on:function(){return !!BOOK.token},open:async function(){if(!opened)await open();return bookSettings()}};setTimeout(bookStart,1500);
+ async function bookConnect(status){
+  var c=aiCfg(),ai=c.vkey&&c.vmodel?{url:'https://api.venice.ai/api/v1/chat/completions',key:c.vkey,model:c.vmodel}:c.orkey&&c.ormodel?{url:'https://openrouter.ai/api/v1/chat/completions',key:c.orkey,model:c.ormodel}:null;status.textContent='Connecting…';
+  var j=await adminCall('/admin/book','POST',{keys:{deepgram:dgKey(),ai:ai}}).catch(function(e){return {error:e.message}});if(!j.ok){status.textContent='✗ '+(j.error||'Could not connect');return null}
+  if(BOOK.token!==j.token){BOOK={token:j.token,rev:0,items:BOOK.token?{}:BOOK.items,out:BOOK.token?[]:BOOK.out}}BOOK.name=j.name;BOOK.paired=j.paired;BOOK.ai=j.ai;bookKeep();bookStart();return j;
+ }
+ function bookCards(){return Object.keys(BOOK.items).map(function(k){return BOOK.items[k]}).filter(function(x){return x.type==='card'})}
+ function bookFlags(kind){return Object.keys(BOOK.items).map(function(k){return BOOK.items[k]}).filter(function(x){return x.type==='flag'&&x.d.kind===kind})}
+ async function bookSettings(){
+  if(window.clIsGuest())return list();view='hers';clearError();$('cl-heading').textContent='Device settings';var f=node('div');$('cl-body').replaceChildren(settingsTabs('hers'),f);
+  var st=node('p','','cl-note');st.setAttribute('role','status');
+  if(!BOOK.token){
+   f.appendChild(node('p','She teaches the app on her own phone, in Thai. This app then uses her words before Google. Connect this phone first; do the same on any other phone of yours.','cl-note'));
+   var tok=keyField(f,'Your GitHub token (only needed to connect)',ownerCfg().pat);
+   f.appendChild(button('Connect this phone',async function(){if(tok.value.trim())localStorage.setItem('cl_owner_pat',tok.value.trim());if(!dgKey()){st.textContent='Add your Deepgram key on the Device tab first.';return}if(await bookConnect(st))return bookSettings()},'cl-primary'));f.appendChild(st);return;
+  }
+  bookSync().then(function(){if(view==='hers'&&!f.contains(document.activeElement)&&f.isConnected&&f.dataset.rev!==String(BOOK.rev))bookSettings()});f.dataset.rev=String(BOOK.rev);
+  var cards=bookCards(),ok=cards.filter(function(x){return x.d.st==='ok'}),who=BOOK.name||'Her';
+  /* add a phrase */
+  f.appendChild(node('p','Add a phrase you want to say to her','cl-field'));var en=field(f,'In English','','text');en.maxLength=200;var out=node('div');var say=button('Suggest the Thai',function(){return ask('')},'cl-primary');f.append(say,out);
+  async function ask(hint){
+   var t=en.value.trim();if(!t){st.textContent='Type the English first.';return}out.replaceChildren(node('p','Thinking…','cl-note'));
+   var j=await bookPost('/book/ask',{task:'phrase',en:t,hint:hint},35000).catch(function(){return {}});if(!j.ok){var g=await translateWithRetry(t,'en','th',1).catch(function(){return null}),bk=g&&g.ok?await translateWithRetry(g.text,'th','en',1).catch(function(){return null}):null;if(!g||!g.ok){out.replaceChildren(node('p','✗ No suggestion right now. Try again.','cl-note'));return}j={th:g.text,back:bk&&bk.ok?bk.text:'',why:'',alts:[],g:1}}
+   var d=node('div',null,'cl-keysync'),th=node('p',j.th,'cl-field');th.lang='th';th.style.fontSize='18px';d.append(th,node('p','It really says: '+(j.back||'unknown')+(j.g?' (Google suggestion)':''),'cl-note'));
+   var alts=chips(d,'Other ways you say this. Tap the ones to include.',j.alts||[]);var note=field(d,'Not right? Say what you mean','','text');
+   var row=node('div',null,'cl-actions');row.append(button('Try again',function(){return ask(note.value.trim())}),button('Send to her',function(){bookPut(bookId('m'),'card',{hear:1,by:'me',en:t,th:j.th,back:j.back||'',why:j.why||'',ens:alts(),st:'wait'});en.value='';st.textContent='Sent. The app uses it once she approves.';return bookSettings()},'cl-primary'));d.appendChild(row);out.replaceChildren(d);
+  }
+  function chips(at,label,listOf){var on={};if(listOf.length){at.appendChild(node('p',label,'cl-note'));var g=node('div',null,'cl-actions');g.style.flexWrap='wrap';listOf.forEach(function(a){var b=button(a,function(){on[a]=!on[a];b.setAttribute('aria-pressed',on[a]?'true':'false');b.classList.toggle('cl-primary',!!on[a])});b.setAttribute('aria-pressed','false');g.appendChild(b)});at.appendChild(g)}return function(){return listOf.filter(function(a){return on[a]})}}
+  f.appendChild(st);
+  /* my phrases */
+  var my=cards.filter(function(x){return x.d.by==='me'&&x.d.st!=='del'}).sort(function(a,b){return b.at-a.at});
+  if(my.length)f.appendChild(node('p','Your phrases','cl-field'));
+  my.forEach(function(x){var r=node('div',null,'cl-guest-row');r.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0';var s=x.d.st==='wait'?'Waiting for her':x.d.st==='ok'?(x.d.was?'Changed by her: ':'Approved: ')+x.d.th:'She chose not to use it',l=node('span',x.d.en);l.style.flex='1';var q=node('span',s,'cl-note');q.style.display='block';l.appendChild(q);r.appendChild(l);
+   if(x.d.was&&x.d.st==='ok'&&x.d.th)r.appendChild(button('What does it say?',async function(){var g=await translateWithRetry(x.d.th,'th','en',1);q.textContent='Changed by her: '+x.d.th+' (roughly: '+(g&&g.ok?g.text:'?')+')'}));
+   r.appendChild(button('Remove',function(){bookPut(x.id,'card',Object.assign({},x.d,{st:'del'}));return bookSettings()}));f.appendChild(r)});
+  /* other English wordings for her phrases */
+  var sug=ok.filter(function(x){return (x.d.enq||[]).length}).slice(0,8);if(sug.length)f.appendChild(node('p','Do these mean the same to you?','cl-field'));
+  sug.forEach(function(x){var d=node('div',null,'cl-keysync'),h=node('p',x.d.en+' · '+x.d.th,'cl-field');d.appendChild(h);var g=chips(d,'Tap the ones you also say.',x.d.enq);d.appendChild(button('Save',function(){bookPut(x.id,'card',Object.assign({},x.d,{ens:(x.d.ens||[]).concat(g()),enq:[]}));return bookSettings()}));f.appendChild(d)});
+  /* state */
+  var fl=bookFlags('words').filter(function(x){return x.d.st==='open'}).length,vo=bookFlags('voice'),learnt=ok.reduce(function(n,x){return n+Object.keys(x.d.heard||{}).filter(function(h){return x.d.heard[h]>=2}).length},0);
+  f.appendChild(node('p','How it is going','cl-field'));f.appendChild(node('p',ok.length+' phrases in use, '+ok.filter(function(x){return x.d.by==='her'}).length+' of them her own. '+learnt+' of the app’s own mistakes learned. '+fl+' flagged lines wait for her.'+(BOOK.ai?'':' No AI key was found, so suggestions come from Google. Add a Venice key under AI keys, then tap Update keys.'),'cl-note'));
+  if(vo.length){f.appendChild(node('p','Sounds wrong ('+vo.length+(vo.length<15?', we look for the cause at 15':', enough to look for the cause')+')','cl-field'));vo.sort(function(a,b){return b.at-a.at}).slice(0,30).forEach(function(x){var r=node('div',null,'cl-guest-row');r.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0';var l=node('span',x.d.text+' · '+(x.d.why||'no reason given'));l.style.flex='1';r.append(l,button('Play',function(){speakText(x.d.text,x.d.lang)}));f.appendChild(r)});
+   f.appendChild(button('Export voice problems',function(){give('voice-problems',{format:'chatlink-voice-flags',at:new Date().toISOString(),flags:vo.map(function(x){return x.d})})}))}
+  function give(n,o){var a=node('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download=n+'-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},4000)}
+  /* her link */
+  f.appendChild(node('p','Her page','cl-field'));f.appendChild(node('p',BOOK.paired?who+' is connected. A new link replaces her old one.':'Make a private link and send it to her. It works on the first phone that opens it, within 14 days.','cl-note'));
+  var nm=field(f,'Her name',BOOK.name||'','text'),lk=node('input');lk.type='text';lk.readOnly=true;lk.style.display='none';lk.className='cl-guest-link';lk.setAttribute('aria-label','Her link');var s2=node('p','','cl-note');s2.setAttribute('role','status');
+  f.appendChild(button(BOOK.paired?'Make a new link':'Make her link',async function(){if(!nm.value.trim()){s2.textContent='Type her name first.';return}if(BOOK.paired&&!confirm('Make a new link? Her current page stops working once she opens the new one.'))return;if(!(await bookConnect(s2)))return;var j=await adminCall('/admin/book-link','POST',{name:nm.value.trim()});if(!j.ok){s2.textContent='✗ '+(j.error||'Could not make the link');return}BOOK.name=nm.value.trim();bookKeep();var l=location.origin+location.pathname.replace(/[^\/]*$/,'')+'chatlink-teach.html#k='+j.code;lk.value=l;lk.style.cssText='display:block;width:100%;min-height:44px;box-sizing:border-box';try{await navigator.clipboard.writeText(l);s2.textContent='Link copied. Send it only to her.'}catch(e){s2.textContent='Copy this link and send it only to her.'}},'cl-primary'));
+  f.append(s2,lk);var more=node('div',null,'cl-actions');more.append(button('Update keys',async function(){if(await bookConnect(s2))s2.textContent='Keys updated.'}),button('Export as phrasebook',function(){give('phrasebook-her',{type:'phrasebook',pair:'en-th',langPair:{source:'en',target:'th'},version:1,updatedAt:new Date().toISOString(),updatedBy:'chatlink',cards:ok.map(function(x){return {id:x.id,sourceLang:'en',targetLang:'th',source:x.d.en,target:x.d.th,categories:['unassigned'],tags:x.d.ens||[],backtranslate:{resultText:x.d.back||'',verdict:'good'},clarifyChain:[],usage:0,lastUsed:null,createdAt:x.at,createdBy:x.d.by||'chatlink',updatedAt:x.at,updatedBy:x.by||'chatlink',deletedAt:null}})})}));if(BOOK.paired)more.append(button('Disconnect her page',async function(){if(!confirm('Disconnect her page? Her phrases stay.'))return;var j=await adminCall('/admin/book-stop','POST',{});if(j.ok){BOOK.paired=false;bookKeep();return bookSettings()}s2.textContent='✗ '+(j.error||'Could not disconnect')}));f.appendChild(more);
+ }
+ function settingsTabs(which){var t=node('div',null,'cl-tabs');[['device','Device',settings],['ai','AI keys',aiSettings],['share','Share',shareSettings],['hers','Her phrases',bookSettings]].forEach(function(x){var b=button(x[1],x[2],'cl-tab'+(x[0]===which?' on':''));b.setAttribute('aria-pressed',x[0]===which?'true':'false');t.appendChild(b)});return t}
  async function aiSettings(){if(window.clIsGuest())return list();view='ai';clearError();$('cl-heading').textContent='Device settings';var f=node('div');$('cl-body').replaceChildren(settingsTabs('ai'),f);var c=aiCfg();
   f.appendChild(node('p','Keys stay in this browser on this device. They are not used yet; AI grading of the translation check comes in a later release.','cl-note'));
   if(c.from==='devstream')f.appendChild(node('p','Filled in from the keys saved in devstream on this device. Validate to save them here.','cl-note'));
@@ -3510,7 +3656,6 @@ var portal=(function(){
      var save={};save[id==='venice'?'vkey':'orkey']=k;save[id==='venice'?'vmodel':'ormodel']=m;aiSave(save);st.textContent='✓ verified & saved: '+m+' · key '+maskKey(k);log('ai_validate',{provider:id,model:m},'ok');}
     catch(e){st.textContent='✗ '+e.message+' — checked model '+m+' with key '+maskKey(k);log('ai_validate',{provider:id,model:m,e:String(e.message).slice(0,80)},'error')}};
   }
-  (function(){var b=node('div',null,'cl-keysync');b.appendChild(node('p','Teach the app one person’s Thai (test)','cl-field'));b.appendChild(node('p','A Thai-only page of short words to say, about 5 minutes a round. Mistakes that repeat are then corrected here automatically.','cl-note'));var a=button('Open the training page',function(){location.href='chatlink-teach.html'});b.appendChild(a);f.appendChild(b)})();
   /* Thai service: test page only */
   (function(){
    var t=thaiCfg(),box=node('div',null,'cl-keysync');f.appendChild(box);box.appendChild(node('p','Thai translation: ChindaMT (test)','cl-field'));
@@ -3561,7 +3706,7 @@ var portal=(function(){
    var known=entry.via&&entry.via.input==='voice'&&entry.via.heardAs&&entry.via.heardAs!=='?'?entry.via.heardAs:undefined;var normalized=await normalizeOutgoing({myLang:ctx.src,theirLang:ctx.tgt,myLangMode:'fixed'},entry.original||entry.text,known);if(entry.via&&entry.via.fixed&&normalized.lang==='th')normalized.text=entry.via.fixed;window.audioTurn.note('normalization-completed','ok',{side:ctx.side,lang:normalized.lang});
    var saveNormalized=function(){return change('rooms',ctx.roomId,function(r){if(!r||r.trashedAt)return;var m=r.messages.find(function(m){return m.id===id});if(!m)return;m.text=normalized.text;m.src=normalized.lang;m.status='pending';return r})};
    if(!await track(saveNormalized(),saveNormalized))return;await refresh(ctx.roomId);
-   var tr=normalized.lang===ctx.tgt?{ok:true,text:normalized.text}:await translateSaid(normalized.text,normalized.lang,ctx.tgt,2,askedBefore(room.messages,ctx.side,entry.ts),true);if(!(tr&&tr.ok)&&joinedTr.key===normalized.lang+'|'+ctx.tgt+'|'+normalized.text)tr={ok:true,text:joinedTr.text};window.audioTurn.note(tr&&tr.ok?'translation-completed':'translation-failed',tr&&tr.ok?'ok':'error',{side:ctx.side,tgt:ctx.tgt});
+   var tr=normalized.lang===ctx.tgt?{ok:true,text:normalized.text}:await translateSaid(normalized.text,normalized.lang,ctx.tgt,2,askedBefore(room.messages,ctx.side,entry.ts),true);if(!(tr&&tr.ok)&&joinedTr.key===normalized.lang+'|'+ctx.tgt+'|'+normalized.text)tr={ok:true,text:joinedTr.text};if(ctx.src==='th'||ctx.tgt==='th')bookWant(normalized.text,normalized.lang,tr&&tr.card);window.audioTurn.note(tr&&tr.ok?'translation-completed':'translation-failed',tr&&tr.ok?'ok':'error',{side:ctx.side,tgt:ctx.tgt});
    var update=function(){return change('rooms',ctx.roomId,function(r){if(!r||r.trashedAt)return;var m=r.messages.find(function(m){return m.id===id});if(!m)return;m.tr=tr&&tr.ok?norm(tr.text):null;m.status=m.tr?'complete':'failed';return r})};
    if(!await track(update(),update))return;await refresh(ctx.roomId);remoteLog('msg_complete',{side:ctx.side,pendingMs:Date.now()-entry.ts,trOk:!!(tr&&tr.ok),via:entry.via&&entry.via.input});window.clUsage.add('message',{room:active&&active.id===ctx.roomId?active.label:'',pair:ctx.src+'>'+ctx.tgt,side:ctx.side,mode:entry.via&&entry.via.input==='voice'?'spoken':'typed',trOk:!!(tr&&tr.ok),stt:entry.via&&entry.via.input==='voice'?String(entry.via.pipe||'speech'):undefined});if(active&&active.id===ctx.roomId&&generation===ctx.gen&&!opened&&tr.ok)speakIfOn(ctx.side,norm(tr.text),ctx.tgt);
   }finally{jobs.delete(job);if(active&&active.id===ctx.roomId)renderAll();}

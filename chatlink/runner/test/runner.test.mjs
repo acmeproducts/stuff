@@ -1,12 +1,14 @@
 /* guest links end to end through the Worker: owner-only creation, one-time key delivery, lock after confirm, retries, expiry, stop */
-import worker, { Vault, Usage } from '../worker.js';
+import worker, { Vault, Usage, Book } from '../worker.js';
 let pass = 0, fail = 0;
 const ok = (n, c, x) => { if (c) { pass++; console.log('PASS', n); } else { fail++; console.log('FAIL', n, x === undefined ? '' : JSON.stringify(x).slice(0, 260)); } };
 
 const OWNER = 'ghp_owner_secret', DG = 'deepgram_secret_key_0123456789abcdef0123';
+const asks = []; let askReply = () => new Response(JSON.stringify({ choices: [{ message: { content: '<think>x</think>```json\n{"en":"Funny","why":"ใช้เมื่อขำ","alts":["That is funny",5],"related":[{"th":"ขำ","en":"Hilarious","why":""},{"th":""}]}\n```' } }] }));
 const thai = []; let thaiReply = () => new Response(JSON.stringify({ translation: 'สวัสดี', warnings: [] }));
 globalThis.fetch = async (url, opts = {}) => {            // stand-in for GitHub: only the repo-permission check is used
   url = String(url);
+  if (/api\.venice\.ai/.test(url)) { asks.push({ h: opts.headers, b: JSON.parse(opts.body) }); return askReply(); }
   if (url === 'https://api.iapp.co.th/v3/store/text/mt/translate') { thai.push({ headers: opts.headers, body: JSON.parse(opts.body) }); return thaiReply(); }
   if (/api\.github\.com\/repos\/[^/]+\/[^/]+$/.test(url)) return new Response(JSON.stringify({ permissions: { push: !/nopush/.test(opts.headers.Authorization) } }), { status: /bad/.test(opts.headers.Authorization) ? 401 : 200 });
   return new Response('?', { status: 500 });
@@ -15,9 +17,11 @@ let clock = 1_800_000_000_000;
 const mem = new Map();
 const state = { storage: { get: async k => mem.get(k), put: async (k, v) => { mem.set(k, JSON.parse(JSON.stringify(v))); } } };
 let vault = null;
+const bmem = new Map(); let book = null;
 const umem = new Map(); let usage = null;                  // the usage log has its own storage, separate from the vault's
 const env = { ALLOWED_OWNER: 'acmeproducts', NOW: () => clock,
   USAGE: { idFromName: n => n, get: () => { if (!usage) usage = new Usage({ storage: { get: async k => umem.get(k), put: async (k, v) => { umem.set(k, JSON.parse(JSON.stringify(v))); }, delete: async k => { umem.delete(k); } } }, env); return { fetch: (u, o) => usage.fetch(new Request(u, o)) }; } },
+  BOOK: { idFromName: n => n, get: () => { if (!book) book = new Book({ storage: { get: async k => { const v = bmem.get(k); return v === undefined ? v : JSON.parse(JSON.stringify(v)); }, put: async (k, v) => { bmem.set(k, JSON.parse(JSON.stringify(v))); }, delete: async k => { bmem.delete(k); }, list: async o => new Map([...bmem].filter(([k]) => k.startsWith(o.prefix))) } }, env); return { fetch: (u, o) => book.fetch(new Request(u, o)) }; } },
   VAULT: { idFromName: n => n, get: () => { if (!vault) vault = new Vault(state, env); return { fetch: (u, o) => vault.fetch(new Request(u, o)) }; } } };
 const O = 'https://acmeproducts.github.io';
 const call = (path, { method = 'GET', body, token, origin = O } = {}) => worker.fetch(new Request('https://runner.example' + path, { method, headers: { Origin: origin, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }), env);
@@ -128,5 +132,29 @@ const newLink = async (name = 'Sam') => (await (await call('/admin/invite', { me
   thaiReply = () => new Response('{}'); r = await T({ text: 'hello', from: 'en', to: 'th' }); ok('an empty answer is an error', r.status === 502);
   thaiReply = () => { throw new Error('down'); }; r = await T({ text: 'hello', from: 'en', to: 'th' }); ok('a dead Thai service is reported', r.status === 504);
   ok('the relay stores nothing', !JSON.stringify([...mem.values(), ...umem.values()]).includes('iapp_key'));
+  /* ---- her phrases ---- */
+  const P = async (path, body, token, origin) => { const r = await call(path, { method: 'POST', body, token, ...(origin ? { origin } : {}) }); return { s: r.status, ...(await r.json()) }; };
+  let k = await P('/admin/book', { cfg: { ...cfg, pat: 'nopush_token' }, keys: {} }); ok('book: only the owner can connect', k.s === 403);
+  k = await P('/admin/book', { cfg, keys: {} }); const me = k.token; ok('book: the owner gets a token', k.ok && me.length === 48 && !k.paired && !k.speech, k);
+  k = await P('/admin/book-link', { cfg, name: 'Friend' }); ok('book: no link before the speech key is stored', !k.ok);
+  k = await P('/admin/book', { cfg, keys: { deepgram: DG, ai: { url: 'https://api.venice.ai/api/v1/chat/completions', key: 'vk', model: 'm' } } }); ok('book: a second owner phone gets the same token', k.token === me && k.ai && k.speech);
+  k = await P('/admin/book', { cfg, keys: { ai: { url: 'https://evil.example/x', key: 'vk', model: 'm' } } }); ok('book: another model address is ignored', JSON.parse(JSON.stringify(bmem.get('meta'))).keys.ai.url.includes('venice'));
+  const bl = (await P('/admin/book-link', { cfg, name: 'Friend' })).code, claimA = 'a'.repeat(30), claimB = 'b'.repeat(30);
+  k = await P('/book/open', { code: bl, claim: claimA }, '', 'https://evil.example'); ok('book: other sites are refused', k.s === 403);
+  k = await P('/book/open', { code: bl, claim: claimA }); const her = k.token; ok('book: her page opens the link and gets the speech key', k.ok && k.keys.deepgram === DG && k.name === 'Friend' && her !== me, k);
+  k = await P('/book/open', { code: bl, claim: claimA }); ok('book: a retry on the same phone works', k.token === her);
+  k = await P('/book/open', { code: bl, claim: claimB }); ok('book: a second phone cannot use the link', k.s === 410 && !k.token);
+  k = await P('/book/sync', { since: 0 }, 'wrong'); ok('book: a wrong token sees nothing', k.s === 401 && !k.items);
+  k = await P('/book/sync', { items: [{ id: 'm-1', type: 'card', at: clock, d: { th: 'ก', en: 'a', st: 'ok' } }] }, me); ok('book: the owner cannot approve Thai', k.items[0].d.st === 'wait', k.items);
+  k = await P('/book/sync', { since: k.rev, items: [{ id: 'm-1', type: 'card', at: clock + 5, d: { th: 'ก', en: 'a', st: 'ok' } }] }, her); ok('book: she can', k.items.length === 1 && k.items[0].d.st === 'ok' && k.items[0].by === 'her');
+  k = await P('/book/sync', { items: [{ id: 'm-1', type: 'card', at: clock + 9, d: { th: 'ก', en: 'a', st: 'ok', ens: ['b'] } }] }, me); ok('book: the owner may add wordings to approved Thai', k.items[0].d.st === 'ok' && k.items[0].d.ens[0] === 'b');
+  k = await P('/book/sync', { items: [{ id: 'm-1', type: 'card', at: clock + 12, d: { th: 'ข', en: 'a', st: 'ok' } }] }, me); ok('book: changed Thai needs her again', k.items[0].d.st === 'wait');
+  k = await P('/book/sync', { items: [{ id: 'm-1', type: 'card', at: clock, d: { th: 'old', en: 'a', st: 'ok' } }, { id: '../x', type: 'card', at: clock, d: {} }, { id: 'zz', type: 'card', at: clock, d: { th: 'x'.repeat(13000) } }] }, her); ok('book: older, badly named and oversized entries are ignored', k.items.length === 1 && k.items[0].d.th === 'ข');
+  k = await P('/book/clip', { id: 'f-1', pcm: 'QUJD' }, me); ok('book: a clip is stored', k.ok); k = await P('/book/clip-get', { id: 'f-1' }, her); ok('book: and played back', k.pcm === 'QUJD');
+  k = await P('/book/clip', { id: 'f-2', pcm: 'x'.repeat(700001) }, me); ok('book: an oversized clip is refused', k.s === 400); await P('/book/clip-del', { id: 'f-1' }, her); k = await P('/book/clip-get', { id: 'f-1' }, her); ok('book: a deleted clip is gone', k.s === 404);
+  k = await P('/book/ask', { task: 'meaning', th: 'ตลก' }, her); ok('book: the model suggests a meaning, cleaned', k.ok && k.en === 'Funny' && k.alts.length === 1 && k.related.length === 1, k); ok('book: the model key never reaches a phone', !JSON.stringify(k).includes('vk') && asks[0].h.Authorization === 'Bearer vk');
+  k = await P('/book/ask', { task: 'write a poem' }, her); ok('book: only the set tasks are allowed', k.s === 400 && asks.length === 1);
+  askReply = () => new Response('{}', { status: 402 }); k = await P('/book/ask', { task: 'phrase', en: 'hello' }, me); ok('book: a model failure is reported', !k.ok && /402/.test(k.error));
+  await P('/admin/book-stop', { cfg }); k = await P('/book/sync', { since: 0 }, her); ok('book: the owner can cut her page off', k.s === 401); k = await P('/book/sync', { since: 0 }, me); ok('book: the cards stay', k.items.length === 1);
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
