@@ -706,3 +706,10 @@ test('unclear Thai: nothing is posted and both people are asked for a repeat in 
  final(th,'เสียบวา',.65);await page.waitForFunction(()=>document.getElementById('toast').classList.contains('show')&&/say it again/.test(document.getElementById('toast').textContent),null,{timeout:4000});
  assert.equal(await page.evaluate(()=>HIST.length),0);if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/again.png'});
 });
+test('this person\'s index: a mistake learned on the training page is put right before it is shown and translated, and what was heard stays visible',async({page})=>{
+ await openRoom(page,'Index');await page.evaluate(()=>localStorage.setItem('cl_thai_index',JSON.stringify({v:1,map:{'กบร':'ขอบคุณ'},words:['ตลก','ขอบคุณ']})));
+ const th=page.testSockets.filter(w=>w.url().includes('language=th')).slice(-1)[0];
+ final(th,'กบ ร',.62);await page.waitForFunction(()=>HIST.length===1&&HIST[0].status==='complete',null,{timeout:6000});
+ assert.deepEqual(await page.evaluate(()=>[HIST[0].text,HIST[0].tr,HIST[0].via.how]),['ขอบคุณ','Thank you','learned']);assert.match(await page.locator('#tx-north .bsaid').first().textContent(),/กบร/);
+ await page.waitForTimeout(2600);final(th,'ตะ นก',.66);await page.waitForFunction(()=>HIST.length===2&&HIST[1].status==='complete',null,{timeout:6000});assert.deepEqual(await page.evaluate(()=>[HIST[1].text,HIST[1].via.how]),['ตลก','sound']);
+});
