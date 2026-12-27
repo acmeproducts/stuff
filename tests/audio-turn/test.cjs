@@ -17,9 +17,9 @@ function world(opts){
   log:(ev,d,l)=>logs.push({ev,d,l}),Date:{now:()=>now},setTimeout:(f,ms)=>{const t={at:now+ms,f};timers.push(t);return t},clearTimeout:t=>{timers=timers.filter(x=>x!==t)},Math,JSON,Object,String,Number,Array,Promise,Uint8Array,atob:x=>Buffer.from(x,'base64').toString('binary')};
  vm.runInNewContext(code,ctx);const a=w.audioTurn;
  const langs=Object.assign({south:'en',north:'th'},opts.langs);
- a.bind({words:opts.words,speakerOn:()=>!!opts.speaker,mic,langOf:s=>langs[s],diag:(m,e)=>diags.push(m),toast(){},send:(s,t)=>sent.push([s,t]),ownsMic:()=>false,paint(){},compose:(s,t)=>composed.push([s,t])});
+ const toasts=[],liveEv={south:0,north:0};a.bind({words:opts.words,liveEv:s=>liveEv[s],speakerOn:()=>!!opts.speaker,mic,langOf:s=>langs[s],diag:(m,e)=>diags.push(m),toast(m){toasts.push(m)},send:(s,t)=>sent.push([s,t]),ownsMic:()=>false,paint(){},compose:(s,t)=>composed.push([s,t])});
  const advance=ms=>{const end=now+ms;for(;;){timers.sort((x,y)=>x.at-y.at);const t=timers[0];if(!t||t.at>end)break;timers.shift();now=t.at;t.f()}now=end};
- return {a,mic,logs,diags,sent,composed,spoken,store,langs,synth,advance,now:()=>now,get cancels(){return cancels},tick:()=>new Promise(r=>setImmediate(r)),ev:n=>logs.filter(x=>x.ev==='audio:'+n)};
+ return {a,mic,logs,diags,sent,composed,spoken,store,langs,synth,advance,toasts,liveEv,now:()=>now,get cancels(){return cancels},tick:()=>new Promise(r=>setImmediate(r)),ev:n=>logs.filter(x=>x.ev==='audio:'+n)};
 }
 const tests=[];const test=(n,f)=>tests.push([n,f]);
 test('Built-in words: pause words pause (partial or final, a little mis-heard), resume words resume, nothing is sent or kept meanwhile, a sentence that merely contains one is ordinary speech, and a spoken confirmation plays only if the speaker is on',async()=>{
@@ -212,5 +212,25 @@ test('Real back-and-forth is untouched: two different phrases 1.5 s apart both p
 });
 test('Vietnamese rooms get the same rule; other languages keep the old behaviour',async()=>{
  for(const [north,n] of [['vi',1],['ms',2]]){const t=await twin({south:'en',north});t.fin('south','Okay.',.96);t.fin('north','Ok',1);t.mic.north.utt[0].t='Oke bạn';t.advance(1000);t.end('south');t.advance(1000);t.end('north');t.advance(4000);assert.equal(t.sent.length,n,north)}
+});
+test('A short Thai word heard wrongly is not shown or translated: the speaker is asked to say it again, twice in a row, and no made-up "No." appears (27 Dec 09:39)',async()=>{
+ const t=await twin();t.a.heard('south','Was that a good movie last night?','en',{confidence:1,finals:[1]});t.advance(19000);assert.equal(t.sent.length,1);
+ t.fin('south','Okay. No. Right',.92);t.advance(40);t.fin('north','ตะนกตะนก',.88);t.advance(1000);t.end('south');t.advance(4000);
+ t.fin('south','No.',.79);t.fin('north','ตะนก',.89);t.advance(250);t.end('south');t.advance(1000);t.end('north');t.advance(4000);
+ assert.equal(t.sent.length,1,'neither the garbled Thai nor an invented English line is posted');assert.equal(t.toasts.length,2);assert.match(t.toasts[0],/say it again/);assert.equal(t.composed.length,0);
+});
+test('Weakly heard Thai asks for a repeat; clear Thai, short or long, is posted (27 Dec 14:36 and 09:40)',async()=>{
+ const t=await twin();for(const [x,c] of [['เสียบวา',.65],['อืมอือ',.59],['เก็บมาก',.45]]){t.fin('north',x,c);t.end('north');t.advance(6000)}
+ assert.equal(t.sent.length,0);assert.equal(t.toasts.length,3);
+ for(const [x,c] of [['หนังเมื่อคืนสนุกและตลกดี',.98],['ไป',1],['ตลก',.85]]){t.fin('north',x,c);t.end('north');t.advance(6000)}
+ assert.equal(t.sent.length,3);
+});
+test('"Yes." straight after the English speaker asked a question is the other person answering; without a question it stays theirs (14:35)',async()=>{
+ const t=await twin();t.a.heard('south','Did you get them a long time ago?','en',{confidence:1,finals:[1]});t.advance(8000);t.a.heard('south','Yes.','en',{confidence:.98,finals:[9000]});t.advance(3000);
+ assert.deepEqual(Array.from(t.sent[1]),['north','Yes.']);t.a.heard('south','I like it here.','en',{confidence:.98,finals:[20000]});t.advance(5000);t.a.heard('south','Yes.','en',{confidence:.98,finals:[27000]});t.advance(3000);assert.equal(t.sent[3][0],'south');
+});
+test('Clear Thai of real length is not thrown away because the English listener is guessing more words at it (14:35)',async()=>{
+ const t=await twin();t.liveEv.south=62;t.fin('south','a new law could be some one',.86);t.fin('north','ทำมานานแล้วตั้งแต่เด็ก',.94);t.advance(50);t.mic.south.partAt=t.now();t.advance(3500);t.end('north');t.advance(900);t.fin('south','one can tell the name and take it for that',.96);t.advance(500);t.end('south');t.advance(4000);
+ assert.equal(t.sent.length,1);assert.equal(t.sent[0][0],'north');
 });
 (async()=>{let fail=0;for(const [n,f] of tests){try{await f();console.log('PASS',n)}catch(e){fail++;console.log('FAIL',n);console.log(e)}}if(fail){process.exitCode=1;console.log(fail+' failed')}else console.log('all '+tests.length+' passed')})();

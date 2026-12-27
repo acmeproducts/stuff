@@ -701,3 +701,8 @@ test('Thai service: Settings tests and saves the key, a finished Thai message us
  await page.locator('#cl-close').click();await send(page,'south','where is the market');await settled(page,1);assert.equal(await page.evaluate(()=>HIST[0].tr),'ทดสอบ where is the market');
  await page.evaluate(()=>localStorage.setItem('cl_thai_mt',JSON.stringify({key:'good-key-12',on:false})));const n=sent.length;await send(page,'south','where is the museum');await settled(page,2);assert.equal(sent.length,n,'off: not called');
 });
+test('unclear Thai: nothing is posted and both people are asked for a repeat in their own language',async({page})=>{
+ await openRoom(page,'Again');const th=page.testSockets.filter(w=>w.url().includes('language=th')).slice(-1)[0];
+ final(th,'เสียบวา',.65);await page.waitForFunction(()=>document.getElementById('toast').classList.contains('show')&&/say it again/.test(document.getElementById('toast').textContent),null,{timeout:4000});
+ assert.equal(await page.evaluate(()=>HIST.length),0);if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/again.png'});
+});
