@@ -1208,3 +1208,10 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 - iApp's documentation says browsers cannot call it directly, so the chatlink runner has a new POST /thai relay (fixed address, Thai and English only, caller's own key, nothing stored). Request fields come from search extracts of their documentation and have not been tried against the real service.
 - Production and chat-test are unchanged at r41.
 - 2026-12-27, r43: ran the open ChindaMT-4B model (Q8 copy, not iApp's hosted service) on the 23 Dec conversation. English to Thai was clearly more natural than Google on most lines; Thai to English was not better, so only English to Thai uses it. "Polite" made every speaker male and turned statements into questions; the relay now asks for relaxed spoken Thai without gendered endings. Known mistakes: it translated one medical term as a different procedure, and in one style read "by six" as evening. iApp's own documentation confirms the request format; price is 0.08 credit per 100 characters (about 0.1 baht), far below the earlier 4 cent estimate.
+
+## 2026-12-27 — short Thai mis-heard (chatlink-next r44)
+- The owner's 27 Dec export shows Thai to English failing at hearing, not translation: short Thai came back as non-words (0.88) or with weak confidence (0.45 to 0.65) and was translated as nonsense, while a clear full sentence (0.98) was perfect.
+- Now unclear Thai is not posted: both people see "say it again" in Thai and English. Unclear = 0.70 or less, or under 0.93 with hardly any dictionary words.
+- r37's tie rule credited a repeated Thai word to the English speaker as an invented "No."; a clearer version (0.06 or more) now decides before the turn rule. Clear Thai of real length is no longer dropped as a weak guess. "Yes/no/okay" right after the English speaker's question is credited to the other person.
+- Thresholds come from a small sample. The remaining problem is the speech service's hearing of short Thai.
+- The r43 relay update had failed on a typo in its own test; fixed here (first live with this release).
