@@ -118,7 +118,7 @@ const newLink = async (name = 'Sam') => (await (await call('/admin/invite', { me
   env.USAGE = brokenUsage;
   const T = (body, opt = {}) => call('/thai', { method: 'POST', body, token: 'iapp_key_123456', ...opt });
   r = await T({ text: 'hello', from: 'en', to: 'th' }); j = await r.json(); ok('Thai relay returns the translation', j.ok && j.text === 'สวัสดี', j);
-  ok('Thai relay sends the key, languages and one tone rule', thai[0].headers.apikey === 'iapp_key_123456' && thai[0].body.source_lang === 'en' && thai[0].body.target_lang === 'th' && thai[0].body.rules.length === 1, thai[0]);
+  ok('Thai relay sends the key, languages and rules that do not guess the speaker's gender', thai[0].headers.apikey === 'iapp_key_123456' && thai[0].body.source_lang === 'en' && thai[0].body.target_lang === 'th' && thai[0].body.rules.some(x => x.includes('ผม')), thai[0]);
   r = await T({ text: 'hello', from: 'en', to: 'vi' }); ok('Thai relay refuses other languages', r.status === 400);
   r = await T({ text: 'x'.repeat(2001), from: 'en', to: 'th' }); ok('Thai relay refuses very long text', r.status === 400);
   r = await T({ text: 'hello', from: 'en', to: 'th' }, { origin: 'https://evil.example' }); ok('Thai relay refuses other sites', r.status === 403);

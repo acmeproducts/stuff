@@ -118,7 +118,7 @@ export default {
         const b = await req.json().catch(() => ({})), text = String(b.text || '').trim(), pair = b.from + '>' + b.to;
         if (pair !== 'en>th' && pair !== 'th>en') return json(req, { ok: false, error: 'Thai and English only' }, 400);
         if (!text || text.length > THAI_MAX) return json(req, { ok: false, error: 'text length' }, 400);
-        const rules = [b.to === 'th' ? 'Use natural, polite, everyday spoken Thai, as in a face-to-face conversation' : 'Use natural, everyday spoken English, as in a face-to-face conversation'];
+        const rules = b.to === 'th' ? ['Use everyday spoken Thai, polite but relaxed', 'Do not add ครับ, ค่ะ or คะ, and do not use ผม', 'Keep statements as statements; do not turn them into questions'] : ['Use natural, everyday spoken English, as in a face-to-face conversation'];
         let r;
         try { r = await fetch(THAI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key }, body: JSON.stringify({ text, source_lang: b.from, target_lang: b.to, rules }), signal: AbortSignal.timeout(THAI_MS) }); }
         catch (e) { return json(req, { ok: false, error: 'the Thai service did not answer' }, 504); }
