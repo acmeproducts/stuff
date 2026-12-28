@@ -289,7 +289,8 @@ export class Usage {
 const ASK_RULES = 'You help one Thai woman and one English speaker understand each other. Reply with JSON only, no prose.';
 function askPrompt(b) {
   const th = str(b.th, 300), en = str(b.en, 300), hint = str(b.hint, 300);
-  if (b.task === 'meaning') return `She says this in Thai: "${th}"\n${hint ? `She explains in Thai what she means by it: "${hint}". Her meaning wins over the dictionary.\n` : ''}JSON: {"en": natural spoken English for it, one short line, "why": one short simple Thai sentence telling her what that English means and when it is used, "alts": up to 4 other short English ways to say exactly the same, "related": up to 5 {"th","en","why"} other short things a person would also say in that situation, natural spoken Thai, no polite endings}`;
+  if (b.task === 'meaning') return `She says this in Thai: "${th}"\n${hint ? `She explains in Thai what she means by it: "${hint}". Her meaning wins over the dictionary.\n` : ''}JSON: {"en": natural spoken English for it, one short line, "why": one short simple Thai sentence telling her what that English means and when it is used, "alts": up to 4 other short English ways to say exactly the same}`;
+  if (b.task === 'related') return `She says this in Thai: "${th}" (in English: "${en}").\nJSON: {"related": 5 {"th","en","why"}: other short things she would also say in that situation, natural spoken Thai with no polite endings, "en" natural spoken English, "why" one short simple Thai sentence on what the English means}`;
   if (b.task === 'phrase') return `The English speaker wants to say this to her: "${en}"\n${hint ? `Note about the meaning: "${hint}"\n` : ''}JSON: {"th": natural spoken Thai said to a woman, with no ครับ, ค่ะ or คะ and no ผม or ดิฉัน, a statement stays a statement, "back": literally what that Thai says, in English, "why": one short simple Thai sentence telling her what the speaker means, "alts": up to 4 other short English ways to say exactly the same}`;
   if (b.task === 'explain') return `Thai: "${th}"\nEnglish: "${en}"\nJSON: {"why": one short simple Thai sentence telling a Thai person what that English means and when it is used, "back": literally what the Thai says, in English}`;
   return '';
@@ -305,9 +306,9 @@ export class Book {
       if (!meta.me) meta.me = randomId(48);
       const k = b.keys, dg = String(k.deepgram || '').trim(), ai = k.ai || {};
       if (dg.length >= 20 && dg.length <= 200) meta.keys.deepgram = dg;
-      if (/^https:\/\/(api\.venice\.ai|openrouter\.ai)\//.test(ai.url || '') && ai.key && ai.model) meta.keys.ai = { url: String(ai.url).slice(0, 120), key: String(ai.key).slice(0, 300), model: String(ai.model).slice(0, 120) };
+      if (/^https:\/\/(api\.venice\.ai|openrouter\.ai)\//.test(ai.url || '') && ai.key && ai.model) meta.keys.ai = { url: String(ai.url).slice(0, 120), key: String(ai.key).slice(0, 300), model: String(ai.model).slice(0, 120), effort: ['none', 'low', 'medium'].includes(ai.effort) ? ai.effort : '' };
       await st.put('meta', meta);
-      return J({ ok: true, token: meta.me, name: meta.name, paired: !!meta.her, waiting: !!(meta.link && !meta.link.claim && t < meta.link.expires), ai: !!meta.keys.ai, speech: !!meta.keys.deepgram });
+      return J({ ok: true, token: meta.me, name: meta.name, paired: !!meta.her, waiting: !!(meta.link && !meta.link.claim && t < meta.link.expires), ai: !!meta.keys.ai, model: meta.keys.ai ? meta.keys.ai.model : '', speech: !!meta.keys.deepgram });
     }
     if (path === '/admin/book-link') {
       if (!meta.keys.deepgram) return J({ ok: false, error: 'the speech key is missing' }, 400);
@@ -351,8 +352,10 @@ export class Book {
     if (path === '/book/ask') {
       const ai = meta.keys.ai, p = askPrompt(b); if (!p) return J({ ok: false, error: 'task' }, 400); if (!ai) return J({ ok: false, error: 'no model' }, 409);
       const day = dayOf(t), n = (await st.get('ask')) || {}; if (n.day !== day) { n.day = day; n.n = 0; } if (n.n >= ASK_DAY) return J({ ok: false, error: 'daily limit' }, 429); n.n++; await st.put('ask', n);
-      const body = { model: ai.model, max_tokens: 1200, temperature: 0.2, messages: [{ role: 'system', content: ASK_RULES }, { role: 'user', content: p }] }; if (ai.url.includes('venice')) body.venice_parameters = { include_venice_system_prompt: false };
-      let j; try { const r = await fetch(ai.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ai.key }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) }); if (!r.ok) return J({ ok: false, error: 'model ' + r.status }, 502); j = await r.json(); } catch (e) { return J({ ok: false, error: 'model did not answer' }, 504); }
+      const body = { model: ai.model, max_tokens: 2000, messages: [{ role: 'system', content: ASK_RULES }, { role: 'user', content: p }] }; if (ai.url.includes('venice')) body.venice_parameters = { include_venice_system_prompt: false };
+      if (ai.effort) body.reasoning_effort = ai.effort;
+      const send = () => fetch(ai.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ai.key }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000) });
+      let j; try { let r = await send(); if (r.status === 400 && body.reasoning_effort) { delete body.reasoning_effort; r = await send(); } if (!r.ok) return J({ ok: false, error: 'model ' + r.status }, 502); j = await r.json(); } catch (e) { return J({ ok: false, error: 'model did not answer' }, 504); }
       const text = String(j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '').replace(/<think>[\s\S]*?<\/think>/g, ''), m = text.match(/\{[\s\S]*\}/); let o = null; try { o = JSON.parse(m[0]); } catch (e) { }
       if (!o) return J({ ok: false, error: 'model gave no answer' }, 502);
       const list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string').map(x => str(x, 120)).filter(Boolean).slice(0, 4);
