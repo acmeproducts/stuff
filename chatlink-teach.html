@@ -28,7 +28,7 @@ textarea{width:100%;font:inherit;font-size:22px;line-height:1.5;border:1px solid
 <script>
 /* Her page (owner, 27 Dec 2026). She approves and says prepared phrases, teaches her own, and puts right the lines flagged in the conversation app. Thai only.
    Cards live in the private book on the relay; the app uses a card only after she has approved it. Speech is heard exactly as the app hears it. */
-var BUILD='chatlink-teach-t2',RUNNER=(function(){try{return (localStorage.getItem('cl_runner_url')||'https://chatlink-runner.myacctfortracking.workers.dev').replace(/\/+$/,'')}catch(e){return 'https://chatlink-runner.myacctfortracking.workers.dev'}})();
+var BUILD='chatlink-teach-t3',RUNNER=(function(){try{return (localStorage.getItem('cl_runner_url')||'https://chatlink-runner.myacctfortracking.workers.dev').replace(/\/+$/,'')}catch(e){return 'https://chatlink-runner.myacctfortracking.workers.dev'}})();
 /* ===== match: begin ===== */
 /* Thai words by sound. The same code is in the app's test page and in chatlink-teach.html; tests/audio-turn/teach.cjs checks that they stay the same. */
 function thaiTidy(t){return String(t||'').replace(/([\u0e00-\u0e7f])\s+(?=[\u0e00-\u0e7f])/g,'$1').replace(/\u0e4d([\u0e48-\u0e4b]?)\u0e32/g,'$1\u0e33')}
@@ -178,10 +178,9 @@ var Mic=(function(){
 /* ---------- meaning ---------- */
 async function google(t,from,to){var c=new AbortController(),k=setTimeout(function(){c.abort()},8000);try{var r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+from+'&tl='+to+'&dt=t&q='+encodeURIComponent(t),{signal:c.signal}),j=await r.json();return j[0].map(function(x){return x[0]||''}).join('').trim()}finally{clearTimeout(k)}}
 function busy(t){var c=el('div',null,'card');c.append(el('div',t||'กำลังคิด…','kind'));c.setAttribute('role','status');app.replaceChildren(c)}
-async function meaning(th,hint){
-  busy();var j=await post('/book/ask',{task:'meaning',th:th,hint:hint||''},35000).catch(function(){return {}});if(j.ok&&j.en)return j;
-  try{var en=await google(hint||th,'th','en');return {en:en,back:await google(en,'en','th'),alts:[],related:[]}}catch(e){return null}
-}
+/* two suggestions start together: Google answers in about a second, the better model a little later */
+function ask(task,o,ms){return post('/book/ask',Object.assign({task:task},o),ms||30000).then(function(j){return j.ok?j:null}).catch(function(){return null})}
+function quick(th,hint){return google(hint||th,'th','en').then(async function(en){return en?{en:en,back:await google(en,'en','th').catch(function(){return ''}),alts:[],g:1}:null}).catch(function(){return null})}
 /* she types or says something; resolves with the text and, if the microphone was used, what was heard first */
 function write(title,sub,value,pre){return new Promise(function(done){
   var raw=pre||'';function show(v){
@@ -190,28 +189,49 @@ function write(title,sub,value,pre){return new Promise(function(done){
     c.append(btn('🎤 พูดแทนการพิมพ์',async function(){var r=await Mic.hear('พูดได้เลย');if(r.v==='stop'){done(null);return}if(r.h)raw=r.h;show(r.h||v)}));if(raw)c.append(el('p','ตรวจตัวหนังสือให้ถูกก่อน ถ้าแอปฟังผิดก็แก้ได้เลย','kind'));
     var r=el('div',null,'row');r.append(btn('กลับ',function(){done(null)}),ok);app.replaceChildren(c,r);window.scrollTo(0,0);
   }show(value)})}
-/* agree on what a phrase means; resolves with the fields, or null */
-async function agree(th,start){
-  var m=start||await meaning(th),hint='';
+/* agree on what a phrase means; resolves with the fields, or null. She can approve the first suggestion at once; a different one from the model is added below it as a second choice.
+   later(fields) is called if the model answers after she has moved on. */
+async function agree(th,start,later){
+  var hint='';
   for(;;){
-    if(!m){await say('ตอนนี้แปลไม่ได้ ลองใหม่อีกครั้งเมื่อมีอินเทอร์เน็ต');return null}
-    var v=await panel({kind:'เมื่อคุณพูดว่า',word:th,body:[box('แอปจะบอกเขาว่า',m.en,'en'),m.why?box('ความหมาย',m.why,'th'):m.back?box('แปลกลับเป็นไทย',m.back,'th'):null],buttons:[['ไม่ใช่','no'],['ใช่ ถูกต้อง','yes','main']]});
-    if(v==='stop')return null;if(v==='yes')return {en:m.en,why:m.why||'',enq:m.alts||[],related:m.related||[]};
-    var w=await write('จริงๆ แล้วหมายความว่าอะไร','อธิบายเป็นภาษาไทยได้เลย',hint);if(!w)return null;hint=w.t;m=await meaning(th,hint);
+    var v=await choose(th,start?[Promise.resolve(start)]:[quick(th,hint),ask('meaning',{th:th,hint:hint})],later);start=null;
+    if(v==='none'){await say('ตอนนี้แปลไม่ได้ ลองใหม่อีกครั้งเมื่อมีอินเทอร์เน็ต');return null}if(v==='stop')return null;if(v!=='no')return v;
+    var w=await write('จริงๆ แล้วหมายความว่าอะไร','อธิบายเป็นภาษาไทยได้เลย',hint);if(!w)return null;hint=w.t;
   }
 }
+function choose(th,sources,later){return new Promise(function(done){
+  var shown=[],left=sources.length,over=false,picked=null,c=el('div',null,'card');c.style.justifyContent='flex-start';c.append(el('div','เมื่อคุณพูดว่า','kind'),el('div',th,'word'+(th.length>16?' long':'')),el('p','แอปจะบอกเขาว่า','kind'));
+  var list=el('div');list.style.cssText='display:flex;flex-direction:column;gap:10px';var wait=el('p','กำลังหาคำแปล…','hint');wait.setAttribute('role','status');c.append(list,wait);
+  var r=el('div',null,'row'),no=btn('ไม่ใช่','',''),stop=btn('พักก่อน',function(){end('stop')});no.onclick=function(){end('no')};no.disabled=true;r.append(no,stop);app.replaceChildren(c,r);window.scrollTo(0,0);
+  function end(v){if(over)return;over=true;picked=v;done(v)}
+  function fields(m){return {en:m.en,why:m.why||'',enq:m.alts||[]}}
+  sources.forEach(function(p){Promise.resolve(p).then(function(m){
+    left--;if(over){if(m&&!m.g&&later&&picked&&picked.en)later(fields(m),picked);return}
+    if(m&&m.en){
+      var same=shown.filter(function(x){return enKey(x.m.en)===enKey(m.en)})[0];
+      if(same){if(!m.g){same.m=m;if(m.why){same.w.textContent=m.why}}}
+      else if(!(m.g&&shown.length)){var b=el('div',null,'box'),e=el('b',m.en),w=el('p',m.why||(m.back?'แปลกลับเป็นไทย: '+m.back:'')),o={m:m,w:w},y=btn('ใช่ อันนี้ถูกต้อง',function(){end(fields(o.m))},'main');e.lang='en';y.style.cssText='width:100%;margin-top:10px';b.append(e,w,y);shown.push(o);list.append(b)}
+      no.disabled=false;
+    }
+    wait.textContent=left?(shown.length?'กำลังดูว่ามีคำแปลที่ดีกว่านี้ไหม ไม่ต้องรอก็ได้':'กำลังหาคำแปล…'):'';if(!left&&!shown.length)end('none');
+  })});
+})}
+/* the model's answer arrived after she approved: keep her choice, add its explanation and wordings */
+function lateFor(id){return function(m,mine){var x=B.items[id];if(!x||x.type!=='card'||enKey(x.d.en)!==enKey(mine.en))return;var d=Object.assign({},x.d),q=(enKey(m.en)===enKey(d.en)?[]:[m.en]).concat(m.enq);if(!d.why&&enKey(m.en)===enKey(d.en))d.why=m.why;d.enq=(d.enq||[]).concat(q).filter(function(v,i,a){return enKey(v)!==enKey(d.en)&&a.indexOf(v)===i}).slice(0,6);put(id,'card',d)}}
+/* work on the stored copy, so that a late answer and her own practice never overwrite each other */
+function fresh(c){var x=B.items[c.id];return x&&x.type==='card'?Object.assign(c,{why:x.d.why||c.why,enq:x.d.enq||c.enq}):c}
 /* say it until it was heard right twice, four tries at most */
 async function practise(c){
   var ok=0;for(var i=0;i<4&&ok<2;i++){
-    var r=await Mic.hear(i?(i===1&&ok===1?'อีกครั้งหนึ่ง':'อีกครั้ง พูดตามปกติ'):'พูดคำนี้',c.th);if(r.v==='stop'){put(c.id,'card',c);return 'stop'}if(r.v==='skip')break;
+    var r=await Mic.hear(i?(i===1&&ok===1?'อีกครั้งหนึ่ง':'อีกครั้ง พูดตามปกติ'):'พูดคำนี้',c.th);if(r.v==='stop'){put(c.id,'card',fresh(c));return 'stop'}if(r.v==='skip')break;
     c.said=(c.said||0)+1;if(!r.h){c.none=(c.none||0)+1;continue}if(thaiNorm(r.h)===thaiNorm(c.th))ok++;addHeard(c,r.h);
   }
-  put(c.id,'card',c);return 'ok';
+  put(c.id,'card',fresh(c));return 'ok';
 }
 async function edit(c){
   if(c.hear||(c.by==='me')){var w=await write('ควรพูดว่าอะไร',box('เขาอยากบอกคุณว่า',c.why||c.en),c.th);if(!w)return false;if(w.t!==c.th){c.was=c.th;c.th=w.t}c.st='ok';put(c.id,'card',c);return true}
   var t=await write('แก้คำภาษาไทย','ถ้าคำถูกแล้ว กดต่อไปได้เลย',c.th);if(!t)return false;if(thaiNorm(t.t)!==thaiNorm(c.th)){c.was=c.th;c.th=t.t;c.heard={};c.good=0}
-  var a=await agree(c.th,c.st==='new'||t.t===c.th?{en:c.en,why:c.why||'',alts:c.enq||[]}:null);if(!a)return false;if(enKey(a.en)!==enKey(c.en)){c.ens=[];c.enq=a.enq}c.en=a.en;c.why=a.why||c.why;c.st='ok';put(c.id,'card',c);return true;
+  var a=await agree(c.th,c.st==='new'||t.t===c.th?{en:c.en,why:c.why||'',alts:c.enq||[]}:null,lateFor(c.id));if(!a)return false;if(enKey(a.en)!==enKey(c.en)){c.ens=[];c.enq=a.enq}c.en=a.en;c.why=a.why||c.why;c.st='ok';put(c.id,'card',c);return true;
 }
 /* ---------- the three jobs ---------- */
 async function practice(){
@@ -230,20 +250,21 @@ async function teach(){
   for(;;){
     var w=await write('อยากสอนคำว่าอะไร','คำเดียว วลี หรือทั้งประโยคก็ได้');if(!w)break;
     var k=thaiNorm(w.t),old=allCards(B.items).filter(function(c){return !c.hear&&c.st!=='del'&&thaiNorm(c.th)===k})[0],c=old||{id:newId('t'),th:w.t,by:'her',ens:[],heard:{}};
-    var a=await agree(w.t,old&&old.en?{en:old.en,why:old.why||old.ex||'',alts:old.enq||[]}:null);if(!a)break;
+    var a=await agree(w.t,old&&old.en?{en:old.en,why:old.why||old.ex||'',alts:old.enq||[]}:null,lateFor(c.id));if(!a)break;
     if(enKey(a.en)!==enKey(c.en||'')){c.ens=[];c.enq=a.enq}c.en=a.en;c.why=a.why;c.st='ok';if(w.raw)addHeard(c,w.raw);put(c.id,'card',c);
-    if((await practise(c))==='stop')break;if(!(await more(a.related)))break;
+    var near=ask('related',{th:c.th,en:c.en});      // looked up while she is saying the word
+    if((await practise(c))==='stop')break;if(!(await more(near)))break;
   }
   home();
 }
 /* related phrases she can tap; they join the front of her practice pile */
-function more(list){
-  var have={};allCards(B.items).forEach(function(c){if(!c.hear)have[thaiNorm(c.th)]=c});list=(list||[]).filter(function(r){var h=have[thaiNorm(r.th)];return !h||h.st==='new'});var on={};
+function more(near){
+  var have={},on={},list=[];allCards(B.items).forEach(function(c){if(!c.hear)have[thaiNorm(c.th)]=c});
   return new Promise(function(done){
-    function leave(v){Object.keys(on).forEach(function(i){var r=list[i],h=have[thaiNorm(r.th)],c=h||{id:newId('t'),th:r.th,en:r.en,why:r.why,by:'her',ens:[]};c.pick=1;c.st='new';put(c.id,'card',c)});done(v)}
-    var c=el('div',null,'card');c.append(el('h1','เรียบร้อย แอปใช้คำนี้ได้แล้ว'));
-    if(list.length){c.append(el('p','อยากสอนคำใกล้เคียงด้วยไหม แตะคำที่คุณใช้'));var g=el('div',null,'chips');g.style.justifyContent='center';list.forEach(function(r,i){var b=btn(r.th,function(){if(on[i])delete on[i];else on[i]=1;b.setAttribute('aria-pressed',on[i]?'true':'false')});b.setAttribute('aria-pressed','false');g.append(b)});c.append(g)}
+    var over=false;function leave(v){over=true;Object.keys(on).forEach(function(i){var r=list[i],h=have[thaiNorm(r.th)],c=h||{id:newId('t'),th:r.th,en:r.en,why:r.why,by:'her',ens:[]};c.pick=1;c.st='new';put(c.id,'card',c)});done(v)}
+    var c=el('div',null,'card'),p=el('p','อยากสอนคำใกล้เคียงด้วยไหม แตะคำที่คุณใช้'),g=el('div',null,'chips');g.style.justifyContent='center';p.hidden=true;c.append(el('h1','เรียบร้อย แอปใช้คำนี้ได้แล้ว'),p,g);
     var r=el('div',null,'row');r.append(btn('พอแล้ว',function(){leave(false)}),btn('สอนคำต่อไป',function(){leave(true)},'main'));app.replaceChildren(c,r);
+    Promise.resolve(near).then(function(j){if(over||!j)return;list=(j.related||[]).filter(function(x){var h=have[thaiNorm(x.th)];return !h||h.st==='new'});p.hidden=!list.length;list.forEach(function(x,i){var b=btn(x.th,function(){if(on[i])delete on[i];else on[i]=1;b.setAttribute('aria-pressed',on[i]?'true':'false')});b.setAttribute('aria-pressed','false');g.append(b)})});
   });
 }
 function play(b64){var s=atob(b64),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);var p=new Int16Array(b.buffer,0,b.length>>1),x=play.x=play.x||new (window.AudioContext||window.webkitAudioContext)(),a=x.createBuffer(1,p.length,16000),d=a.getChannelData(0);for(i=0;i<p.length;i++)d[i]=p[i]/32768;x.resume();var n=x.createBufferSource();n.buffer=a;n.connect(x.destination);n.start()}
@@ -251,8 +272,8 @@ async function fix(){
   for(;;){
     var w=waiting()[0];
     if(w){
-      if(!w.why){busy();var e=await post('/book/ask',{task:'explain',th:w.th,en:w.en},35000).catch(function(){return {}});if(e.ok&&e.why)w.why=e.why;else try{w.why=await google(w.en,'en','th')}catch(x){}}
-      var v=await panel({kind:'เขาอยากพูดกับคุณว่า',word:w.th,body:[w.why?box('เขาหมายความว่า',w.why,'th'):box('ภาษาอังกฤษ',w.en,'en'),el('p','ภาษาไทยนี้ถูกต้องไหม')],buttons:[['แก้ไข','edit'],['ไม่ใช้','no'],['ถูกต้อง','ok','main']]});
+      var wb=null;if(!w.why){wb=box('เขาหมายความว่า','…','th');(function(c,b){var better=0,set=function(t){if(t){c.why=t;b.lastChild.textContent=t}};google(c.en,'en','th').then(function(t){if(!better)set(t)}).catch(function(){});ask('explain',{th:c.th,en:c.en}).then(function(j){if(j&&j.why){better=1;set(j.why)}})})(w,wb)}
+      var v=await panel({kind:'เขาอยากพูดกับคุณว่า',word:w.th,body:[wb||box('เขาหมายความว่า',w.why,'th'),box('ภาษาอังกฤษ',w.en,'en'),el('p','ภาษาไทยนี้ถูกต้องไหม')],buttons:[['แก้ไข','edit'],['ไม่ใช้','no'],['ถูกต้อง','ok','main']]});
       if(v==='stop')break;if(v==='edit'){if(!(await edit(w)))break}else{w.st=v==='ok'?'ok':'no';put(w.id,'card',w)}continue;
     }
     var f=flags()[0];if(!f){await say('แก้ครบแล้ว ขอบคุณนะ');break}
@@ -261,7 +282,7 @@ async function fix(){
     sub.append(box('แอปได้ยินว่า',d.heard,'th'));if(d.prev)sub.append(box('ก่อนหน้านั้นเขาพูดว่า',d.prev,'th'));sub.append(el('p','แก้ให้ตรงกับที่คุณพูด'));
     var t=await write('คุณพูดว่าอะไร',sub,guess||d.heard);if(!t)break;
     var k=thaiNorm(t.t),old=allCards(B.items).filter(function(c){return !c.hear&&c.st!=='del'&&thaiNorm(c.th)===k})[0],same=k===thaiNorm(d.heard),c=old||{id:newId('t'),th:t.t,by:'her',ens:[],heard:{}};
-    var a=await agree(t.t,old&&old.en&&!(same&&old.st==='ok')?{en:old.en,why:old.why||old.ex||'',alts:old.enq||[]}:null);if(!a)break;
+    var a=await agree(t.t,old&&old.en&&!(same&&old.st==='ok')?{en:old.en,why:old.why||old.ex||'',alts:old.enq||[]}:null,lateFor(c.id));if(!a)break;
     if(enKey(a.en)!==enKey(c.en||'')){c.ens=[];c.enq=a.enq}c.en=a.en;c.why=a.why;c.st='ok';if(!same)addHeard(c,d.heard,2);put(c.id,'card',c);
     var g=Object.assign({},d,{st:'done',card:c.id});put(f.id,'flag',g);if(d.clip)post('/book/clip-del',{id:f.id}).catch(function(){});
   }
