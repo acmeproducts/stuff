@@ -28,7 +28,7 @@ textarea{width:100%;font:inherit;font-size:22px;line-height:1.5;border:1px solid
 <script>
 /* Her page (owner, 27 Dec 2026). She approves and says prepared phrases, teaches her own, and puts right the lines flagged in the conversation app. Thai only.
    Cards live in the private book on the relay; the app uses a card only after she has approved it. Speech is heard exactly as the app hears it. */
-var BUILD='chatlink-teach-t3',RUNNER=(function(){try{return (localStorage.getItem('cl_runner_url')||'https://chatlink-runner.myacctfortracking.workers.dev').replace(/\/+$/,'')}catch(e){return 'https://chatlink-runner.myacctfortracking.workers.dev'}})();
+var BUILD='chatlink-teach-t4',RUNNER=(function(){try{return (localStorage.getItem('cl_runner_url')||'https://chatlink-runner.myacctfortracking.workers.dev').replace(/\/+$/,'')}catch(e){return 'https://chatlink-runner.myacctfortracking.workers.dev'}})();
 /* ===== match: begin ===== */
 /* Thai words by sound. The same code is in the app's test page and in chatlink-teach.html; tests/audio-turn/teach.cjs checks that they stay the same. */
 function thaiTidy(t){return String(t||'').replace(/([\u0e00-\u0e7f])\s+(?=[\u0e00-\u0e7f])/g,'$1').replace(/\u0e4d([\u0e48-\u0e4b]?)\u0e32/g,'$1\u0e33')}
@@ -108,6 +108,9 @@ function sync(){
 function syncText(){return B.cut?'ลิงก์นี้ถูกปิดแล้ว ขอลิงก์ใหม่จากเพื่อนของคุณ':B.out.length?'ยังไม่ได้ส่ง '+B.out.length+' รายการ จะส่งเองเมื่อมีอินเทอร์เน็ต':'ส่งให้แอปเรียบร้อยแล้ว ✓'}
 function put(id,type,d){var c=Object.assign({},d);delete c.id;var o=B.items[id];B.items[id]={id:id,type:type,at:Math.max(Date.now(),o?o.at+1:0),d:c};if(B.out.indexOf(id)<0)B.out.push(id);keep();sync()}
 function newId(p){return p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+/* counts for the owner's log: numbers only, never words */
+function count(k,n){var o=B.items.stats?Object.assign({},B.items.stats.d):{};o[k]=(o[k]||0)+(n||1);o.v=BUILD;put('stats','want',o)}
+window.addEventListener('error',function(){if(B.token)count('errors')});window.addEventListener('unhandledrejection',function(){if(B.token)count('errors')});
 function flags(){return Object.keys(B.items).map(function(k){return B.items[k]}).filter(function(x){return x.type==='flag'&&x.d.kind==='words'&&x.d.st==='open'}).sort(function(a,b){return b.at-a.at})}
 function waiting(){return allCards(B.items).filter(function(c){return c.st==='wait'})}
 
@@ -141,7 +144,7 @@ var Mic=(function(){
       var a=d.channel&&d.channel.alternatives&&d.channel.alternatives[0];if(!a||!a.transcript||!cur)return;
       var w=a.words||[],s=w[0]&&w[0].start!=null?w[0].start:d.start||0;if(A.base+s*16000<cur.start-3200)return;
       cur.last=Date.now();if(d.is_final){cur.parts.push({t:thaiTidy(a.transcript),c:a.confidence||0});hint('✓')}else hint('กำลังฟัง')};
-    ws.onclose=function(){if(A.ws!==ws||!A.on)return;A.ready=false;A.fails=(A.fails||0)+1;hint(A.fails>3?'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ต':'กำลังเชื่อมต่อใหม่',1);setTimeout(function(){if(A.on&&A.ws===ws)sock()},Math.min(8000,1200*A.fails))};
+    ws.onclose=function(){if(A.ws!==ws||!A.on)return;A.ready=false;A.fails=(A.fails||0)+1;count('drops');hint(A.fails>3?'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ต':'กำลังเชื่อมต่อใหม่',1);setTimeout(function(){if(A.on&&A.ws===ws)sock()},Math.min(8000,1200*A.fails))};
   }
   function feed(f){
     if(!A.on)return;var b=new Int16Array(f.length),i,s,p;for(i=0;i<f.length;i++){s=Math.max(-1,Math.min(1,f[i]));b[i]=s<0?s*0x8000:s*0x7FFF}
@@ -179,7 +182,7 @@ var Mic=(function(){
 async function google(t,from,to){var c=new AbortController(),k=setTimeout(function(){c.abort()},8000);try{var r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+from+'&tl='+to+'&dt=t&q='+encodeURIComponent(t),{signal:c.signal}),j=await r.json();return j[0].map(function(x){return x[0]||''}).join('').trim()}finally{clearTimeout(k)}}
 function busy(t){var c=el('div',null,'card');c.append(el('div',t||'กำลังคิด…','kind'));c.setAttribute('role','status');app.replaceChildren(c)}
 /* two suggestions start together: Google answers in about a second, the better model a little later */
-function ask(task,o,ms){return post('/book/ask',Object.assign({task:task},o),ms||30000).then(function(j){return j.ok?j:null}).catch(function(){return null})}
+function ask(task,o,ms){var t0=Date.now();return post('/book/ask',Object.assign({task:task},o),ms||30000).then(function(j){return j.ok?j:null}).catch(function(){return null}).then(function(j){count(j?'aiOk':'aiFail');if(j)count('aiMs',Date.now()-t0);return j})}
 function quick(th,hint){return google(hint||th,'th','en').then(async function(en){return en?{en:en,back:await google(en,'en','th').catch(function(){return ''}),alts:[],g:1}:null}).catch(function(){return null})}
 /* she types or says something; resolves with the text and, if the microphone was used, what was heard first */
 function write(title,sub,value,pre){return new Promise(function(done){
@@ -222,9 +225,11 @@ function lateFor(id){return function(m,mine){var x=B.items[id];if(!x||x.type!=='
 function fresh(c){var x=B.items[c.id];return x&&x.type==='card'?Object.assign(c,{why:x.d.why||c.why,enq:x.d.enq||c.enq}):c}
 /* say it until it was heard right twice, four tries at most */
 async function practise(c){
-  var ok=0;for(var i=0;i<4&&ok<2;i++){
-    var r=await Mic.hear(i?(i===1&&ok===1?'อีกครั้งหนึ่ง':'อีกครั้ง พูดตามปกติ'):'พูดคำนี้',c.th);if(r.v==='stop'){put(c.id,'card',fresh(c));return 'stop'}if(r.v==='skip')break;
-    c.said=(c.said||0)+1;if(!r.h){c.none=(c.none||0)+1;continue}if(thaiNorm(r.h)===thaiNorm(c.th))ok++;addHeard(c,r.h);
+  var ok=0,missed=false;for(var i=0;i<4&&ok<2;i++){
+    /* how far along she is, and that being asked again is not her mistake */
+    var x=el('div');x.style.cssText='display:flex;flex-direction:column;gap:6px;align-items:center';var dots=el('div',(ok?'●':'○')+' ○');dots.style.cssText='font-size:26px;letter-spacing:6px;color:#1f7a73;line-height:1';dots.setAttribute('aria-hidden','true');x.append(dots,el('p','แอปฟังถูกแล้ว '+ok+' จาก 2 ครั้ง'),el('p',missed?'คุณพูดถูกแล้ว แอปกำลังเรียนรู้เสียงของคุณ':i?'':'พูดตามปกติ แอปจะฟังคำนี้ 2 ครั้ง','kind'));
+    var r=await Mic.hear(i?(missed?'ขออีกครั้งนะ':'อีกครั้งหนึ่ง'):'พูดคำนี้',c.th,x);if(r.v==='stop'){put(c.id,'card',fresh(c));return 'stop'}if(r.v==='skip')break;
+    var hit=!!r.h&&thaiNorm(r.h)===thaiNorm(c.th);if(!c.said)c.first=hit?1:0;c.said=(c.said||0)+1;missed=!hit;if(!r.h){c.none=(c.none||0)+1;continue}if(hit)ok++;addHeard(c,r.h);
   }
   put(c.id,'card',fresh(c));return 'ok';
 }
@@ -306,7 +311,7 @@ async function boot(){
   if(!B.token){app.replaceChildren(el('h1','เปิดจากลิงก์ที่เพื่อนส่งให้'),el('p','หน้านี้ใช้ได้เมื่อเปิดจากลิงก์ส่วนตัวของคุณ'));var e=el('p','For the app’s owner: make her link in the app under Settings → Her phrases.','kind');e.lang='en';app.append(e);return}
   try{READY=await (await fetch('chatlink-cards.json',{cache:'no-cache'})).json();localStorage.setItem('cl_cards',JSON.stringify(READY))}catch(e){try{READY=JSON.parse(localStorage.getItem('cl_cards'))||READY}catch(x){}}
   if(!B.hello){var h=await panel({word:'สวัสดีค่ะ',body:[el('p','หน้านี้ช่วยสอนแอปแปลภาษาให้เข้าใจคุณ คำที่คุณสอน แอปของเพื่อนคุณจะใช้ได้ทันที'),el('p','เวลาคุณพูด เสียงจะถูกส่งไปแปลงเป็นข้อความ คลิปเสียงสั้นๆ จะเก็บไว้เฉพาะตอนที่มีคนกดแจ้งว่าแปลผิด และจะลบเมื่อคุณแก้เสร็จ')],buttons:[['เริ่มเลย','go','main']],stop:false});if(h){B.hello=1;keep()}}
-  await Promise.race([sync(),new Promise(function(k){setTimeout(k,4000)})]);home();
+  count('opens');await Promise.race([sync(),new Promise(function(k){setTimeout(k,4000)})]);home();
 }
 document.addEventListener('visibilitychange',function(){if(document.hidden)Mic.stop();else sync()});window.addEventListener('online',function(){sync()});
 boot();
