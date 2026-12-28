@@ -2407,7 +2407,7 @@ function dgLangParam(room) {
     var candidateTxn={south:null,north:null},compAnchor={south:null,north:null};
     var pendingConversion={south:null,north:null},undoEdit={south:null,north:null};
     var predictionTxn={south:null,north:null};
-    var CHAT_BUILD='chatlink-next-r47';
+    var CHAT_BUILD='chatlink-next-r48';
     /* ===== usage log: one small row per event (room name, language pair, side, typed or spoken, worked or not). Never the words. Sent in the background; kept on the phone while offline. ===== */
     window.clUsage=(function(){
         var QK='cl_usage_q',sending=false,timer=null;
@@ -3574,7 +3574,7 @@ var portal=(function(){
   var sent=BOOK.out.slice(0,150).map(function(i){return BOOK.items[i]}).filter(Boolean).map(function(x){return {id:x.id,type:x.type,at:x.at,d:x.d}});
   return bookBusy=bookPost('/book/sync',{since:BOOK.rev,items:sent}).then(function(j){
    if(!j.ok){if(j.status===401)BOOK.cut=1;return false}BOOK.cut=0;BOOK.out=BOOK.out.filter(function(i){var s=sent.filter(function(x){return x.id===i})[0];return !(s&&BOOK.items[i]&&BOOK.items[i].at===s.at)});
-   j.items.forEach(function(x){var o=BOOK.items[x.id];if(!o||x.at>=o.at)BOOK.items[x.id]=x});BOOK.rev=j.rev;BOOK.name=j.name;BOOK.paired=j.paired;BOOK.ai=j.ai;if(j.items.length||sent.length)bookKeep();return true;
+   j.items.forEach(function(x){var o=BOOK.items[x.id];if(!o||x.at>=o.at)BOOK.items[x.id]=x});BOOK.rev=j.rev;BOOK.name=j.name;BOOK.paired=j.paired;BOOK.ai=j.ai;if(j.items.length||sent.length)bookKeep();try{bookLog()}catch(e){}return true;
   }).catch(function(){return false}).then(function(ok){bookBusy=null;return ok});
  }
  function bookPut(id,type,d){var o=BOOK.items[id],c=Object.assign({},d);delete c.id;BOOK.items[id]={id:id,type:type,at:Math.max(Date.now(),o?o.at+1:0),d:c};if(BOOK.out.indexOf(id)<0)BOOK.out.push(id);bookKeep();bookSync()}
@@ -3598,6 +3598,16 @@ var portal=(function(){
   if(BOOK.token!==j.token){BOOK={token:j.token,rev:0,items:BOOK.token?{}:BOOK.items,out:BOOK.token?[]:BOOK.out}}BOOK.name=j.name;BOOK.paired=j.paired;BOOK.ai=j.ai;BOOK.model=j.model;bookKeep();bookStart();return j;
  }
  function bookCards(){return Object.keys(BOOK.items).map(function(k){return BOOK.items[k]}).filter(function(x){return x.type==='card'})}
+ /* how her training is going, for the device log: numbers only, no words, names or recordings. Written when something changed, from this phone. */
+ function bookStats(){
+  var s={ok:0,own:0,his:0,say:0,said:0,right:0,first:0,firstOk:0,none:0,missed2:0,same:0,learned:0,skipped:0,waiting:0,fix:0,fixed:0,voice:0},h=BOOK.items.stats&&BOOK.items.stats.d||{};
+  bookCards().forEach(function(x){var d=x.d,m=Object.keys(d.heard||{}).map(function(k){return d.heard[k]}),n=m.reduce(function(a,b){return a+b},0);
+   if(d.st==='ok'){s.ok++;if(d.by==='her')s.own++;else if(d.hear)s.his++;else s.say++}if(d.st==='wait')s.waiting++;if(d.later&&d.st==='new')s.skipped++;
+   s.said+=d.said||0;s.right+=d.good||0;s.none+=d.none||0;if(d.first!=null){s.first++;s.firstOk+=d.first}if(n>=2){s.missed2++;if(m.some(function(v){return v>=2}))s.same++}});
+  var tb=bookTb();s.learned=tb?Object.keys(tb.fix).length:0;bookFlags('words').forEach(function(x){s[x.d.st==='open'?'fix':'fixed']++});s.voice=bookFlags('voice').length;
+  ['opens','drops','errors','aiOk','aiFail'].forEach(function(k){s[k]=Number(h[k])||0});s.aiAvgMs=h.aiOk?Math.round((Number(h.aiMs)||0)/h.aiOk):0;s.page=String(h.v||'').replace(/[^a-z0-9-]/g,'').slice(0,30);s.paired=!!BOOK.paired;return s;
+ }
+ var bookLogged='';function bookLog(){var s=bookStats(),k=JSON.stringify(s);if(k===bookLogged)return;bookLogged=k;log('book_stats',s,'info')}
  function bookFlags(kind){return Object.keys(BOOK.items).map(function(k){return BOOK.items[k]}).filter(function(x){return x.type==='flag'&&x.d.kind===kind})}
  async function bookSettings(){
   if(window.clIsGuest())return list();view='hers';clearError();$('cl-heading').textContent='Device settings';var f=node('div');$('cl-body').replaceChildren(settingsTabs('hers'),f);
@@ -3631,7 +3641,7 @@ var portal=(function(){
   sug.forEach(function(x){var d=node('div',null,'cl-keysync'),h=node('p',x.d.en+' · '+x.d.th,'cl-field');d.appendChild(h);var g=chips(d,'Tap the ones you also say.',x.d.enq);d.appendChild(button('Save',function(){bookPut(x.id,'card',Object.assign({},x.d,{ens:(x.d.ens||[]).concat(g()),enq:[]}));return bookSettings()}));f.appendChild(d)});
   /* state */
   var fl=bookFlags('words').filter(function(x){return x.d.st==='open'}).length,vo=bookFlags('voice'),learnt=ok.reduce(function(n,x){return n+Object.keys(x.d.heard||{}).filter(function(h){return x.d.heard[h]>=2}).length},0);
-  f.appendChild(node('p','How it is going','cl-field'));f.appendChild(node('p',ok.length+' phrases in use, '+ok.filter(function(x){return x.d.by==='her'}).length+' of them her own. '+learnt+' of the app’s own mistakes learned. '+fl+' flagged lines wait for her.'+(BOOK.ai?'':' No AI key was found, so suggestions come from Google. Add a Venice key under AI keys, then come back here.'),'cl-note'));
+  var bs=bookStats();f.appendChild(node('p','How it is going','cl-field'));if(bs.first)f.appendChild(node('p','Heard right the first time: '+bs.firstOk+' of '+bs.first+' words she said. Same mistake repeated: '+bs.same+' of '+bs.missed2+' words it missed twice or more.','cl-note'));f.appendChild(node('p',ok.length+' phrases in use, '+ok.filter(function(x){return x.d.by==='her'}).length+' of them her own. '+learnt+' of the app’s own mistakes learned. '+fl+' flagged lines wait for her.'+(BOOK.ai?'':' No AI key was found, so suggestions come from Google. Add a Venice key under AI keys, then come back here.'),'cl-note'));
   if(vo.length){f.appendChild(node('p','Sounds wrong ('+vo.length+(vo.length<15?', we look for the cause at 15':', enough to look for the cause')+')','cl-field'));vo.sort(function(a,b){return b.at-a.at}).slice(0,30).forEach(function(x){var r=node('div',null,'cl-guest-row');r.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0';var l=node('span',x.d.text+' · '+(x.d.why||'no reason given'));l.style.flex='1';r.append(l,button('Play',function(){speakText(x.d.text,x.d.lang)}));f.appendChild(r)});
    f.appendChild(button('Export voice problems',function(){give('voice-problems',{format:'chatlink-voice-flags',at:new Date().toISOString(),flags:vo.map(function(x){return x.d})})}))}
   function give(n,o){var a=node('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download=n+'-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},4000)}
