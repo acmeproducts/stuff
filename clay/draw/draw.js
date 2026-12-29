@@ -9,6 +9,7 @@ import { encode, decode, simplify, sceneCode } from './recipe.js';
 import { mend, colourIn, blob } from './mend.js';
 import { SKETCHES } from './sketches.js';
 import { stickerBox } from './stickers.js';
+import { saves } from './saves.js';
 import { thup, plop, squeak, soundOn, setSound } from './sound.js';
 
 const $ = (s) => document.querySelector(s), doc = document.documentElement;
@@ -136,7 +137,7 @@ const waiting = (p) => beings.findLast((b) => {
 const asItStands = (b) => { const dx = b.d.origin[0] - b.born[0], dy = b.life.at[1] - b.born[1]; return b.fresh.map((l) => ({ ...l, points: l.points.map(([x, y]) => [x + dx, y + dy]) })); };
 function backToPaper(b, line) {
   const lines = asItStands(b); if (![...lines, ...mend(lines)].some((l) => near(l, line))) return;
-  pace = 1900; sheet.push(...lines); for (const l of lines) { l.fill = l.closed ? 0.85 : 0; inked.add(l); } history = history.filter((h) => h.b !== b); leave(b);
+  pace = 1900; sheet.push(...lines); for (const l of lines) { l.fill = l.closed ? 0.85 : 0; inked.add(l); } history = history.filter((h) => h.b !== b); leave(b); if (now) { states.length = now--; }
 }
 
 // Whose is this line? A creature's, if it is no bigger than the creature and one of its ends is in the clay or almost
@@ -272,14 +273,6 @@ function drawn(raw, name = color, on = null, held = null) {
   }
   const l = { points: line, color: name, closed: kit.isClosed(line) }; if (sheet.length && sheet.every((o) => apart(o, l))) rise(); sheet.push(l); inked.add(l); paint();
   if (sheet.length >= 24) rise(); else rest();
-}
-function undo() {
-  lieDown();
-  if (sheet.length) { busyDrawing(); wipe([sheet.pop()]); plop(); rest(); store(); return; }
-  if (history.at(-1)?.cleared) { const { who, guest } = history.pop().cleared; history = who.map(({ seed, ops }, i) => { const b = birth(ops, { seed, quick: true }); b.guest = guest[i]; return { b, made: true }; }).filter(({ b }) => !b.guest); plop(); fit(); store(); refresh(); return; }
-  const last = history.pop(); if (!last || !beings.includes(last.b)) return last && undo();
-  plop(); box.let(); if (last.back) last.back(); else if (last.made) leave(last.b); else { last.b.d.undo(); last.b.ops.pop(); last.b.script = settle(last.b, null, 0); }
-  if (beings.length) fit(); store(); refresh();
 }
 
 // ---- the hand
@@ -433,15 +426,54 @@ function choose(name, quietly) { color = name; if (!quietly) { box.tint(name); c
 for (const name of Object.keys(COLORS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); b.onclick = () => { begin(); choose(name); }; lumps.append(b); }
 lumps.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...lumps.children], b = all[(all.findIndex((q) => q.dataset.color === color) + d + all.length) % all.length]; b.focus(); b.click(); });
 $('#undo').onclick = undo;
+$('#redo').onclick = redo;
+
+// ---- undo, redo and saves: every change leaves a snapshot of the table, and going back or forward rebuilds from it
+const mySaves = saves('clay.saves');
+let openId = sessionStorage.getItem('open') || null;                       // the save being edited
+const snap = () => JSON.stringify({ id: openId, who: beings.map(({ seed, ops, guest }) => ({ seed, ops, guest: Boolean(guest) })) });
+let states = [snap()], now = 0;
+const arrows = () => { $('#undo').disabled = !now && !sheet.length; $('#redo').disabled = now >= states.length - 1; };
+function record() {
+  const s = snap(); if (s !== states[now]) { states.length = now + 1; states.push(s); if (states.length > 200) states.shift(); now = states.length - 1; }
+  arrows();
+}
+function restore(state) {
+  const { id, who } = JSON.parse(state), key = ({ seed, ops }) => JSON.stringify([seed, ops]), here = new Map(beings.map((b) => [key(b), b]));
+  openId = id; box.let();
+  const next = who.map((w) => { const b = here.get(key(w)); here.delete(key(w)); return { w, b }; });
+  for (const b of here.values()) leave(b);
+  for (const n of next) if (!n.b) { n.b = birth(n.w.ops.map((o) => structuredClone(o)), { seed: n.w.seed, quick: true }); makeRoom(n.b, extent(n.b)); }
+  beings.splice(0, beings.length, ...next.map(({ w, b }) => Object.assign(b, { guest: w.guest })));
+  history = beings.filter((b) => !b.guest).map((b) => ({ b, made: true })); fit(); store(true); plop(); refresh();
+}
+function go(by) {
+  if (hand || drawingOne) return; busyDrawing(); if (sheet.length) rise(); sculptOn();
+  if (states[now + by] === undefined) return; now += by; restore(states[now]); arrows();
+}
+function undo() { go(-1); }
+function redo() { go(1); }
+function save() {
+  if (drawingOne) return; busyDrawing(); if (sheet.length) rise(); sculptOn();
+  const who = beings.filter((b) => !b.guest).map(({ seed, ops }) => ({ seed, ops })); if (!who.length) return note('Draw something first.');
+  stage.redraw(); const c = document.createElement('canvas'), k = Math.min(canvas.width, canvas.height); c.width = c.height = 112; c.getContext('2d').drawImage(canvas, (canvas.width - k) / 2, canvas.height - k, k, k, 0, 0, 112, 112);
+  const item = mySaves.put(openId, { who, picture: c.toDataURL('image/jpeg', 0.7) }); if (!item) return note('This browser would not save it.');
+  openId = item.id; sessionStorage.setItem('open', openId); states[now] = snap(); note(`Saved as ${item.name}.`);
+}
+$('#save').onclick = save;
+$('#saves').onclick = () => mySaves.show((s) => { busyDrawing(); lieDown(); sheet.length = 0; inked.clear(); wipe(); begin(); restore(JSON.stringify({ id: s.id, who: s.who.map((w) => ({ ...w, guest: false })) })); record(); sessionStorage.setItem('open', openId); note(`Editing ${s.name}.`); });
 $('#clear').onclick = () => { lieDown(); busyDrawing(); sheet.length = 0; inked.clear(); wipe(); if (!beings.length) return;
-  history = [{ cleared: { who: recipe(), guest: beings.map((b) => Boolean(b.guest)) } }]; for (const b of [...beings]) leave(b); store(); note('A clean sheet. Undo brings them back.'); plop(); if (tall > 3.3) moves.push(dolly(3.3)); refresh(); };
-addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey && !e.target.closest('input, dialog')) { e.preventDefault(); undo(); } });
+  history = []; openId = null; sessionStorage.removeItem('open'); for (const b of [...beings]) leave(b); store(); note('A clean sheet. Undo brings them back.'); plop(); if (tall > 3.3) moves.push(dolly(3.3)); refresh(); };
+addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.target.closest('input, dialog')) return; const k = e.key.toLowerCase(), act = k === 's' ? save : k === 'y' || (k === 'z' && e.shiftKey) ? redo : k === 'z' ? undo : null;
+  if (act) { e.preventDefault(); act(); }
+});
 const soundButton = $('#sound'), nameSound = () => { soundButton.textContent = soundOn() ? 'Mute' : 'Unmute'; };
 soundButton.onclick = () => { setSound(!soundOn()); nameSound(); }; nameSound();
 
 const recipe = () => beings.map(({ seed, ops }) => ({ seed, ops }));
 let keeper = null;                                   // keep.js, once it is here
-const store = () => { const who = recipe(); keeper?.drawnOn(); history.length = min(history.length, 200); window.history.replaceState(null, '', who.length ? '#' + encode(who) : location.pathname + location.search); sessionStorage.setItem('mine', location.hash); $('#keep').disabled = !who.length; $('#clear').disabled = !who.length; $('#undo').disabled = !history.length; tell(); };
+const store = (restoring) => { if (!restoring) record(); const who = recipe(); keeper?.drawnOn(); history.length = min(history.length, 200); window.history.replaceState(null, '', who.length ? '#' + encode(who) : location.pathname + location.search); sessionStorage.setItem('mine', location.hash); $('#keep').disabled = !who.length; $('#clear').disabled = !who.length; arrows(); tell(); };
 const HINTS = ['Your turn. Draw anything.', 'Pull its head. Poke its tummy.', 'Give it legs, or draw it a friend.', ''];
 let noting = 0; const note = (t) => { clearTimeout(noting); $('#hint').textContent = t; say(t); noting = setTimeout(() => { noting = 0; tell(); }, 6000); };
 // Who leads the film: the last one drawn, unless it is a small thing beside somebody big. A link keeps the order it was sent with.
@@ -495,7 +527,7 @@ const cat = () => { const wide = canvas.clientWidth > canvas.clientHeight, x = w
 size(); choose(color, true);
 const [drawnBy, place, words] = location.hash.slice(1).split('.'), shared = decode(drawnBy), given = shared && place && { place, words: decodeURIComponent(words ?? '') };
 if (shared) { shared.forEach((w) => birth(w.ops, { seed: w.seed, quick: true })); fit(); begin(); store(); for (const b of beings) b.life.play('wave'); if (sessionStorage.getItem('mine') !== location.hash) note('Somebody made this for you. Draw one back.'); }
-else Promise.race([$('#sketch path').getAnimations?.()[0]?.finished, new Promise((r) => setTimeout(r, 1600))]).then(() => { if ($('#sketch') && !recipe().some((w) => w.seed === 46)) { birth([{ stroke: simplify(cat(), 0.004), color: 'tomato' }], { seed: 46 }).guest = true; $('#keep').disabled = false; if (!chosen) choose('sky', true); } });
+else Promise.race([$('#sketch path').getAnimations?.()[0]?.finished, new Promise((r) => setTimeout(r, 1600))]).then(() => { if ($('#sketch') && !recipe().some((w) => w.seed === 46)) { birth([{ stroke: simplify(cat(), 0.004), color: 'tomato' }], { seed: 46 }).guest = true; if (!now) states = [snap()]; $('#keep').disabled = false; if (!chosen) choose('sky', true); } });
 layPalette(); doc.classList.add('live'); sessionStorage.removeItem('again'); tell(); if (calm.matches) { for (const b of beings) b.life.step(); refresh(); }
 addEventListener('hashchange', () => { sculptOn(); const w = decode(location.hash.slice(1).split('.')[0]); if (w) { [...beings].forEach(leave); w.forEach((q) => birth(q.ops, { seed: q.seed, quick: true })); refresh(); } });
 

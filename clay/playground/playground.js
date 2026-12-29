@@ -12,6 +12,7 @@ import {
   HighlightStyle, syntaxHighlighting, setDiagnostics, tags as t,
 } from './vendor/codemirror.js';
 import { pack, unpack } from './link.js';
+import { saves } from '../draw/saves.js';
 
 const $ = (id) => document.getElementById(id);
 const EXAMPLES = ['bunny', 'starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'clay-letters', 'doodle'];
@@ -87,7 +88,7 @@ let timer = 0, draftTimer = 0;
 const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 1000); };
 const runKeys = keymap.of([
   { key: 'Mod-Enter', run: () => { run(); return true; } },
-  { key: 'Mod-s', run: () => { run(); return true; } },
+  { key: 'Mod-s', run: () => { keepScene(); return true; } },
   indentWithTab,
 ]);
 
@@ -346,8 +347,22 @@ $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen(
 // Top bar.
 
 $('run').onclick = run;
+// Undo and redo are the editor's own history; the buttons press its keys.
+const press = (key, shiftKey = false) => { view.focus(); view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, keyCode: key.toUpperCase().charCodeAt(0), shiftKey, ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true })); };
+const redo = () => (mac ? press('z', true) : press('y'));
+$('undo').onclick = () => { press('z'); if (!doc()) redo(); };                 // never back past the scene being loaded
+$('redo').onclick = redo;
+const mySaves = saves('clay.scenes');
+let openId = store.get('open');
+function keepScene() {
+  const item = mySaves.put(openId, { code: doc() });
+  if (!item) return toast('This browser would not save it.');
+  openId = item.id; store.set('open', openId); toast(`Saved as ${item.name}.`);
+}
+$('save').onclick = keepScene;
+$('saves').onclick = () => mySaves.show((s) => { openId = s.id; store.set('open', openId); load(s.code); store.set('draft', s.code); run(); });
 addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 's')) { e.preventDefault(); run(); }
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 's') && !e.defaultPrevented) { e.preventDefault(); if (e.key === 's') keepScene(); else run(); }
 });
 
 $('example').onchange = async () => {
@@ -357,7 +372,7 @@ $('example').onchange = async () => {
     $('example').value = '';
     return;
   }
-  try { load(await example(name)); run(); } catch (err) { toast(err.message); }
+  try { load(await example(name)); openId = ''; store.set('open', ''); run(); } catch (err) { toast(err.message); }
 };
 
 $('page').onclick = async () => {

@@ -7,3 +7,8 @@ Built from https://github.com/fournarin/claymation v1.5.0, commit b53a567, MIT l
 - Owner asked: a design studio in the clay folder, from the claymation repo.
 - Change: its site build, trimmed to the drawing studio and the playground.
 - Before/after: no studio before; after, draw -> Keep and the playground load with no errors in Chromium, desktop and phone size (software graphics, not a real device).
+
+## Plan record 2
+- Owner asked: "I want a save, edit, undo, redo to be standard functionality".
+- Change: Save / My saves (edit, rename, delete) / Undo / Redo in the drawing studio and playground. Undo now rebuilds from snapshots. Saves stay in that browser only.
+- Before/after: undo only, nothing saved; after, undo/redo/clear/save/reopen/rename pass in Chromium at desktop and phone size (software graphics, not a real device).
