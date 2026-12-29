@@ -12,3 +12,8 @@ Built from https://github.com/fournarin/claymation v1.5.0, commit b53a567, MIT l
 - Owner asked: "I want a save, edit, undo, redo to be standard functionality".
 - Change: Save / My saves (edit, rename, delete) / Undo / Redo in the drawing studio and playground. Undo now rebuilds from snapshots. Saves stay in that browser only.
 - Before/after: undo only, nothing saved; after, undo/redo/clear/save/reopen/rename pass in Chromium at desktop and phone size (software graphics, not a real device).
+
+## Plan record 3
+- Owner asked: how to keep saves as a library and create scenes from it.
+- Change: "Add to scene" in My saves (drawing studio). The combined scene saves as a new item; up to 7 creatures.
+- Before/after: a save could only be reopened; after, saves can be combined (checked in Chromium, desktop and phone size, software graphics).

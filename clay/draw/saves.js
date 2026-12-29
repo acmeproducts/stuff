@@ -11,7 +11,7 @@ export function saves(key) {
       const item = { id: old?.id ?? `${Date.now()}`, name: old?.name ?? `Save ${1 + all.reduce((n, s) => Math.max(n, +s.name.match(/^Save (\d+)$/)?.[1] || 0), 0)}`, ...data };
       return write([item, ...all.filter((s) => s.id !== item.id)]) ? item : null;
     },
-    show(open) {
+    show(open, add) {
       const box = el('dialog', '', 'width:min(440px,92vw);height:fit-content;max-height:80vh;margin:auto;padding:16px;border:0;border-radius:14px;background:#fbf5ea;color:#2b2422;overflow:auto;font-family:sans-serif');
       const draw = () => {
         const all = read(); box.replaceChildren(el('h2', 'My saves', 'margin:0 0 12px;font:800 22px sans-serif'));
@@ -19,7 +19,7 @@ export function saves(key) {
         for (const s of all) {
           const row = el('div', '', 'display:flex;gap:8px;align-items:center;margin-bottom:8px');
           if (s.picture) { const i = el('img', '', 'width:56px;height:56px;object-fit:cover;border-radius:8px'); i.src = s.picture; i.alt = ''; row.append(i); }
-          row.append(el('b', s.name, 'flex:1;overflow:hidden;text-overflow:ellipsis'), button('Edit', () => { box.close(); open(s); }),
+          row.style.flexWrap = 'wrap'; row.append(el('b', s.name, 'flex:1 1 calc(100% - 70px);overflow:hidden;text-overflow:ellipsis'), ...(add ? [button('Add to scene', () => { box.close(); add(s); })] : []), button('Edit', () => { box.close(); open(s); }),
             button('Rename', () => { const name = prompt('Name', s.name)?.trim(); if (name) { write(read().map((q) => (q.id === s.id ? { ...q, name } : q))); draw(); } }),
             button('Delete', () => { if (confirm(`Delete ${s.name}?`)) { write(read().filter((q) => q.id !== s.id)); draw(); } }));
           box.append(row);

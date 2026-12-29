@@ -461,7 +461,15 @@ function save() {
   openId = item.id; sessionStorage.setItem('open', openId); states[now] = snap(); note(`Saved as ${item.name}.`);
 }
 $('#save').onclick = save;
-$('#saves').onclick = () => mySaves.show((s) => { busyDrawing(); lieDown(); sheet.length = 0; inked.clear(); wipe(); begin(); restore(JSON.stringify({ id: s.id, who: s.who.map((w) => ({ ...w, guest: false })) })); record(); sessionStorage.setItem('open', openId); note(`Editing ${s.name}.`); });
+// A save is also a library piece: its creatures join whoever is on the table, and the lot saves as a new scene.
+function addSaved(s) {
+  if (hand || drawingOne) return; busyDrawing(); if (sheet.length) rise(); sculptOn(); begin();
+  for (const b of beings.filter((q) => q.guest)) leave(b);
+  if (beings.length + s.who.length > MOST) return note(`A scene holds ${MOST}. Undo one first.`);
+  for (const w of s.who) { const b = birth(structuredClone(w.ops), { seed: anySeed(), quick: true }); makeRoom(b, extent(b)); history.push({ b, made: true }); }
+  openId = null; sessionStorage.removeItem('open'); fit(); store(); plop(); refresh(); note(`Added ${s.name}.`);
+}
+$('#saves').onclick = () => mySaves.show((s) => { busyDrawing(); lieDown(); sheet.length = 0; inked.clear(); wipe(); begin(); restore(JSON.stringify({ id: s.id, who: s.who.map((w) => ({ ...w, guest: false })) })); record(); sessionStorage.setItem('open', openId); note(`Editing ${s.name}.`); }, addSaved);
 $('#clear').onclick = () => { lieDown(); busyDrawing(); sheet.length = 0; inked.clear(); wipe(); if (!beings.length) return;
   history = []; openId = null; sessionStorage.removeItem('open'); for (const b of [...beings]) leave(b); store(); note('A clean sheet. Undo brings them back.'); plop(); if (tall > 3.3) moves.push(dolly(3.3)); refresh(); };
 addEventListener('keydown', (e) => {
