@@ -17,3 +17,8 @@ Built from https://github.com/fournarin/claymation v1.5.0, commit b53a567, MIT l
 - Owner asked: how to keep saves as a library and create scenes from it.
 - Change: "Add to scene" in My saves (drawing studio). The combined scene saves as a new item; up to 7 creatures.
 - Before/after: a save could only be reopened; after, saves can be combined (checked in Chromium, desktop and phone size, software graphics).
+
+## Plan record 4
+- Owner asked: describe what you want in a modal and have it drawn.
+- Change: "Type it" (or Enter). A Venice model plans the lines, using the key already saved on this site or one typed once. Playground now asks before running code from a link, because that code could read saved keys.
+- Before/after: hand drawing only; after, described creatures appear (checked with a stand-in Venice reply; not yet with the real service).

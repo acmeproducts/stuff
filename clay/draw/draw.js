@@ -10,6 +10,7 @@ import { mend, colourIn, blob } from './mend.js';
 import { SKETCHES } from './sketches.js';
 import { stickerBox } from './stickers.js';
 import { saves } from './saves.js';
+import { describe } from './describe.js';
 import { thup, plop, squeak, soundOn, setSound } from './sound.js';
 
 const $ = (s) => document.querySelector(s), doc = document.documentElement;
@@ -469,6 +470,29 @@ function addSaved(s) {
   for (const w of s.who) { const b = birth(structuredClone(w.ops), { seed: anySeed(), quick: true }); makeRoom(b, extent(b)); history.push({ b, made: true }); }
   openId = null; sessionStorage.removeItem('open'); fit(); store(); plop(); refresh(); note(`Added ${s.name}.`);
 }
+// ---- "Type it": planned creatures, each a list of lines in a 100 by 100 box, go straight to clay as one step
+const SIZES = { tiny: 0.5, small: 0.7, medium: 1.15, big: 1.5 };
+function make(creatures) {
+  if (hand || drawingOne) return 'Finish your drawing first.';
+  const fine = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]), bound = (v) => min(120, max(-20, v));
+  const cast = (Array.isArray(creatures) ? creatures : []).map((c) => ({ h: SIZES[c?.size] ?? SIZES.medium, stickers: Array.isArray(c?.stickers) ? c.stickers : [],
+    lines: (Array.isArray(c?.lines) ? c.lines : []).slice(0, 9).map((l) => ({ color: Object.hasOwn(COLORS, l?.color) ? l.color : color, points: (Array.isArray(l?.points) ? l.points : []).filter(fine).slice(0, 80).map(([x, y]) => [bound(x), bound(y)]) })).filter((l) => l.points.length > 1) }))
+    .filter((c) => c.lines[0]?.points.length > 2).slice(0, MOST);
+  if (!cast.length) return 'That did not come out as a drawing. Try again.';
+  busyDrawing(); if (sheet.length) rise(); sculptOn(); begin();
+  for (const b of beings.filter((q) => q.guest)) leave(b);
+  if (beings.length + cast.length > MOST) return `A scene holds ${MOST}. Press Clear or Undo first.`;
+  const wide = cast.reduce((s, c) => s + c.h, 0); let x = room(wide) - wide / 2;
+  for (const c of cast) {
+    const [body, ...rest] = c.lines.map((l) => ({ color: l.color, points: simplify(lineOf(l.points, x + c.h / 2, c.h)) })), [x0, y0, x1] = spanOf(body.points), o = [(x0 + x1) / 2, y0];
+    const b = birth([{ stroke: body.points, color: body.color }, ...rest.map((l) => ({ stroke: l.points.map(([u, v]) => [u - o[0], v - o[1]]), color: l.color }))], { quick: true });
+    for (const name of c.stickers.filter((n) => Object.hasOwn(kit.STICKERS, n)).slice(0, 4)) { const fit = kit.fitting(b.d, name), op = { sticker: name, at: fit.at, size: fit.size, turn: fit.turn }; perform(b.d, op).op = op; b.ops.push(op); }
+    b.d.pose(); makeRoom(b, extent(b)); history.push({ b, made: true }); x += c.h;
+  }
+  fit(); store(); plop(); refresh(); say('Drawn');
+}
+$('#type').onclick = () => describe(make);
+addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === document.body && !document.querySelector('dialog[open]')) { e.preventDefault(); describe(make); } });
 $('#saves').onclick = () => mySaves.show((s) => { busyDrawing(); lieDown(); sheet.length = 0; inked.clear(); wipe(); begin(); restore(JSON.stringify({ id: s.id, who: s.who.map((w) => ({ ...w, guest: false })) })); record(); sessionStorage.setItem('open', openId); note(`Editing ${s.name}.`); }, addSaved);
 $('#clear').onclick = () => { lieDown(); busyDrawing(); sheet.length = 0; inked.clear(); wipe(); if (!beings.length) return;
   history = []; openId = null; sessionStorage.removeItem('open'); for (const b of [...beings]) leave(b); store(); note('A clean sheet. Undo brings them back.'); plop(); if (tall > 3.3) moves.push(dolly(3.3)); refresh(); };

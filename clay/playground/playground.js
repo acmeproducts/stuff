@@ -42,7 +42,9 @@ async function fromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const view = { light: h.get('light') || '', orbit: h.has('orbit') };
   try {
-    if (h.get('code')) return { ...view, code: await unpack(h.get('code')) };
+    // Code in a link runs as this site and could read what its pages keep, API keys included: ask first.
+    if (h.get('code') && !confirm('This link carries code. It can read keys saved by this site. Run it only if you trust who sent it.')) history.replaceState(null, '', location.pathname);
+    else if (h.get('code')) return { ...view, code: await unpack(h.get('code')) };
     if (EXAMPLES.includes(h.get('example'))) return { ...view, code: await example(h.get('example')) };
   } catch (err) {
     toast('That link did not open: ' + err.message);
