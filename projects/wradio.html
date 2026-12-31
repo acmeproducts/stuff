@@ -192,7 +192,7 @@
   window.addEventListener("error",e=>dbg("JS-ERROR "+(e.message||"")));
   window.addEventListener("unhandledrejection",e=>dbg("PROMISE-ERROR "+String(e.reason&&e.reason.message||e.reason).slice(0,120)));
   window.addEventListener("pagehide",()=>{ try{ if(outQ.length) navigator.sendBeacon("https://wradio-pair.myacctfortracking.workers.dev/log",new Blob([JSON.stringify({lines:outQ.splice(0,40)})],{type:"text/plain"})); }catch(e){} });
-  lss("wradio_probe",Date.now()); const BUILD="w12"; $("ver").textContent=BUILD;
+  lss("wradio_probe",Date.now()); const BUILD="w13"; $("ver").textContent=BUILD;
   dbg("page load "+BUILD+" "+innerWidth+"x"+innerHeight+" storage "+storeMode);
   // pick up a newer build without relying on the browser's cache
   (async()=>{ try{ if(!/^https?:/.test(location.protocol)||new URLSearchParams(location.search).get("code")) return; const t=await (await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"})).text(); const m=t.match(/const BUILD="(w\d+)"/);
@@ -263,7 +263,8 @@
   function playStation(i,k,quiet){
     const st=STATIONS[i]; if(!st) return; k=k||0; if(!st.urls[k]){ if(netIsDown) return; if(navigator.onLine===false||Date.now()-netGoodAt<20000){ netDown("stream error"); return; } toast(st.name+" is unavailable"); playing=false; ui(); return; }
     stopSpotify(); src="radio"; liveIdx=i; nowName=st.name; dropHls(); const url=st.urls[k];
-    if(/\.m3u8(\?|$)/.test(url)&&window.Hls&&Hls.isSupported()){ hls=new Hls(); hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal){ dropHls(); playStation(i,k+1,quiet); } }); hls.loadSource(url); hls.attachMedia(audio); }
+    const nativeHls=!!audio.canPlayType("application/vnd.apple.mpegurl"); if(/\.m3u8(\?|$)/.test(url)) dbg("hls "+(nativeHls?"native player":"script player"));
+    if(/\.m3u8(\?|$)/.test(url)&&!nativeHls&&window.Hls&&Hls.isSupported()){ hls=new Hls(); hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal){ dropHls(); playStation(i,k+1,quiet); } }); hls.loadSource(url); hls.attachMedia(audio); }
     else audio.src=url;
     audio.onerror=()=>{ if(src==="radio"&&liveIdx===i){ dbg("stream error "+st.name+" #"+k); playStation(i,k+1,quiet); } };
     loadT=Date.now(); cut=false;
