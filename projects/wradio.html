@@ -192,7 +192,7 @@
   window.addEventListener("error",e=>dbg("JS-ERROR "+(e.message||"")));
   window.addEventListener("unhandledrejection",e=>dbg("PROMISE-ERROR "+String(e.reason&&e.reason.message||e.reason).slice(0,120)));
   window.addEventListener("pagehide",()=>{ try{ if(outQ.length) navigator.sendBeacon("https://wradio-pair.myacctfortracking.workers.dev/log",new Blob([JSON.stringify({lines:outQ.splice(0,40)})],{type:"text/plain"})); }catch(e){} });
-  lss("wradio_probe",Date.now()); const BUILD="w11"; $("ver").textContent=BUILD;
+  lss("wradio_probe",Date.now()); const BUILD="w12"; $("ver").textContent=BUILD;
   dbg("page load "+BUILD+" "+innerWidth+"x"+innerHeight+" storage "+storeMode);
   // pick up a newer build without relying on the browser's cache
   (async()=>{ try{ if(!/^https?:/.test(location.protocol)||new URLSearchParams(location.search).get("code")) return; const t=await (await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"})).text(); const m=t.match(/const BUILD="(w\d+)"/);
@@ -238,11 +238,13 @@
 
   function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),2800); }
   // keep the screen awake while the radio plays: this watch stops the browser's audio when the screen sleeps
-  let wake=null, wakeState="not tried";
+  let wake=null, wakeState="not tried", wakeAsks=[];
   async function syncWake(){
     const want=playing&&src==="radio"&&!document.hidden;
     if(want&&!wake){ if(!("wakeLock" in navigator)){ if(wakeState!=="unsupported"){ wakeState="unsupported"; dbg("wake lock unsupported"); } return; }
-      try{ wake=await navigator.wakeLock.request("screen"); wakeState="held"; dbg("wake lock held"); wake.addEventListener("release",()=>{ wake=null; if(wakeState==="held"){ wakeState="released"; dbg("wake lock released by the system"); } }); }
+      try{ wake=await navigator.wakeLock.request("screen"); wakeState="held"; dbg("wake lock held"); wake.addEventListener("release",()=>{ wake=null; if(wakeState==="held"){ wakeState="released"; dbg("wake lock released by the system (page "+(document.hidden?"hidden":"visible")+")");
+          // the watch takes the lock back after a few seconds: ask again while the page is still on screen, a few times a minute at most
+          const n=Date.now(); wakeAsks=wakeAsks.filter(t=>n-t<60000); if(!document.hidden&&wakeAsks.length<6){ wakeAsks.push(n); setTimeout(syncWake,400); } } }); }
       catch(e){ wakeState="refused: "+(e&&e.name); dbg("wake lock "+wakeState); } }
     else if(!want&&wake){ const w=wake; wake=null; wakeState="off"; try{ await w.release(); }catch(e){} }
   }
