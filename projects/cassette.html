@@ -419,10 +419,25 @@
     LOG.push(ts+" "+ev+(data===undefined?"":" "+(typeof data==="string"?data:JSON.stringify(data))).slice(0,300));
     while(LOG.length>250) LOG.shift();
     try{ localStorage.setItem(LOGKEY,JSON.stringify(LOG)); }catch(e){}
+    relay(ev,data);
   }
+  // diagnostics also go to the owner's relay so problems can be read without copying the log by hand.
+  // Only technical events are sent: no song or playlist names, no search words, no sign-in data.
+  const RDEV="C"+Math.random().toString(36).slice(2,5); let rQ=[], rT=0;
+  const RFULL=/^(state|audio:|net|viz|storage|fullscreen|page:|play-key|JS-ERROR|PROMISE-ERROR|--- page load|spotify-api|spotify-sdk|spotify-token|spotify-app-launch|spotify-retry|mute|skip|chip-step|hls|stream-alt|radio-tap|spotify$)/, RNAME=/^(spotify-play|spotify-login|spotify-controller|playlists|embed|stop-embed|play-fail)/;
+  function relay(ev,data){ let line="";
+    if(RFULL.test(ev)) line=ev+(data===undefined?"":" "+(typeof data==="string"?data:JSON.stringify(data)));
+    else if(RNAME.test(ev)) line=ev+(ev==="spotify-play"&&data&&data.s?" "+data.s.type:"");
+    else return;
+    rQ.push(new Date().toISOString().slice(5,19)+" "+RDEV+" "+line.slice(0,200)); if(rQ.length>200) rQ.shift(); if(!rT) rT=setTimeout(rFlush,1500); }
+  function rFlush(){ rT=0; if(!rQ.length) return; const lines=rQ.splice(0,40); try{ fetch("https://wradio-pair.myacctfortracking.workers.dev/log",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({lines})}).catch(()=>{}); }catch(e){} if(rQ.length) rT=setTimeout(rFlush,1500); }
+  // what the browser does to the page when you leave it
+  document.addEventListener("visibilitychange",()=>lg("page:"+(document.hidden?"hidden":"visible"),{state:typeof state==="string"?state:"",paused:audio.paused}));
+  window.addEventListener("pagehide",e=>{ lg("page:pagehide",{persisted:e.persisted}); try{ if(rQ.length) navigator.sendBeacon("https://wradio-pair.myacctfortracking.workers.dev/log",new Blob([JSON.stringify({lines:rQ.splice(0,40)})],{type:"text/plain"})); }catch(x){} });
+  document.addEventListener("freeze",()=>lg("page:freeze")); document.addEventListener("resume",()=>lg("page:resume"));
   window.addEventListener("error",e=>lg("JS-ERROR",(e.message||"")+" @"+(e.lineno||"")));
   window.addEventListener("unhandledrejection",e=>lg("PROMISE-ERROR",String(e.reason&&e.reason.message||e.reason)));
-  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v10"});
+  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v11"});
   ["loadstart","loadedmetadata","canplay","playing","pause","waiting","stalled","suspend","emptied","abort"].forEach(n=>audio.addEventListener(n,()=>lg("audio:"+n,{src:(audio.currentSrc||audio.src||"").slice(0,90)})));
   audio.addEventListener("error",()=>lg("audio:ERROR",{code:audio.error&&audio.error.code,msg:audio.error&&audio.error.message,src:(audio.src||"").slice(0,120)}));
 
