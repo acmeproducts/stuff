@@ -387,7 +387,7 @@ test('icons are painted with the very first paint of the bubble: the speaker wor
  assert.deepEqual(info[0].off,[false,true],'source column: speaker active (it has words), use inactive until the message exists');
  if(info[1].txt==='…')assert.deepEqual(info[1].off,[true,true],'translation column: both inactive while it has no words yet');
 });
-test('translation calls: only the new part of a growing turn is translated, and the finished message finds the combined translation ready',async({page})=>{
+test('translation calls: only the new part of a growing turn is translated, and a line cut in mid-sentence is translated once more as a whole when it is finished, or keeps the pieces if that fails',async({page})=>{
  const calls=[];await page.route('https://translate.googleapis.com/**',route=>{const q=new URL(route.request().url()).searchParams.get('q');calls.push(q);return route.fulfill({json:[[['EN:'+q,q]]]})});
  await create(page,'Delta','en','ko');
  await page.evaluate(()=>window.clLive('south','first sentence here','',.9));
@@ -397,8 +397,12 @@ test('translation calls: only the new part of a growing turn is translated, and 
  assert.ok(calls.includes('and then the second one'),'only the new part was sent ('+JSON.stringify(calls)+')');
  assert.ok(!calls.includes('first sentence here and then the second one'),'the whole growing text was not sent again');
  const before=calls.length;await send(page,'south','first sentence here and then the second one');await settled(page,1);
- assert.equal(calls.length,before,'the finished message used the combined translation already held: no further call');
- const tr=await page.evaluate(()=>HIST[0].tr);assert.match(tr,/EN:first sentence here/);assert.match(tr,/EN:and then the second one/);
+ assert.equal(calls.length,before+1,'one more call, for the whole line');
+ assert.equal(await page.evaluate(()=>HIST[0].tr),'EN:first sentence here and then the second one');
+ await page.evaluate(()=>window.clLive('south','we could meet','',.9));await page.waitForFunction(()=>/EN:we could meet/.test(document.querySelector('#tx-south .row.cl-live')?.innerText||''),null,{timeout:4000});
+ await page.evaluate(()=>window.clLive('south','we could meet at the station','',.9));await page.waitForFunction(()=>/EN:at the station/.test(document.querySelector('#tx-south .row.cl-live')?.innerText||''),null,{timeout:4000});
+ await page.route('https://translate.googleapis.com/**',r=>r.abort());await page.route('https://api.mymemory.translated.net/**',r=>r.abort());
+ await send(page,'south','we could meet at the station');await settled(page,2);assert.equal(await page.evaluate(()=>HIST[1].tr),'EN:we could meet EN:at the station','translator down: the pieces are kept');
 });
 test('open mode: a low-confidence guess from the other language that finishes first does not become a message while the real speaker is still being heard',async({page})=>{
  await page.evaluate(()=>{localStorage.setItem('tb_dg_key','synthetic-key');localStorage.setItem('chat_test_audio',JSON.stringify({mode:'open',tones:true,resumeMs:300,patience:'short'}))});
@@ -675,4 +679,30 @@ test('hands-free pause: settings hold the phrase and the clap switch',async({pag
  await page.getByLabel(/Clap twice/).selectOption('on');
  await page.getByRole('button',{name:'Save device settings',exact:true}).click();
  assert.deepEqual(await page.evaluate(()=>{const c=audioTurn.cfg();return [c.claps]}),[true]);
+});
+test('short replies come from the list and Thai arrives without gaps: "Okay." posts once as the Thai word, chopped Thai is joined before it is shown and translated',async({page})=>{
+ await openRoom(page,'Said');const asked=[];
+ page.on('request',r=>{const u=new URL(r.url());if(u.hostname==='translate.googleapis.com')asked.push(u.searchParams.get('q'))});
+ const t=page.testSockets,en=t.filter(w=>w.url().includes('language=en-US')).slice(-1)[0],th=t.filter(w=>w.url().includes('language=th')).slice(-1)[0];
+ final(th,'ร ้า น นี้ ดี หรอ ครับ',.98);await page.waitForFunction(()=>HIST.length===1&&HIST[0].status==='complete',null,{timeout:15000});
+ assert.equal(await page.evaluate(()=>HIST[0].text),'ร้านนี้ดีหรอครับ');assert.ok(asked.length&&asked.every(q=>!/[\u0e00-\u0e7f]\s+[\u0e00-\u0e7f]/.test(q)),'the translator never sees the gaps');
+ const n=asked.length;await page.waitForTimeout(2600);
+ final(en,'Okay.',.97);await page.waitForFunction(()=>HIST.length===2&&HIST[1].status==='complete',null,{timeout:15000});
+ assert.equal(await page.evaluate(()=>HIST[1].tr),'โอเค');assert.equal(asked.length,n,'no translator call for a short reply');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+});
+test('Thai service: Settings tests and saves the key, a finished Thai message uses it, and it can be switched off',async({page})=>{
+ const sent=[];await page.route('https://chatlink-runner.myacctfortracking.workers.dev/thai',route=>{const h=route.request().headers();if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});const b=route.request().postDataJSON();sent.push(b);const bad=/wrong/.test(h.authorization);return route.fulfill({status:bad?401:200,headers:{'access-control-allow-origin':'*'},json:bad?{ok:false,error:'x'}:{ok:true,text:'ทดสอบ '+b.text}})});
+ await create(page,'ThaiMt');await menu(page);await page.getByRole('button',{name:/settings/i}).first().click();await page.getByRole('button',{name:/AI keys/i}).or(page.getByRole('tab',{name:/AI keys/i})).first().click();
+ const key=page.getByLabel('ChindaMT API key'),box=page.locator('.cl-keysync',{hasText:'ChindaMT'});
+ await key.fill('wrong-key-1');await box.getByRole('button',{name:'Test & save'}).click();await box.getByText('the key was refused').waitFor();assert.equal(await page.evaluate(()=>localStorage.getItem('cl_thai_mt')),null,'a refused key is not saved');
+ await key.fill('good-key-12');await box.getByRole('button',{name:'Test & save'}).click();await box.getByText('✓ saved').waitFor();
+ if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/thai-settings.png'});
+ await page.locator('#cl-close').click();await send(page,'south','where is the market');await settled(page,1);assert.equal(await page.evaluate(()=>HIST[0].tr),'ทดสอบ where is the market');
+ await page.evaluate(()=>localStorage.setItem('cl_thai_mt',JSON.stringify({key:'good-key-12',on:false})));const n=sent.length;await send(page,'south','where is the museum');await settled(page,2);assert.equal(sent.length,n,'off: not called');
+});
+test('unclear Thai: nothing is posted and both people are asked for a repeat in their own language',async({page})=>{
+ await openRoom(page,'Again');const th=page.testSockets.filter(w=>w.url().includes('language=th')).slice(-1)[0];
+ final(th,'เสียบวา',.65);await page.waitForFunction(()=>document.getElementById('toast').classList.contains('show')&&/say it again/.test(document.getElementById('toast').textContent),null,{timeout:4000});
+ assert.equal(await page.evaluate(()=>HIST.length),0);if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/again.png'});
 });

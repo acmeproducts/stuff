@@ -1173,3 +1173,65 @@ The continuous-listening icon is now a plain sine wave (it had a stray arrow). O
 ## 2026-12-19 — owner: "it stopped and then it wouldn't listen anymore" (build r35)
 - Log 19 Dec 06:51–06:55 (r34): normal for 2 min; last words 06:54:51; about 10 s later the speech service closed both connections (1011, "no audio received") — the microphone engine had stopped delivering sound while the track still looked live. The 5 s check only looked at the track, so nothing noticed. The restart then ran, but every new connection to the speech service hung (no open, 4 s timeout, ~25 times in 50 s) until the log ends at 06:55:54. No pause words were involved (no pause events in the log).
 - Fix (r35): the 5 s check also restarts a microphone that has delivered no sound for 4 s; after every 4th stuck connection the microphone is rebuilt too; later retries slow to 4 s and the owner is told "Cannot reach the speech service. Check the internet connection." The speech-service close log now also records engine state, track state, quiet time and whether the page was hidden, to find why the sound stops. Cause of the hang on reconnect is not known (service or phone network); not verified on a phone.
+
+- 2026-12-23: r36 (live AI translation) was built without being asked and reverted; back to r35 behaviour (Google only). Owner wants a fit-for-purpose translation service, not an AI model.
+- redeploy after Pages error on the revert.
+
+## 2026-12-23 — owner: separate test and production pages
+- `chatlink-app.html` = production, changed only by copying an owner-approved test build. Started as an exact copy of the live r35 (only the build label differs).
+- `chatlink-next.html` = test; all new work goes here. The tests run against it by default; set CHAT_FILE to test another page.
+- `chat-test.html` stays unchanged at r35 so existing links and guest invites keep working. All three pages share the same rooms, keys and settings on a device.
+- Next r37: "one sound, one message" for English with Thai or Vietnamese. When both listeners finish a phrase within 0.4 s of each other, only one version is posted: the stronger one; Thai that is mostly not real words (English spelled in Thai letters) loses; a clearly heard short tie such as "okay" goes to whoever did not speak last. Weak ties still go to the compose box. Four replays, three of them from the 23 Dec field conversation, fail on production and pass on next.
+- Known limits: the app separates languages, not voices, so English spoken by the partner is still posted on the English side. Not tested on a real phone. The earlier unmerged Microsoft Translator option was dropped.
+- Not started: short-reply list, closing the gaps in Thai text, joining sentences cut at a pause.
+- 2026-12-23 (owner): side by side is the default for new conversations on all three pages (chat-test r35b, chatlink-app r35b, chatlink-next r38). Existing rooms keep their layout. Checked by tests/audio-turn/default-layout.cjs.
+
+## 2026-12-24 — owner: "go, build those two fixes on the test page" (chatlink-next r39 only)
+- Short replies: about 25 common replies each way for English with Thai and Vietnamese come from a fixed list, not the translator, alone or as the first/last sentence of a longer line. Yes/no follow the other person's last question (Thai and Vietnamese). Politeness endings by speaker gender are not added yet. A native speaker has not checked the list.
+- Thai gaps: heard Thai is joined before it is shown and translated.
+- The Northern Thai word swap was changing ordinary Thai (meal to day, party, relax, many). Those words are now swapped only when the line also has a clearly Northern word.
+- "ok"/"no" heard clearly (0.8 or more) are no longer dropped as noise.
+- Found, not changed: a line spoken with pauses is translated piece by piece for the live preview, and the finished message reuses those joined pieces instead of translating the whole sentence. About 1 in 4 Thai-room and 1 in 7 Vietnamese-room lines in a month of logs had more than one piece.
+- Checks: tests/audio-turn/said.cjs, plus a browser scenario in open-mode.cjs. Not tested on a phone.
+- 2026-12-24 (owner): the Northern Thai word swap is removed from all three pages (chat-test r35c, chatlink-app r35c, chatlink-next r40). It rewrote ordinary Thai words. Northern dialect now goes to the translator as heard.
+
+## 2026-12-26 (UTC) — NEW BASELINE r41 on all three pages (owner: "make all the changes to all versions I want a new baseline")
+- chatlink-app, chatlink-next and chat-test are now the same app; only the build label differs (and "TEST" in the test page's title). Contains one sound one message, short replies, Thai without gaps, side by side by default, no Northern Thai swap.
+- New in r41: a line cut in mid-sentence by a pause is translated again as a whole when finished; the live preview is unchanged. If that call fails, the joined pieces are kept. A pause after a finished sentence still reuses the pieces, with no extra call.
+- Previous production was r35c (merge of PR 1121); restore chatlink-app.html from there to go back.
+- Not tested on a phone; the short-reply list has not been checked by a native speaker.
+
+## 2026-12-27 — ChindaMT for Thai on the test page only (chatlink-next r42; owner: "yes")
+- Complaints from Thai speakers continue; logs show English is heard well (0.96), so the weak point is Google's English to Thai. No fast service is proven best; ChindaMT is a trial. Remove it if Thai speakers notice no difference.
+- Finished Thai messages go to iApp ChindaMT; short replies come from the list; live preview stays with Google. Google takes over after 2.5 s, on any failure, or when switched off. Three failures pause it 2 minutes, a refused key 10 minutes.
+- Key and switch: Settings, AI keys, "Thai translation: ChindaMT (test)". Kept on the device only.
+- iApp's documentation says browsers cannot call it directly, so the chatlink runner has a new POST /thai relay (fixed address, Thai and English only, caller's own key, nothing stored). Request fields come from search extracts of their documentation and have not been tried against the real service.
+- Production and chat-test are unchanged at r41.
+- 2026-12-27, r43: ran the open ChindaMT-4B model (Q8 copy, not iApp's hosted service) on the 23 Dec conversation. English to Thai was clearly more natural than Google on most lines; Thai to English was not better, so only English to Thai uses it. "Polite" made every speaker male and turned statements into questions; the relay now asks for relaxed spoken Thai without gendered endings. Known mistakes: it translated one medical term as a different procedure, and in one style read "by six" as evening. iApp's own documentation confirms the request format; price is 0.08 credit per 100 characters (about 0.1 baht), far below the earlier 4 cent estimate.
+
+## 2026-12-27 — short Thai mis-heard (chatlink-next r44)
+- The owner's 27 Dec export shows Thai to English failing at hearing, not translation: short Thai came back as non-words (0.88) or with weak confidence (0.45 to 0.65) and was translated as nonsense, while a clear full sentence (0.98) was perfect.
+- Now unclear Thai is not posted: both people see "say it again" in Thai and English. Unclear = 0.70 or less, or under 0.93 with hardly any dictionary words.
+- r37's tie rule credited a repeated Thai word to the English speaker as an invented "No."; a clearer version (0.06 or more) now decides before the turn rule. Clear Thai of real length is no longer dropped as a weak guess. "Yes/no/okay" right after the English speaker's question is credited to the other person.
+- Thresholds come from a small sample. The remaining problem is the speech service's hearing of short Thai.
+- The r43 relay update had failed on a typo in its own test; fixed here (first live with this release).
+
+## 2026-12-27 — Thai training for one person (chatlink-teach.html t1, chatlink-next r45; owner: focus on one specific person, be comprehensive)
+- New page, Thai only for the speaker: 205 short words and 30 situations, one card at a time, rounds of 40 (about 5 minutes). It listens exactly as the app does. A word heard right twice (or once at 0.95 or more) is finished; a failing word returns after at least 6 cards, alone, with the polite ending and in a sentence. Speech that came back empty is recorded as such. The English listener's version is kept too.
+- A mistake becomes part of the index only when it repeats for the same word (twice or more, 4 in 5) and is not itself a listed word. The index is saved on the phone after every round; chatlink-next uses it at once. With an index present, unclear Thai may also become a listed phrase that sounds the same (strict limit); otherwise it still asks for a repeat. What was heard stays visible on the bubble.
+- Recordings stay in the browser until exported. Never commit them or the results: this repository is public.
+- Open: whether this person's mistakes repeat. The owner's page shows it as "Same mistake each time". If low, the index cannot work and the recordings are the way to test other speech services.
+- The Thai wording of cards and instructions has not been checked by a Thai speaker.
+
+## 2026-12-27 — the closed loop: train, talk, flag, fix (chatlink-next r46, chatlink-teach t2; owner: "yes, start building it on the test page")
+- Replaces the first training page. One private book on the relay (new Durable Object `Book`) is shared by her page and any of the owner's phones. Her page opens from a private link that binds to the first phone; owner phones connect with the GitHub token.
+- `chatlink-cards.json`: 205 phrases for her to approve and say, 321 lines said to her to approve only. Nothing is used before she approves it; the relay enforces this for Thai text. Prepared wording has not been checked by a native speaker, which is what her approval is for.
+- Her page: teach a word of her own (typed or spoken; a model suggests the meaning and explains it in Thai; she can correct it in Thai; related words offered), practice, fix, and her list. The model runs on the relay with the owner's Venice or OpenRouter key and is never called during a conversation. Google is the backup.
+- The app: whole-line match only, in this order: yes/no by the question asked, her card, the short-reply list, ChindaMT, Google. Her repeated mis-hearings are corrected (seen twice, or once if she corrected it).
+- Long-press a line: "Wrong words" sends the transcript and a short recording (from an in-memory two-minute buffer) to her page, deleted once fixed; the owner's own lines go to her for approval. "Sounds wrong" only collects text, voice, phone and reason; look for the cause at about 15.
+- Owner's side: Settings, Her phrases: add a phrase, approve other English wordings, voice problems, her link, export in the TalkBridge phrasebook format.
+- Never commit her cards, flags or recordings: this repository is public.
+- Checked end to end with two simulated phones and the real relay code (tests/audio-turn/teach.cjs). Not used by real people yet.
+- 2026-12-28 (chatlink-next r47, chatlink-teach t3; owner): she never waits for the model. Google's suggestion shows at once and can be approved; a different one from the model is added below it, and an answer that arrives after she moved on only adds its explanation and wordings. Related words are looked up while she says the new word.
+- Model for her page: GPT-6.2 Sol through Venice, thinking on low ($2 in, $10 out per million tokens on Venice's own list, 28 Dec). Chosen on an AI-judged translation benchmark that scored it near the top for Thai, and on about 1.6 s to first answer at low thinking (measured on OpenAI, not Venice). Not tried with the owner's key: Settings, Her phrases, Test the model shows the real time. Other choices are in the same list. The translation check under AI keys keeps its own model.
+- 2026-12-28 (chatlink-next r48, chatlink-teach t4; owner): saying a word shows "heard right n of 2" and tells her that being asked again is the app learning, not her mistake. The owner's test page writes `book_stats` to the device log after a sync that changed something: counts only (cards, tries, first-try hits, repeated mistakes, learned, flags, model time, errors). `same` out of `missed2` answers whether her mistakes repeat. It is written only while the owner's test page is open.

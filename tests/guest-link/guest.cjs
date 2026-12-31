@@ -15,7 +15,7 @@ async function check(name,fn){try{await fn();pass++;console.log('PASS',name)}cat
  const mem=new Map();let vault=null;
  const umem=new Map();let usage=null;
  const env={ALLOWED_OWNER:'acmeproducts',USAGE:{idFromName:n=>n,get:()=>{if(!usage)usage=new Usage({storage:{get:async k=>umem.get(k),put:async(k,v)=>{umem.set(k,JSON.parse(JSON.stringify(v)))},delete:async k=>{umem.delete(k)}}},env);return{fetch:(u,o)=>usage.fetch(new Request(u,o))}}},VAULT:{idFromName:n=>n,get:()=>{if(!vault)vault=new Vault({storage:{get:async k=>mem.get(k),put:async(k,v)=>{mem.set(k,JSON.parse(JSON.stringify(v)))}}},env);return{fetch:(u,o)=>vault.fetch(new Request(u,o))}}}};
- const html=fs.readFileSync(process.env.CHAT_HTML||path.join(root,'chat-test.html'),'utf8');
+ const html=fs.readFileSync(process.env.CHAT_HTML||path.join(root,process.env.CHAT_FILE||'chatlink-next.html'),'utf8');
  const browser=await chromium.launch({channel:process.env.CHAT_BROWSER_CHANNEL||undefined});
  const redeems=[];
  async function newCtx(opts,hooks){hooks=hooks||{};const c=await browser.newContext(opts||{});

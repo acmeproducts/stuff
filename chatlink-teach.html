@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>สอนแอปให้เข้าใจฉัน</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,"Noto Sans Thai","Leelawadee UI",Thonburi,sans-serif;background:#f3eee8;color:#1c2b2a;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+main{min-height:100%;display:flex;flex-direction:column;gap:16px;padding:16px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));max-width:620px;margin:0 auto}
+button{font:inherit;font-size:18px;min-height:52px;border-radius:14px;border:1px solid #cdd8d6;background:#fff;color:#1c5d58;padding:10px 16px;cursor:pointer}
+button.main{background:#1f7a73;color:#fff;border-color:#1f7a73;font-weight:600}
+button.quiet{border-color:transparent;background:transparent;color:#5b6b69;font-size:16px;min-height:44px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #f0a63a;outline-offset:2px}
+.big{display:flex;align-items:center;gap:14px;text-align:left;padding:18px;min-height:88px;width:100%}.big b{display:block;font-size:21px}.big span{display:block;font-size:15px;opacity:.85;line-height:1.5}.big i{font-style:normal;font-size:30px;width:40px;text-align:center;flex:none}.big em{margin-left:auto;font-style:normal;font-weight:700;background:#c2410c;color:#fff;border-radius:99px;min-width:30px;padding:3px 9px;text-align:center;font-size:16px}
+h1{font-size:26px;line-height:1.5;margin:8px 0 0}p{margin:0;font-size:17px;line-height:1.65}
+.kind{color:#5b6b69;font-size:17px}.card{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center}
+.word{font-size:clamp(30px,10vw,58px);line-height:1.45;font-weight:600;overflow-wrap:anywhere}.word.long{font-size:clamp(24px,6.6vw,34px)}
+.box{background:#fff;border-radius:14px;padding:12px 14px;text-align:left}.box small{display:block;color:#5b6b69;font-size:14px}.box b{font-size:20px;font-weight:600;overflow-wrap:anywhere}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1 1 130px}
+textarea{width:100%;font:inherit;font-size:22px;line-height:1.5;border:1px solid #b9c7c5;border-radius:14px;padding:12px;background:#fff;color:inherit;resize:vertical;min-height:84px}
+#mic{height:40px;display:flex;align-items:center;justify-content:center;gap:5px}#mic i{width:7px;height:8px;border-radius:9px;background:#1f7a73;transition:height .08s}
+.hint{min-height:30px;color:#1f7a73;font-size:17px}.hint.warn{color:#9a4b00}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:46px;font-size:17px}.chips button[aria-pressed=true]{background:#d9efec;border-color:#1f7a73;font-weight:600}
+.item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:8px;color:inherit}.item span{flex:1;overflow-wrap:anywhere}.item small{display:block;color:#5b6b69;font-size:14px}
+.sync{font-size:14px;color:#5b6b69;text-align:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main id="app"></main>
+<script>
+/* Her page (owner, 27 Dec 2026). She approves and says prepared phrases, teaches her own, and puts right the lines flagged in the conversation app. Thai only.
+   Cards live in the private book on the relay; the app uses a card only after she has approved it. Speech is heard exactly as the app hears it. */
+var BUILD='chatlink-teach-t4',RUNNER=(function(){try{return (localStorage.getItem('cl_runner_url')||'https://chatlink-runner.myacctfortracking.workers.dev').replace(/\/+$/,'')}catch(e){return 'https://chatlink-runner.myacctfortracking.workers.dev'}})();
+/* ===== match: begin ===== */
+/* Thai words by sound. The same code is in the app's test page and in chatlink-teach.html; tests/audio-turn/teach.cjs checks that they stay the same. */
+function thaiTidy(t){return String(t||'').replace(/([\u0e00-\u0e7f])\s+(?=[\u0e00-\u0e7f])/g,'$1').replace(/\u0e4d([\u0e48-\u0e4b]?)\u0e32/g,'$1\u0e33')}
+/* one spelling for comparing: no spaces, marks or polite endings, and a word said twice counts once */
+function thaiNorm(t){
+  var k=thaiTidy(t).replace(/[\s.,!?…"“”ๆ]+/g,''),b=k.replace(/(นะ)?(ครับผม|ครับ|คับ|ค่ะ|คะ|ค่า|จ้า|จ้ะ|จ๊ะ)$/,'');k=b||k;
+  var h=k.length/2;return h>=2&&h===Math.floor(h)&&k.slice(0,h)===k.slice(h)?k.slice(0,h):k;
+}
+var THAI_SOUND={};[['L','ลนรณฬญ'],['t','ตฏ'],['T','ทธถฐฒฑ'],['k','ก'],['K','ขคฆ'],['p','ป'],['b','บ'],['P','พภผ'],['F','ฟฝ'],['S','สศษซ'],['j','จ'],['C','ชฉฌ'],['m','ม'],['w','ว'],['y','ย'],['d','ดฎ'],['h','หฮ'],['N','ง'],['o','อ']].forEach(function(p){p[1].split('').forEach(function(c){THAI_SOUND[c]=p[0]})});
+function thaiSound(t){return thaiNorm(t).replace(/[่้๊๋์็ะ]/g,'').split('').map(function(c){return THAI_SOUND[c]||c}).join('')}
+function soundGap(a,b){a=thaiSound(a);b=thaiSound(b);var p=[],i,j,q;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){q=[i];for(j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]?1:0));p=q}return p[b.length]/Math.max(a.length,b.length,1)}
+/* the one phrase on the list that sounds nearly the same, or null when there is none or two are close */
+function soundMatch(text,words){
+  var best=null,d1=9,d2=9;if(thaiSound(text).length<2)return null;
+  (words||[]).forEach(function(w){var d=soundGap(text,w);if(d<d1){d2=d1;d1=d;best=w}else if(d<d2)d2=d});
+  return d1<=0.2&&d2-d1>=0.08?best:null;
+}
+/* English for comparing: lower case, no punctuation, short forms written out */
+var EN_LONG=[[/\bi'm\b/g,'i am'],[/\b(it|that|what|he|she|there|where|who|how)'s\b/g,'$1 is'],[/\b(you|we|they)'re\b/g,'$1 are'],[/\blet's\b/g,'let us'],[/\bcan't\b/g,'cannot'],[/\bcan not\b/g,'cannot'],[/\bwon't\b/g,'will not'],[/\b(do|does|did|is|are|was|were|have|has|would|could|should)n't\b/g,'$1 not'],[/\b(i|you|we|they|it|he|she)'ll\b/g,'$1 will'],[/\b(i|you|we|they)'ve\b/g,'$1 have'],[/\bi'd\b/g,'i would']];
+function enKey(t){
+  var k=String(t||'').toLowerCase().replace(/[’‘]/g,"'");EN_LONG.forEach(function(r){k=k.replace(r[0],r[1])});
+  k=k.replace(/'/g,'').replace(/[^a-z0-9]+/g,' ').trim().replace(/ (lah|la|ah)$/,'');var w=k.split(' ');return w.length>1&&w.every(function(x){return x===w[0]})?w[0]:k;
+}
+var ASKS=/^(what|where|when|who|why|how|which|do|does|did|are|is|was|were|can|could|will|would|shall|should|have|has|may)\b/;
+/* Lookup tables from approved cards. d.th, d.en, d.ens (other English wordings), d.heard (how the app has mis-heard it). Whole lines only, never pieces of a longer sentence. */
+function bookTables(cards){
+  var th={},en={},mis={},words=[];
+  cards.forEach(function(d){
+    if(!d||d.st!=='ok'||!d.th||!d.en)return;var k=thaiNorm(d.th),q=/\?\s*$/.test(d.en);
+    if(k&&!d.hear&&!th[k])th[k]=d;
+    [d.en].concat(d.ens||[]).forEach(function(v){var e=enKey(v);if(e&&!en[e])en[e]={d:d,q:q&&!ASKS.test(e),s:!q&&!ASKS.test(e)}});
+    if(!d.hear){if(k.length<=12)words.push(d.th);Object.keys(d.heard||{}).forEach(function(h){(mis[h]=mis[h]||[]).push([d,d.heard[h]])})}
+  });
+  /* a mistake counts when it was seen twice (or she corrected it herself), nearly always meant the same phrase, and is not itself a phrase she taught */
+  var fix={};Object.keys(mis).forEach(function(h){if(th[h])return;var l=mis[h].sort(function(a,b){return b[1]-a[1]}),n=l.reduce(function(s,x){return s+x[1]},0);if(l[0][1]>=2&&l[0][1]/n>=0.75)fix[h]=l[0][0]});
+  return {th:th,en:en,fix:fix,words:words};
+}
+/* a one-word question such as "Tired?" needs its question mark, and a statement card is not used for a question */
+function bookFind(tb,text,from){
+  if(!tb)return null;if(from==='th')return tb.th[thaiNorm(text)]||null;
+  var h=tb.en[enKey(text)];if(!h)return null;var asked=/\?\s*$/.test(String(text));return (h.q&&!asked)||(h.s&&asked)?null:h.d;
+}
+/* ===== match: end ===== */
+/* ===== cards: begin ===== */
+var READY={say:[],hear:[]};
+/* a prepared card with whatever she has done to it on top */
+function readyCard(r,hear){return hear?{id:r[0],hear:1,en:r[1],th:r[2],ens:r[3]||[],st:'new'}:{id:r[0],th:r[1],en:r[2],ex:r[3],ens:r[4]||[],st:'new'}}
+function allCards(items){
+  var out=[],seen={};READY.say.forEach(function(r){var c=readyCard(r);out.push(Object.assign(c,items[c.id]&&items[c.id].d||{},{id:c.id}));seen[c.id]=1});
+  READY.hear.forEach(function(r){var c=readyCard(r,1);out.push(Object.assign(c,items[c.id]&&items[c.id].d||{},{id:c.id}));seen[c.id]=1});
+  Object.keys(items).forEach(function(k){var x=items[k];if(x.type==='card'&&!seen[k])out.push(Object.assign({},x.d,{id:k}))});return out;
+}
+/* what to practice next: phrases she picked and phrases the two of them really used, then the most useful short replies, then short replies and his lines in turn */
+function practiceOrder(items){
+  var want=(items.want&&items.want.d&&items.want.d.n)||{},say=[],hear=[],first=[],late=[];
+  allCards(items).forEach(function(c){if(c.st!=='new')return;var w=(want[c.id]||0)+(c.pick?1000:0);if(w)first.push([w,c]);else (c.later?late:c.hear?hear:say).push(c)});
+  first.sort(function(a,b){return b[0]-a[0]});var out=first.map(function(x){return x[1]}).concat(say.splice(0,Math.max(0,40-(READY.say.length-say.length))));
+  while(say.length||hear.length){out=out.concat(say.splice(0,2),hear.splice(0,2))}return out.concat(late.sort(function(a,b){return a.later-b.later}));
+}
+/* one more hearing of a phrase: right ones count, wrong ones are kept with how often */
+function addHeard(d,h,n){var k=thaiNorm(h);if(!k)return d;if(k===thaiNorm(d.th))d.good=(d.good||0)+1;else{d.heard=d.heard||{};if(d.heard[k]||Object.keys(d.heard).length<30)d.heard[k]=(d.heard[k]||0)+(n||1)}return d}
+/* ===== cards: end ===== */
+var B=(function(){try{return JSON.parse(localStorage.getItem('cl_book_her')||'null')}catch(e){return null}})()||{token:'',rev:0,items:{},out:[]};
+function keep(){localStorage.setItem('cl_book_her',JSON.stringify(B))}
+async function post(path,body,ms){var ctl=new AbortController(),t=setTimeout(function(){ctl.abort()},ms||15000);try{var r=await fetch(RUNNER+path,{method:'POST',cache:'no-store',signal:ctl.signal,headers:Object.assign({'Content-Type':'application/json'},B.token?{Authorization:'Bearer '+B.token}:{}),body:JSON.stringify(body)});var j=await r.json().catch(function(){return {}});j.status=r.status;return j}finally{clearTimeout(t)}}
+var syncing=null;
+function sync(){
+  if(!B.token)return Promise.resolve(false);if(syncing)return syncing.then(function(){return B.out.length?sync():true});
+  var ids=B.out.slice(0,150),sent=ids.map(function(i){return B.items[i]}).filter(Boolean).map(function(x){return {id:x.id,type:x.type,at:x.at,d:x.d}});
+  syncing=post('/book/sync',{since:B.rev,items:sent}).then(function(j){
+    if(j.status===401){B.cut=1;keep();return false}if(!j.ok)return false;B.cut=0;
+    B.out=B.out.filter(function(i){var s=sent.filter(function(x){return x.id===i})[0];return !(s&&B.items[i]&&B.items[i].at===s.at)});
+    j.items.forEach(function(x){var o=B.items[x.id];if(!o||x.at>=o.at)B.items[x.id]=x});B.rev=j.rev;keep();return true;
+  }).catch(function(){return false}).then(function(ok){syncing=null;var s=document.querySelector('.sync');if(s)s.textContent=syncText();return ok});
+  return syncing;
+}
+function syncText(){return B.cut?'ลิงก์นี้ถูกปิดแล้ว ขอลิงก์ใหม่จากเพื่อนของคุณ':B.out.length?'ยังไม่ได้ส่ง '+B.out.length+' รายการ จะส่งเองเมื่อมีอินเทอร์เน็ต':'ส่งให้แอปเรียบร้อยแล้ว ✓'}
+function put(id,type,d){var c=Object.assign({},d);delete c.id;var o=B.items[id];B.items[id]={id:id,type:type,at:Math.max(Date.now(),o?o.at+1:0),d:c};if(B.out.indexOf(id)<0)B.out.push(id);keep();sync()}
+function newId(p){return p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+/* counts for the owner's log: numbers only, never words */
+function count(k,n){var o=B.items.stats?Object.assign({},B.items.stats.d):{};o[k]=(o[k]||0)+(n||1);o.v=BUILD;put('stats','want',o)}
+window.addEventListener('error',function(){if(B.token)count('errors')});window.addEventListener('unhandledrejection',function(){if(B.token)count('errors')});
+function flags(){return Object.keys(B.items).map(function(k){return B.items[k]}).filter(function(x){return x.type==='flag'&&x.d.kind==='words'&&x.d.st==='open'}).sort(function(a,b){return b.at-a.at})}
+function waiting(){return allCards(B.items).filter(function(c){return c.st==='wait'})}
+
+/* ---------- screens ---------- */
+var app=document.getElementById('app');
+function el(t,x,c){var e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
+function btn(t,fn,c){var b=el('button',t,c);b.type='button';b.onclick=fn;return b}
+function box(label,text,lang){var b=el('div',null,'box');b.append(el('small',label));var s=el('b',text);if(lang)s.lang=lang;b.append(s);return b}
+function big(icon,title,sub,n,fn,main){var b=el('button',null,'big'+(main?' main':''));b.type='button';b.append(el('i',icon));var s=el('div');s.append(el('b',title),el('span',sub));b.append(s);if(n)b.append(el('em',n));b.onclick=fn;return b}
+/* one question on the screen; resolves with the button pressed */
+function panel(o){return new Promise(function(k){
+  var c=el('div',null,'card');if(o.kind)c.append(el('div',o.kind,'kind'));if(o.word)c.append(el('div',o.word,'word'+(o.word.length>16?' long':'')));(o.body||[]).forEach(function(x){if(x)c.append(x)});
+  var r=el('div',null,'row');o.buttons.forEach(function(b){r.append(btn(b[0],function(){k(b[1])},b[2]||''))});app.replaceChildren(c,r);var q=el('div');app.append(q);
+  if(o.stop!==false)q.append(btn(o.stop||'พักก่อน',function(){k('stop')},'quiet'));q.style.textAlign='center';window.scrollTo(0,0);
+})}
+function say(t){return panel({word:t,buttons:[['ตกลง','ok','main']],stop:false})}
+function home(){
+  Mic.stop();var f=flags().length+waiting().length,left=practiceOrder(B.items).length,done=allCards(B.items).filter(function(c){return c.st==='ok'}).length;
+  var h=el('h1','วันนี้อยากทำอะไร'),s=el('div',syncText(),'sync');s.setAttribute('role','status');
+  app.replaceChildren(h,big('＋','สอนคำของฉัน','คำ วลี หรือประโยคอะไรก็ได้ที่คุณใช้',0,teach,true),big('🎤','ฝึกคำที่เตรียมไว้',left?'เหลือ '+left+' คำ ทำเท่าไหร่ก็ได้ หยุดได้ทุกเมื่อ':'ครบทุกคำแล้ว',0,practice),big('✎','แก้คำที่ผิด',f?'มีคำที่แอปเข้าใจผิด รอคุณช่วยแก้':'ตอนนี้ไม่มีคำที่ต้องแก้',f,fix),big('☰','คำทั้งหมดของฉัน','ใช้ได้แล้ว '+done+' คำ แก้หรือลบได้',0,mine),s);sync();
+}
+/* ---------- hearing: the same service, language, microphone settings and limiter as the app ---------- */
+var Mic=(function(){
+  var A={on:false},cur=null,W="class C extends AudioWorkletProcessor{constructor(){super();this.b=[]}process(i){var c=i[0]&&i[0][0];if(c)for(var k=0;k<c.length;k++)this.b.push(c[k]);while(this.b.length>=4096){var o=new Float32Array(this.b.splice(0,4096));this.port.postMessage(o,[o.buffer])}return true}}registerProcessor('teach-capture',C);";
+  function hint(t,w){if(cur&&cur.hint){cur.hint.textContent=t;cur.hint.className='hint'+(w?' warn':'')}}
+  function sock(){
+    var ws=new WebSocket('wss://api.deepgram.com/v1/listen?model=nova-3&language=th&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&utterance_end_ms=1000&punctuate=true&endpointing=400',['token',(localStorage.getItem('tb_dg_key')||'').trim()]);
+    A.ws=ws;ws.onopen=function(){if(A.ws!==ws)return;A.base=A.abs;A.ready=true;A.fails=0;hint('พูดได้เลย')};
+    ws.onmessage=function(e){if(A.ws!==ws)return;var d;try{d=JSON.parse(e.data)}catch(x){return}
+      if(d.type==='UtteranceEnd'){if(cur&&cur.parts.length)end();return}
+      var a=d.channel&&d.channel.alternatives&&d.channel.alternatives[0];if(!a||!a.transcript||!cur)return;
+      var w=a.words||[],s=w[0]&&w[0].start!=null?w[0].start:d.start||0;if(A.base+s*16000<cur.start-3200)return;
+      cur.last=Date.now();if(d.is_final){cur.parts.push({t:thaiTidy(a.transcript),c:a.confidence||0});hint('✓')}else hint('กำลังฟัง')};
+    ws.onclose=function(){if(A.ws!==ws||!A.on)return;A.ready=false;A.fails=(A.fails||0)+1;count('drops');hint(A.fails>3?'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ต':'กำลังเชื่อมต่อใหม่',1);setTimeout(function(){if(A.on&&A.ws===ws)sock()},Math.min(8000,1200*A.fails))};
+  }
+  function feed(f){
+    if(!A.on)return;var b=new Int16Array(f.length),i,s,p;for(i=0;i<f.length;i++){s=Math.max(-1,Math.min(1,f[i]));b[i]=s<0?s*0x8000:s*0x7FFF}
+    if(A.ws&&A.ws.readyState===1)A.ws.send(b.buffer);
+    for(p=0;p<b.length;p+=512){var e=0;for(i=p;i<p+512&&i<b.length;i++)e+=b[i]*b[i];var v=Math.sqrt(e/512)/32768;A.floor=A.floor==null?v:v<A.floor?A.floor*.8+v*.2:A.floor*.998+v*.002;
+      if(cur){if(v>Math.max(.012,A.floor*3.2)&&A.abs+p>=cur.start){cur.loud=(cur.loud||0)+512;cur.l1=A.abs+p}if(cur.bars)for(i=0;i<5;i++)cur.bars[i].style.height=Math.max(8,Math.min(36,8+v*260)*[.5,.8,1,.8,.5][i])+'px'}}
+    A.abs+=b.length;if(!cur)return;var now=Date.now();
+    if(cur.parts.length&&now-cur.last>1500)return end();
+    if(!cur.parts.length&&cur.loud>2880&&A.abs-cur.l1>51200&&(!cur.last||now-cur.last>3200))return end();      // she spoke and nothing came back
+  }
+  function end(v){var c=cur;if(!c)return;cur=null;c.done(v||{h:c.parts.map(function(p){return p.t}).join(' '),c:c.parts.length?Math.min.apply(null,c.parts.map(function(p){return p.c})):0})}
+  async function start(){
+    if(A.on)return true;if(!(localStorage.getItem('tb_dg_key')||'').trim()){await say('ยังไม่มีกุญแจสำหรับฟังเสียง ขอลิงก์ใหม่จากเพื่อนของคุณ');return false}
+    try{
+      A.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});var x=A.ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000});if(x.state==='suspended')await x.resume();
+      var src=x.createMediaStreamSource(A.stream),l=x.createDynamicsCompressor(),z=x.createGain();l.threshold.value=-3;l.knee.value=3;l.ratio.value=20;l.attack.value=.003;l.release.value=.1;z.gain.value=0;src.connect(l);z.connect(x.destination);A.on=true;A.abs=0;A.base=0;A.floor=null;A.ready=false;
+      try{var u=URL.createObjectURL(new Blob([W],{type:'text/javascript'}));await x.audioWorklet.addModule(u);var n=new AudioWorkletNode(x,'teach-capture');n.port.onmessage=function(e){feed(e.data)};l.connect(n);n.connect(z)}
+      catch(e){var p=x.createScriptProcessor(4096,1,1);p.onaudioprocess=function(e){feed(new Float32Array(e.inputBuffer.getChannelData(0)))};l.connect(p);p.connect(z)}
+      sock();try{A.wake=await navigator.wakeLock.request('screen')}catch(e){}return true;
+    }catch(e){A.on=false;await say('ใช้ไมโครโฟนไม่ได้ กรุณาอนุญาตให้ใช้ไมโครโฟนก่อน');return false}
+  }
+  function stop(){A.on=false;var w=A.ws;A.ws=null;if(w)try{w.close()}catch(e){}if(A.stream)A.stream.getTracks().forEach(function(t){t.stop()});if(A.ctx)A.ctx.close().catch(function(){});if(A.wake){A.wake.release().catch(function(){});A.wake=null}A.stream=A.ctx=null;if(cur)end({v:'stop'})}
+  /* shows the words to say (or none) and resolves with what was heard */
+  async function hear(kind,word,extra){
+    if(!(await start()))return {v:'stop'};
+    return new Promise(function(done){
+      var c=el('div',null,'card');c.append(el('div',kind,'kind'));if(word)c.append(el('div',word,'word'+(word.length>16?' long':'')));var m=el('div');m.id='mic';m.setAttribute('aria-hidden','true');for(var i=0;i<5;i++)m.append(el('i'));var h=el('div','','hint');h.setAttribute('role','status');c.append(m,h);if(extra)c.append(extra);
+      var r=el('div',null,'row');r.append(btn('ข้าม',function(){end({v:'skip'})}),btn('พักก่อน',function(){end({v:'stop'})}));app.replaceChildren(c,r);
+      cur={start:A.abs,parts:[],hint:h,bars:m.children,done:done};hint(A.ready?'พูดได้เลย':'กำลังเชื่อมต่อ');
+    });
+  }
+  return {hear:hear,stop:stop,state:A,cur:function(){return cur}};
+})();
+/* ---------- meaning ---------- */
+async function google(t,from,to){var c=new AbortController(),k=setTimeout(function(){c.abort()},8000);try{var r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+from+'&tl='+to+'&dt=t&q='+encodeURIComponent(t),{signal:c.signal}),j=await r.json();return j[0].map(function(x){return x[0]||''}).join('').trim()}finally{clearTimeout(k)}}
+function busy(t){var c=el('div',null,'card');c.append(el('div',t||'กำลังคิด…','kind'));c.setAttribute('role','status');app.replaceChildren(c)}
+/* two suggestions start together: Google answers in about a second, the better model a little later */
+function ask(task,o,ms){var t0=Date.now();return post('/book/ask',Object.assign({task:task},o),ms||30000).then(function(j){return j.ok?j:null}).catch(function(){return null}).then(function(j){count(j?'aiOk':'aiFail');if(j)count('aiMs',Date.now()-t0);return j})}
+function quick(th,hint){return google(hint||th,'th','en').then(async function(en){return en?{en:en,back:await google(en,'en','th').catch(function(){return ''}),alts:[],g:1}:null}).catch(function(){return null})}
+/* she types or says something; resolves with the text and, if the microphone was used, what was heard first */
+function write(title,sub,value,pre){return new Promise(function(done){
+  var raw=pre||'';function show(v){
+    var c=el('div',null,'card');c.style.justifyContent='flex-start';c.append(el('h1',title));if(sub)c.append(typeof sub==='string'?el('p',sub):sub);var t=el('textarea');t.value=v||'';t.lang='th';t.setAttribute('aria-label',title);t.maxLength=200;c.append(t);
+    var ok=btn('ต่อไป',function(){done({t:t.value.trim(),raw:raw})},'main');ok.disabled=!t.value.trim();t.oninput=function(){ok.disabled=!t.value.trim()};
+    c.append(btn('🎤 พูดแทนการพิมพ์',async function(){var r=await Mic.hear('พูดได้เลย');if(r.v==='stop'){done(null);return}if(r.h)raw=r.h;show(r.h||v)}));if(raw)c.append(el('p','ตรวจตัวหนังสือให้ถูกก่อน ถ้าแอปฟังผิดก็แก้ได้เลย','kind'));
+    var r=el('div',null,'row');r.append(btn('กลับ',function(){done(null)}),ok);app.replaceChildren(c,r);window.scrollTo(0,0);
+  }show(value)})}
+/* agree on what a phrase means; resolves with the fields, or null. She can approve the first suggestion at once; a different one from the model is added below it as a second choice.
+   later(fields) is called if the model answers after she has moved on. */
+async function agree(th,start,later){
+  var hint='';
+  for(;;){
+    var v=await choose(th,start?[Promise.resolve(start)]:[quick(th,hint),ask('meaning',{th:th,hint:hint})],later);start=null;
+    if(v==='none'){await say('ตอนนี้แปลไม่ได้ ลองใหม่อีกครั้งเมื่อมีอินเทอร์เน็ต');return null}if(v==='stop')return null;if(v!=='no')return v;
+    var w=await write('จริงๆ แล้วหมายความว่าอะไร','อธิบายเป็นภาษาไทยได้เลย',hint);if(!w)return null;hint=w.t;
+  }
+}
+function choose(th,sources,later){return new Promise(function(done){
+  var shown=[],left=sources.length,over=false,picked=null,c=el('div',null,'card');c.style.justifyContent='flex-start';c.append(el('div','เมื่อคุณพูดว่า','kind'),el('div',th,'word'+(th.length>16?' long':'')),el('p','แอปจะบอกเขาว่า','kind'));
+  var list=el('div');list.style.cssText='display:flex;flex-direction:column;gap:10px';var wait=el('p','กำลังหาคำแปล…','hint');wait.setAttribute('role','status');c.append(list,wait);
+  var r=el('div',null,'row'),no=btn('ไม่ใช่','',''),stop=btn('พักก่อน',function(){end('stop')});no.onclick=function(){end('no')};no.disabled=true;r.append(no,stop);app.replaceChildren(c,r);window.scrollTo(0,0);
+  function end(v){if(over)return;over=true;picked=v;done(v)}
+  function fields(m){return {en:m.en,why:m.why||'',enq:m.alts||[]}}
+  sources.forEach(function(p){Promise.resolve(p).then(function(m){
+    left--;if(over){if(m&&!m.g&&later&&picked&&picked.en)later(fields(m),picked);return}
+    if(m&&m.en){
+      var same=shown.filter(function(x){return enKey(x.m.en)===enKey(m.en)})[0];
+      if(same){if(!m.g){same.m=m;if(m.why){same.w.textContent=m.why}}}
+      else if(!(m.g&&shown.length)){var b=el('div',null,'box'),e=el('b',m.en),w=el('p',m.why||(m.back?'แปลกลับเป็นไทย: '+m.back:'')),o={m:m,w:w},y=btn('ใช่ อันนี้ถูกต้อง',function(){end(fields(o.m))},'main');e.lang='en';y.style.cssText='width:100%;margin-top:10px';b.append(e,w,y);shown.push(o);list.append(b)}
+      no.disabled=false;
+    }
+    wait.textContent=left?(shown.length?'กำลังดูว่ามีคำแปลที่ดีกว่านี้ไหม ไม่ต้องรอก็ได้':'กำลังหาคำแปล…'):'';if(!left&&!shown.length)end('none');
+  })});
+})}
+/* the model's answer arrived after she approved: keep her choice, add its explanation and wordings */
+function lateFor(id){return function(m,mine){var x=B.items[id];if(!x||x.type!=='card'||enKey(x.d.en)!==enKey(mine.en))return;var d=Object.assign({},x.d),q=(enKey(m.en)===enKey(d.en)?[]:[m.en]).concat(m.enq);if(!d.why&&enKey(m.en)===enKey(d.en))d.why=m.why;d.enq=(d.enq||[]).concat(q).filter(function(v,i,a){return enKey(v)!==enKey(d.en)&&a.indexOf(v)===i}).slice(0,6);put(id,'card',d)}}
+/* work on the stored copy, so that a late answer and her own practice never overwrite each other */
+function fresh(c){var x=B.items[c.id];return x&&x.type==='card'?Object.assign(c,{why:x.d.why||c.why,enq:x.d.enq||c.enq}):c}
+/* say it until it was heard right twice, four tries at most */
+async function practise(c){
+  var ok=0,missed=false;for(var i=0;i<4&&ok<2;i++){
+    /* how far along she is, and that being asked again is not her mistake */
+    var x=el('div');x.style.cssText='display:flex;flex-direction:column;gap:6px;align-items:center';var dots=el('div',(ok?'●':'○')+' ○');dots.style.cssText='font-size:26px;letter-spacing:6px;color:#1f7a73;line-height:1';dots.setAttribute('aria-hidden','true');x.append(dots,el('p','แอปฟังถูกแล้ว '+ok+' จาก 2 ครั้ง'),el('p',missed?'คุณพูดถูกแล้ว แอปกำลังเรียนรู้เสียงของคุณ':i?'':'พูดตามปกติ แอปจะฟังคำนี้ 2 ครั้ง','kind'));
+    var r=await Mic.hear(i?(missed?'ขออีกครั้งนะ':'อีกครั้งหนึ่ง'):'พูดคำนี้',c.th,x);if(r.v==='stop'){put(c.id,'card',fresh(c));return 'stop'}if(r.v==='skip')break;
+    var hit=!!r.h&&thaiNorm(r.h)===thaiNorm(c.th);if(!c.said)c.first=hit?1:0;c.said=(c.said||0)+1;missed=!hit;if(!r.h){c.none=(c.none||0)+1;continue}if(hit)ok++;addHeard(c,r.h);
+  }
+  put(c.id,'card',fresh(c));return 'ok';
+}
+async function edit(c){
+  if(c.hear||(c.by==='me')){var w=await write('ควรพูดว่าอะไร',box('เขาอยากบอกคุณว่า',c.why||c.en),c.th);if(!w)return false;if(w.t!==c.th){c.was=c.th;c.th=w.t}c.st='ok';put(c.id,'card',c);return true}
+  var t=await write('แก้คำภาษาไทย','ถ้าคำถูกแล้ว กดต่อไปได้เลย',c.th);if(!t)return false;if(thaiNorm(t.t)!==thaiNorm(c.th)){c.was=c.th;c.th=t.t;c.heard={};c.good=0}
+  var a=await agree(c.th,c.st==='new'||t.t===c.th?{en:c.en,why:c.why||'',alts:c.enq||[]}:null,lateFor(c.id));if(!a)return false;if(enKey(a.en)!==enKey(c.en)){c.ens=[];c.enq=a.enq}c.en=a.en;c.why=a.why||c.why;c.st='ok';put(c.id,'card',c);return true;
+}
+/* ---------- the three jobs ---------- */
+async function practice(){
+  for(;;){
+    var c=practiceOrder(B.items)[0];if(!c){await say('ครบทุกคำแล้ว เก่งมาก');break}
+    var v=await panel(c.hear?{kind:'เขาอยากพูดกับคุณว่า',word:c.th,body:[box('ภาษาอังกฤษ',c.en,'en'),el('p','ภาษาไทยนี้ถูกต้องและเป็นธรรมชาติไหม')],buttons:[['แก้ไข','edit'],['ข้าม','skip'],['ถูกต้อง','ok','main']]}
+      :{kind:'เมื่อคุณพูดว่า',word:c.th,body:[box('แอปจะบอกเขาว่า',c.en,'en'),c.why?box('ความหมาย',c.why,'th'):c.ex?box('ตัวอย่าง',c.ex,'th'):null],buttons:[['แก้ไข','edit'],['ข้าม','skip'],['ถูกต้อง','ok','main']]});
+    if(v==='stop')break;delete c.pick;
+    if(v==='skip'){c.later=Date.now();put(c.id,'card',c);continue}
+    if(v==='edit'){if(!(await edit(c)))continue}else{c.st='ok';put(c.id,'card',c)}
+    if(!c.hear&&(await practise(c))==='stop')break;
+  }
+  home();
+}
+async function teach(){
+  for(;;){
+    var w=await write('อยากสอนคำว่าอะไร','คำเดียว วลี หรือทั้งประโยคก็ได้');if(!w)break;
+    var k=thaiNorm(w.t),old=allCards(B.items).filter(function(c){return !c.hear&&c.st!=='del'&&thaiNorm(c.th)===k})[0],c=old||{id:newId('t'),th:w.t,by:'her',ens:[],heard:{}};
+    var a=await agree(w.t,old&&old.en?{en:old.en,why:old.why||old.ex||'',alts:old.enq||[]}:null,lateFor(c.id));if(!a)break;
+    if(enKey(a.en)!==enKey(c.en||'')){c.ens=[];c.enq=a.enq}c.en=a.en;c.why=a.why;c.st='ok';if(w.raw)addHeard(c,w.raw);put(c.id,'card',c);
+    var near=ask('related',{th:c.th,en:c.en});      // looked up while she is saying the word
+    if((await practise(c))==='stop')break;if(!(await more(near)))break;
+  }
+  home();
+}
+/* related phrases she can tap; they join the front of her practice pile */
+function more(near){
+  var have={},on={},list=[];allCards(B.items).forEach(function(c){if(!c.hear)have[thaiNorm(c.th)]=c});
+  return new Promise(function(done){
+    var over=false;function leave(v){over=true;Object.keys(on).forEach(function(i){var r=list[i],h=have[thaiNorm(r.th)],c=h||{id:newId('t'),th:r.th,en:r.en,why:r.why,by:'her',ens:[]};c.pick=1;c.st='new';put(c.id,'card',c)});done(v)}
+    var c=el('div',null,'card'),p=el('p','อยากสอนคำใกล้เคียงด้วยไหม แตะคำที่คุณใช้'),g=el('div',null,'chips');g.style.justifyContent='center';p.hidden=true;c.append(el('h1','เรียบร้อย แอปใช้คำนี้ได้แล้ว'),p,g);
+    var r=el('div',null,'row');r.append(btn('พอแล้ว',function(){leave(false)}),btn('สอนคำต่อไป',function(){leave(true)},'main'));app.replaceChildren(c,r);
+    Promise.resolve(near).then(function(j){if(over||!j)return;list=(j.related||[]).filter(function(x){var h=have[thaiNorm(x.th)];return !h||h.st==='new'});p.hidden=!list.length;list.forEach(function(x,i){var b=btn(x.th,function(){if(on[i])delete on[i];else on[i]=1;b.setAttribute('aria-pressed',on[i]?'true':'false')});b.setAttribute('aria-pressed','false');g.append(b)})});
+  });
+}
+function play(b64){var s=atob(b64),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);var p=new Int16Array(b.buffer,0,b.length>>1),x=play.x=play.x||new (window.AudioContext||window.webkitAudioContext)(),a=x.createBuffer(1,p.length,16000),d=a.getChannelData(0);for(i=0;i<p.length;i++)d[i]=p[i]/32768;x.resume();var n=x.createBufferSource();n.buffer=a;n.connect(x.destination);n.start()}
+async function fix(){
+  for(;;){
+    var w=waiting()[0];
+    if(w){
+      var wb=null;if(!w.why){wb=box('เขาหมายความว่า','…','th');(function(c,b){var better=0,set=function(t){if(t){c.why=t;b.lastChild.textContent=t}};google(c.en,'en','th').then(function(t){if(!better)set(t)}).catch(function(){});ask('explain',{th:c.th,en:c.en}).then(function(j){if(j&&j.why){better=1;set(j.why)}})})(w,wb)}
+      var v=await panel({kind:'เขาอยากพูดกับคุณว่า',word:w.th,body:[wb||box('เขาหมายความว่า',w.why,'th'),box('ภาษาอังกฤษ',w.en,'en'),el('p','ภาษาไทยนี้ถูกต้องไหม')],buttons:[['แก้ไข','edit'],['ไม่ใช้','no'],['ถูกต้อง','ok','main']]});
+      if(v==='stop')break;if(v==='edit'){if(!(await edit(w)))break}else{w.st=v==='ok'?'ok':'no';put(w.id,'card',w)}continue;
+    }
+    var f=flags()[0];if(!f){await say('แก้ครบแล้ว ขอบคุณนะ');break}
+    var d=f.d,ok=allCards(B.items).filter(function(c){return !c.hear&&c.st!=='del'&&c.st!=='no'}),guess=soundMatch(d.heard,ok.map(function(c){return c.th})),sub=el('div');sub.style.cssText='display:flex;flex-direction:column;gap:10px';
+    if(d.clip){var pb=btn('▶ ฟังเสียงที่คุณพูด',async function(){pb.disabled=true;if(!f.pcm){var j=await post('/book/clip-get',{id:f.id}).catch(function(){return {}});f.pcm=j.pcm}pb.disabled=false;if(f.pcm)play(f.pcm);else pb.textContent='ไม่มีเสียงแล้ว'});sub.append(pb)}
+    sub.append(box('แอปได้ยินว่า',d.heard,'th'));if(d.prev)sub.append(box('ก่อนหน้านั้นเขาพูดว่า',d.prev,'th'));sub.append(el('p','แก้ให้ตรงกับที่คุณพูด'));
+    var t=await write('คุณพูดว่าอะไร',sub,guess||d.heard);if(!t)break;
+    var k=thaiNorm(t.t),old=allCards(B.items).filter(function(c){return !c.hear&&c.st!=='del'&&thaiNorm(c.th)===k})[0],same=k===thaiNorm(d.heard),c=old||{id:newId('t'),th:t.t,by:'her',ens:[],heard:{}};
+    var a=await agree(t.t,old&&old.en&&!(same&&old.st==='ok')?{en:old.en,why:old.why||old.ex||'',alts:old.enq||[]}:null,lateFor(c.id));if(!a)break;
+    if(enKey(a.en)!==enKey(c.en||'')){c.ens=[];c.enq=a.enq}c.en=a.en;c.why=a.why;c.st='ok';if(!same)addHeard(c,d.heard,2);put(c.id,'card',c);
+    var g=Object.assign({},d,{st:'done',card:c.id});put(f.id,'flag',g);if(d.clip)post('/book/clip-del',{id:f.id}).catch(function(){});
+  }
+  home();
+}
+function mine(){
+  var c=el('div'),list=allCards(B.items).filter(function(x){return x.st==='ok'||(x.by==='her'&&x.st!=='del')}).sort(function(a,b){return (b.by==='her')-(a.by==='her')||((B.items[b.id]||{}).at||0)-((B.items[a.id]||{}).at||0)});
+  c.append(el('h1','คำทั้งหมดของฉัน'));if(!list.length)c.append(el('p','ยังไม่มีคำ เริ่มจากสอนคำของคุณได้เลย'));
+  list.forEach(function(x){var b=btn('',async function(){var v=await panel({word:x.th,body:[box('ภาษาอังกฤษ',x.en,'en'),x.why?box('ความหมาย',x.why,'th'):null],buttons:[['ลบ','del'],['แก้ไข','edit'],x.hear?['กลับ','back','main']:['ฝึกพูดอีก','say','main']],stop:'กลับ'});if(v==='del'){x.st=/^[sh]\d/.test(x.id)?'no':'del';put(x.id,'card',x)}else if(v==='edit')await edit(x);else if(v==='say'){await practise(x);Mic.stop()}mine()},'item');var s=el('span',x.th);s.append(el('small',x.en));b.append(s);c.append(b)});
+  app.replaceChildren(btn('‹ กลับ',home,'quiet'),c);window.scrollTo(0,0);
+}
+/* ---------- start ---------- */
+async function boot(){
+  var m=/[#&]k=([a-z0-9]{32,64})/.exec(location.hash);
+  if(m&&(B.code!==m[1]||!B.token)){
+    busy('กำลังเปิด…');if(B.code!==m[1]){B.code=m[1];B.claim=Array.from(crypto.getRandomValues(new Uint8Array(20)),function(x){return x.toString(16).padStart(2,'0')}).join('');keep()}
+    var t0=B.token;B.token='';var j=await post('/book/open',{code:B.code,claim:B.claim}).catch(function(){return {net:1}});
+    if(j.ok){B.token=j.token;B.name=j.name;B.rev=0;B.cut=0;if(j.keys&&j.keys.deepgram)localStorage.setItem('tb_dg_key',j.keys.deepgram);keep();history.replaceState(null,'',location.pathname)}
+    else{B.token=t0;keep();if(!t0){var v=await panel({word:j.net?'เชื่อมต่อไม่ได้':'ลิงก์นี้ใช้ไม่ได้แล้ว',body:[el('p',j.net?'ตรวจอินเทอร์เน็ตแล้วลองใหม่':'ขอลิงก์ใหม่จากเพื่อนของคุณ')],buttons:[['ลองใหม่','again','main']],stop:false});if(v)return location.reload()}}
+  }
+  if(!B.token){app.replaceChildren(el('h1','เปิดจากลิงก์ที่เพื่อนส่งให้'),el('p','หน้านี้ใช้ได้เมื่อเปิดจากลิงก์ส่วนตัวของคุณ'));var e=el('p','For the app’s owner: make her link in the app under Settings → Her phrases.','kind');e.lang='en';app.append(e);return}
+  try{READY=await (await fetch('chatlink-cards.json',{cache:'no-cache'})).json();localStorage.setItem('cl_cards',JSON.stringify(READY))}catch(e){try{READY=JSON.parse(localStorage.getItem('cl_cards'))||READY}catch(x){}}
+  if(!B.hello){var h=await panel({word:'สวัสดีค่ะ',body:[el('p','หน้านี้ช่วยสอนแอปแปลภาษาให้เข้าใจคุณ คำที่คุณสอน แอปของเพื่อนคุณจะใช้ได้ทันที'),el('p','เวลาคุณพูด เสียงจะถูกส่งไปแปลงเป็นข้อความ คลิปเสียงสั้นๆ จะเก็บไว้เฉพาะตอนที่มีคนกดแจ้งว่าแปลผิด และจะลบเมื่อคุณแก้เสร็จ')],buttons:[['เริ่มเลย','go','main']],stop:false});if(h){B.hello=1;keep()}}
+  count('opens');await Promise.race([sync(),new Promise(function(k){setTimeout(k,4000)})]);home();
+}
+document.addEventListener('visibilitychange',function(){if(document.hidden)Mic.stop();else sync()});window.addEventListener('online',function(){sync()});
+boot();
+</script></body></html>
