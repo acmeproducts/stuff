@@ -437,7 +437,7 @@
   document.addEventListener("freeze",()=>lg("page:freeze")); document.addEventListener("resume",()=>lg("page:resume"));
   window.addEventListener("error",e=>lg("JS-ERROR",(e.message||"")+" @"+(e.lineno||"")));
   window.addEventListener("unhandledrejection",e=>lg("PROMISE-ERROR",String(e.reason&&e.reason.message||e.reason)));
-  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v12"});
+  lg("--- page load ---",{ua:navigator.userAgent.slice(0,90),w:innerWidth,h:innerHeight,build:"cassette log v13"});
   ["loadstart","loadedmetadata","canplay","playing","pause","waiting","stalled","suspend","emptied","abort"].forEach(n=>audio.addEventListener(n,()=>lg("audio:"+n,{src:(audio.currentSrc||audio.src||"").slice(0,90)})));
   audio.addEventListener("error",()=>lg("audio:ERROR",{code:audio.error&&audio.error.code,msg:audio.error&&audio.error.message,src:(audio.src||"").slice(0,120)}));
 
@@ -885,6 +885,7 @@
     lg("play-key",{embed:embedOn,current,isLive});
     if(embedOn==="Spotify"&&spot){ thunk(); try{ spot.resume(); }catch(e){ lg("spot-resume-error",e.message); } return; }
     if(embedOn){ toast("Use the "+embedOn+" web player — STOP closes it"); return; }
+    if(current<0&&!isLive&&!embedOn){ const L=lsj("cassette_sp_last",null); if(L&&L.uri&&spHas()&&Date.now()-L.at<14*864e5){ thunk(); resumeLastSpotify(L); return; } }
     if(needTape()) return;
     thunk(); audio.play().then(()=>setState("PLAYING"))
       .catch(e=>{ lg("play-fail",(e&&e.name)+" "+(e&&e.message)); toast("play blocked: "+(e?.message||e)); setState("ERROR"); });
@@ -1487,7 +1488,7 @@
     sdkP=new Promise(res=>{
       const to=setTimeout(()=>{ lg("spotify-sdk","timeout"); res(null); },6000);
       const fail=m=>{ lg("spotify-sdk",m); clearTimeout(to); res(null); };
-      window.onSpotifyWebPlaybackSDKReady=()=>{
+      const make=()=>{
         try{
           const p=new Spotify.Player({name:"Cassette",getOAuthToken:cb=>{ spAccess().then(t=>cb(t||"")); },volume:1});
           p.addListener("ready",({device_id})=>{ clearTimeout(to); sdkPlayer=p; sdkDev=device_id; lg("spotify-sdk","ready"); res(device_id); });
@@ -1498,6 +1499,8 @@
           p.connect().then(ok=>{ lg("spotify-sdk","connect "+ok); if(!ok) fail("connect refused"); });
         }catch(e){ fail("create "+e.message); }
       };
+      if(window.Spotify&&window.Spotify.Player){ make(); return; } // script already here (second time round): build the player straight away
+      window.onSpotifyWebPlaybackSDKReady=make;
       const sc=document.createElement("script"); sc.src="https://sdk.scdn.co/spotify-player.js"; sc.async=true; sc.onerror=()=>fail("script failed");
       document.head.appendChild(sc);
     });
@@ -1525,17 +1528,42 @@
     if(!r.ok){ toast("Spotify would not start ("+r.status+") — using the preview player"); return false; }
     return true;
   }
+  function sdkReset(){ try{ if(sdkPlayer) sdkPlayer.disconnect(); }catch(e){} sdkPlayer=null; sdkDev=""; sdkP=null; }
+  // ---- pick up where it left off: the last playlist, song and position are remembered on this device ----
+  const SP_LAST="cassette_sp_last"; let resumeBusy=false;
+  async function spotResume(){
+    if(resumeBusy) return false; resumeBusy=true;
+    try{
+      let r=await spApi("PUT","/me/player/play"); if(r.ok){ setTimeout(spotTick,900); return true; }
+      const L=lsj(SP_LAST,null); lg("spotify","resume failed "+r.status+"; restoring "+(L&&L.uri?"saved position":"device only")); toast("Picking up where you left off…");
+      let devId=""; sdkReset(); const d0=await spSdk(); if(d0){ devId=d0; try{ sdkPlayer.activateElement(); }catch(e){} }
+      else{ let d=await spDevices(0); if(!d&&L&&(L.ctx||L.uri)){ launchSpotifyApp(((x)=>({type:x[1],id:x[2]}))((L.ctx||L.uri).split(":"))); d=await spDevices(22000); } if(d) devId=d.id; }
+      if(embedOn!=="Spotify") return false;
+      if(!devId){ lg("spotify","resume: no device"); toast("Spotify is not reachable — open Spotify, then press play"); return false; }
+      if(!L||!L.uri){ r=await spApi("PUT","/me/player",{device_ids:[devId],play:true}); lg("spotify","resume by transfer -> "+r.status); setTimeout(spotTick,1200); return r.ok; }
+      const pos=Math.max(0,(L.pos||0)-1500), body=L.ctx?{context_uri:L.ctx,offset:{uri:L.uri},position_ms:pos}:{uris:[L.uri],position_ms:pos};
+      for(let i=0;i<3;i++){ r=await spApi("PUT","/me/player/play?device_id="+devId,body); if(r.ok||r.status!==404) break; await sleep(1200); }
+      if(!r.ok&&L.ctx){ r=await spApi("PUT","/me/player/play?device_id="+devId,{context_uri:L.ctx}); lg("spotify","resume without position -> "+r.status); }
+      lg("spotify","resume restored -> "+r.status); if(r.ok){ pushVol(); setTimeout(spotTick,1200); } else toast("Spotify would not resume ("+r.status+")");
+      return r.ok;
+    }finally{ resumeBusy=false; }
+  }
+  function resumeLastSpotify(L){ // nothing loaded (fresh page): Play continues the last Spotify session
+    lg("spotify","resume last session"); isLive=false; current=-1; embedOn="Spotify"; $("titleLine").textContent=L.name||"Spotify"; document.body.classList.remove("ejected"); openDrawer(false); spotRemoteAttach(); spotResume(); }
   async function spotTick(){
     if(embedOn!=="Spotify") return;
-    const r=await spApi("GET","/me/player",null,true); if(r.status!==200||!r.j) return;
+    const r=await spApi("GET","/me/player",null,true);
+    if(r.status===204&&state==="PLAYING"){ lg("spotify","no active device: showing paused"); setState("PAUSED"); } // something else took the sound
+    if(r.status!==200||!r.j) return;
     const d=r.j; spotPos=d.progress_ms||0;
+    if(d.item&&d.item.uri) lss(SP_LAST,{ctx:(d.context&&d.context.uri)||"",uri:d.item.uri,pos:d.progress_ms||0,name:(histCur&&histCur.name)||"",at:Date.now()});
     if(d.item){ const nm=d.item.name+(d.item.artists?" — "+d.item.artists.map(a=>a.name).join(", "):""); $("titleLine").textContent=nm; }
     const next=d.is_playing?"PLAYING":(state==="STOPPED"?"STOPPED":"PAUSED");
     if(next!==state) setState(next);
   }
   function spotRemoteAttach(){
     clearInterval(spotPoll);
-    spot={remote:true,resume:()=>spApi("PUT","/me/player/play"),pause:()=>spApi("PUT","/me/player/pause"),
+    spot={remote:true,resume:()=>spotResume(),pause:()=>spApi("PUT","/me/player/pause"),
       next:()=>spApi("POST","/me/player/next"),prev:()=>spApi("POST","/me/player/previous"),
       seek:sec=>spApi("PUT","/me/player/seek?position_ms="+Math.round(Math.max(0,sec)*1000)),destroy:()=>clearInterval(spotPoll)};
     spotPoll=setInterval(spotTick,2500); spotTick();
