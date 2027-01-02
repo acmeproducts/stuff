@@ -10,7 +10,7 @@ import { mend, colourIn, blob } from './mend.js';
 import { SKETCHES } from './sketches.js';
 import { stickerBox } from './stickers.js';
 import { saves } from './saves.js';
-import { describe } from './describe.js';
+import { toy, read, CAN } from './toys.js';
 import { thup, plop, squeak, soundOn, setSound } from './sound.js';
 
 const $ = (s) => document.querySelector(s), doc = document.documentElement;
@@ -261,6 +261,7 @@ const level = (path, d, foot = d.foot) => {
 let history = [];                                   // for Undo: { b, made } newest last
 let crowded = false;                                // the camera has to look again whether everybody is in the picture
 const fit = () => { crowded = true; };
+addEventListener('resize', () => setTimeout(fit, 500));                 // a phone turned on its side still shows everybody
 const seeAll = () => { crowded = false; if (beings.length) stepBack(max(...beings.map((b) => max(...extent(b).map(Math.abs)))) + 0.15); };
 function did(b, op) { b.fresh = null; b.ops.push(op); history.push({ b }); fit(); store(); }
 // Two things too far from each other to be one drawing: the first need not wait for the second.
@@ -470,29 +471,34 @@ function addSaved(s) {
   for (const w of s.who) { const b = birth(structuredClone(w.ops), { seed: anySeed(), quick: true }); makeRoom(b, extent(b)); history.push({ b, made: true }); }
   openId = null; sessionStorage.removeItem('open'); fit(); store(); plop(); refresh(); note(`Added ${s.name}.`);
 }
-// ---- "Type it": planned creatures, each a list of lines in a 100 by 100 box, go straight to clay as one step
-const SIZES = { tiny: 0.5, small: 0.7, medium: 1.15, big: 1.5 };
-function make(creatures) {
+// ---- "Type it": characters from toys.js, each a list of lines in a 100 by 100 box, go straight to clay as one step
+const SIZES = { tiny: 0.45, small: 0.75, medium: 1.1, big: 1.5 };
+function make(cast) {
   if (hand || drawingOne) return 'Finish your drawing first.';
-  const fine = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]), bound = (v) => min(120, max(-20, v));
-  const cast = (Array.isArray(creatures) ? creatures : []).map((c) => ({ h: SIZES[c?.size] ?? SIZES.medium, stickers: Array.isArray(c?.stickers) ? c.stickers : [],
-    lines: (Array.isArray(c?.lines) ? c.lines : []).slice(0, 9).map((l) => ({ color: Object.hasOwn(COLORS, l?.color) ? l.color : color, points: (Array.isArray(l?.points) ? l.points : []).filter(fine).slice(0, 80).map(([x, y]) => [bound(x), bound(y)]) })).filter((l) => l.points.length > 1) }))
-    .filter((c) => c.lines[0]?.points.length > 2).slice(0, MOST);
-  if (!cast.length) return 'That did not come out as a drawing. Try again.';
   busyDrawing(); if (sheet.length) rise(); sculptOn(); begin();
   for (const b of beings.filter((q) => q.guest)) leave(b);
   if (beings.length + cast.length > MOST) return `A scene holds ${MOST}. Press Clear or Undo first.`;
-  const wide = cast.reduce((s, c) => s + c.h, 0); let x = room(wide) - wide / 2;
+  const wide = cast.reduce((s, c) => s + SIZES[c.size] * 1.1, 0); let x = room(wide) - wide / 2;
   for (const c of cast) {
-    const [body, ...rest] = c.lines.map((l) => ({ color: l.color, points: simplify(lineOf(l.points, x + c.h / 2, c.h)) })), [x0, y0, x1] = spanOf(body.points), o = [(x0 + x1) / 2, y0];
-    const b = birth([{ stroke: body.points, color: body.color }, ...rest.map((l) => ({ stroke: l.points.map(([u, v]) => [u - o[0], v - o[1]]), color: l.color }))], { quick: true });
-    for (const name of c.stickers.filter((n) => Object.hasOwn(kit.STICKERS, n)).slice(0, 4)) { const fit = kit.fitting(b.d, name), op = { sticker: name, at: fit.at, size: fit.size, turn: fit.turn }; perform(b.d, op).op = op; b.ops.push(op); }
-    b.d.pose(); makeRoom(b, extent(b)); history.push({ b, made: true }); x += c.h;
+    const h = SIZES[c.size], lines = c.lines.map((l) => ({ ...l, points: simplify(lineOf(l.points, x + h * 0.55, h), 0.004) }));
+    const low = min(...lines.flatMap((l) => l.points.map((p) => p[1]))); for (const l of lines) l.points = l.points.map(([u, v]) => [u, v - low + 0.04]);
+    const [body, ...rest] = lines, [x0, y0, x1] = spanOf(body.points), o = [(x0 + x1) / 2, y0];
+    const b = birth([{ stroke: body.points, color: body.color }, ...rest.map((l) => ({ stroke: l.points.map(([u, v]) => [u - o[0], v - o[1]]), color: l.color, ...(l.thin && { thin: true }) }))], { quick: true });
+    for (const name of c.stickers) { const fit = kit.fitting(b.d, name), op = { sticker: name, at: fit.at, size: fit.size, turn: fit.turn }; perform(b.d, op).op = op; b.ops.push(op); }
+    b.up = 0; b.life.at[1] = 0; b.d.pose(); makeRoom(b, extent(b)); history.push({ b, made: true }); x += h * 1.1;
   }
   fit(); store(); plop(); refresh(); say('Drawn');
 }
-$('#type').onclick = () => describe(make);
-addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === document.body && !document.querySelector('dialog[open]')) { e.preventDefault(); describe(make); } });
+const describe = () => {
+  const box = document.createElement('dialog'); box.className = 'ask';
+  box.innerHTML = `<form><h2>Describe it</h2><textarea rows="2" maxlength="200" placeholder="three kittens playing together"></textarea><p role="status">I can draw ${CAN}.</p><button class="go">Draw it</button><button type="button">Cancel</button></form>`;
+  const form = box.querySelector('form'), words = box.querySelector('textarea'), status = box.querySelector('p');
+  words.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } };
+  form.onsubmit = (e) => { e.preventDefault(); const cast = read(words.value), problem = cast ? make(cast) : `I can only draw ${CAN} so far.`; if (problem) status.textContent = problem; else box.close(); };
+  box.querySelector('[type=button]').onclick = () => box.close(); box.onclose = () => box.remove(); document.body.append(box); box.showModal(); words.focus();
+};
+$('#type').onclick = describe;
+addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === document.body && !document.querySelector('dialog[open]')) { e.preventDefault(); describe(); } });
 $('#saves').onclick = () => mySaves.show((s) => { busyDrawing(); lieDown(); sheet.length = 0; inked.clear(); wipe(); begin(); restore(JSON.stringify({ id: s.id, who: s.who.map((w) => ({ ...w, guest: false })) })); record(); sessionStorage.setItem('open', openId); note(`Editing ${s.name}.`); }, addSaved);
 $('#clear').onclick = () => { lieDown(); busyDrawing(); sheet.length = 0; inked.clear(); wipe(); if (!beings.length) return;
   history = []; openId = null; sessionStorage.removeItem('open'); for (const b of [...beings]) leave(b); store(); note('A clean sheet. Undo brings them back.'); plop(); if (tall > 3.3) moves.push(dolly(3.3)); refresh(); };

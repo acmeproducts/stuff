@@ -22,3 +22,10 @@ Built from https://github.com/fournarin/claymation v1.5.0, commit b53a567, MIT l
 - Owner asked: describe what you want in a modal and have it drawn.
 - Change: "Type it" (or Enter). A Venice model plans the lines, using the key already saved on this site or one typed once. Playground now asks before running code from a link, because that code could read saved keys.
 - Before/after: hand drawing only; after, described creatures appear (checked with a stand-in Venice reply; not yet with the real service).
+
+## Plan record 5
+- Owner reported: Type it drawings are terrible (prompt: three kittens playing together).
+- Cause: an AI was placing every line itself; shapes came out lumpy and whiskers as thick rolls.
+- Change: AI and key removed. Hand-designed characters and poses (draw/toys.js), picked from the words; thin clay lines for whiskers. Covers cats, dogs, bunnies, bears, birds, frogs, balls.
+- Graveyard: AI freehand drawing (draw/describe.js), do not bring back.
+- Before/after: checked by screenshot in Chromium (software graphics, not a real device). Replaces the Venice notes in record 4.
