@@ -422,8 +422,8 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     return { kind: 'cushion', under, f, bounds: [b[0] - pad, b[1] + (flat || -pad), on ? 0 : fwd - z - pad, b[2] + pad, b[3] + pad, zTop + pad], color, on, swell: s, depth, surface: Object.assign(on ? (x, y) => (at(x, y)[0] > 0 ? sunk(x, y) + front(at, depth)(x, y) : 0) : fwd ? (x, y) => (at(x, y)[0] > 0 ? fwd + front(at, depth)(x, y) : 0) : front(at, depth), { peak: zTop }) };
   };
 
-  const coilPiece = (pts, color) => {
-    const b = box(pts), r = body ? line : line * 1.35;
+  const coilPiece = (pts, color, thin) => {
+    const b = box(pts), r = thin ? line * 0.42 : body ? line : line * 1.35;
     const on = host(pts, 1), held = pts.map(([x, y]) => (on ?? body)?.surface?.(x, y) ?? 0);
     let path = pts.map(([x, y], i) => [x, y, on ? held[i] + r * 0.15 : held[i] * 0.75]);
     for (let pass = 0; pass < 3 && !on; pass++) path = path.map((p, i) => [p[0], p[1], (p[2] * 2 + (path[i - 1] ?? p)[2] + (path[i + 1] ?? p)[2]) / 4]);
@@ -668,14 +668,14 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   };
 
   // local: the points are already in the creature's own space (a stroke added to one that has been standing about).
-  d.add = ({ points, color = d.coat, local = false }) => {
+  d.add = ({ points, color = d.coat, local = false, thin = false }) => {
     const b = box(points), size = hypot(b[2] - b[0], b[3] - b[1]);
     if (!d.origin) { d.origin = [(b[0] + b[2]) / 2, b[1]]; d.coat = color; }
     const closed = isClosed(points), pts = tidy(local ? points : points.map(([x, y]) => [x - d.origin[0], y - d.origin[1]]), max(size / 70, 0.012));
     const met = body ? joint(closed ? [...pts] : pts) : null;
     // A head drawn just short of its body is brought up to it, or it would float there.
     if (closed && met?.to && met.gap < 0.16) { const [x, y] = pts[min(met.i, pts.length - 1)], k = (met.gap + line) / met.gap; pts.forEach((p, n) => { pts[n] = [p[0] + (met.to[0] - x) * k, p[1] + (met.to[1] - y) * k]; }); }
-    const piece = closed ? cushionPiece(pts, color) : coilPiece(pts, color); piece.trace = pts;
+    const piece = closed ? cushionPiece(pts, color) : coilPiece(pts, color, thin); piece.trace = pts;
     d.pieces.push(piece); body ??= piece; build(piece); if (met) hang(piece, met); refit();
     if (piece === body) { if (eyes) face(); } else { d.done.push({ piece }); reface(); settleAll(); }
     d.pose();
