@@ -28,7 +28,7 @@ const set = {
   meta: { seconds: 0, loop: false, still: 0, ...SET },
   build(ctx) {
     const { scene, camera, aspect } = ctx; view(kit, camera, aspect, tall);
-    const palette = Object.keys(COLORS).map((name, i) => {
+    const palette = Object.keys(COLORS).slice(0, 8).map((name, i) => {
       const f = kit.handmade((x, y, z) => hypot(x, (y - 0.1) * 1.35, z) - 0.12, { seed: i + 2, size: 0.16, amount: 0.02 });
       const m = new THREE.Mesh(kit.sculpt(f, [-0.17, 0, -0.17, 0.17, 0.24, 0.17], { detail: 70 }), kit.clay(COLORS[name], { hand: 1, scale: 7, vertexColors: true, boil: 0, shine: 0.45, grip: 0.3, offset: i * 3.1 }));
       m.rotation.y = i * 2.1; m.castShadow = m.receiveShadow = true; scene.add(m); return { name, m };
@@ -425,7 +425,7 @@ function look() {
 // ---- the tools
 const say = (t) => { $('#say').textContent = t; };
 function choose(name, quietly) { color = name; if (!quietly) { box.tint(name); chosen = picked = true; lifted = performance.now(); if (sheet.length) rest(); plop(); say(`${name} clay`); } for (const b of lumps.children) { b.setAttribute('aria-checked', String(b.dataset.color === name)); b.tabIndex = b.dataset.color === name ? 0 : -1; } doc.style.setProperty('--now', css(name)); layPalette(); refresh(); }
-for (const name of Object.keys(COLORS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); b.onclick = () => { begin(); choose(name); }; lumps.append(b); }
+for (const name of Object.keys(COLORS).slice(0, 8)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); b.onclick = () => { begin(); choose(name); }; lumps.append(b); }
 lumps.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...lumps.children], b = all[(all.findIndex((q) => q.dataset.color === color) + d + all.length) % all.length]; b.focus(); b.click(); });
 $('#undo').onclick = undo;
 $('#redo').onclick = redo;
@@ -484,7 +484,8 @@ function make(cast) {
     const low = min(...lines.flatMap((l) => l.points.map((p) => p[1]))); for (const l of lines) l.points = l.points.map(([u, v]) => [u, v - low + 0.04]);
     const [body, ...rest] = lines, [x0, y0, x1] = spanOf(body.points), o = [(x0 + x1) / 2, y0];
     const b = birth([{ stroke: body.points, color: body.color }, ...rest.map((l) => ({ stroke: l.points.map(([u, v]) => [u - o[0], v - o[1]]), color: l.color, ...(l.thin && { thin: true }) }))], { quick: true });
-    for (const name of c.stickers) { const fit = kit.fitting(b.d, name), op = { sticker: name, at: fit.at, size: fit.size, turn: fit.turn }; perform(b.d, op).op = op; b.ops.push(op); }
+    const [[ex, ey]] = lineOf([[50, 38], [50, 38]], x + h * 0.55, h), wear = c.eyes ? ['eyes', ...c.stickers.filter((n) => n !== 'eyes')] : c.stickers;        // our eyes, where this head wants them
+    for (const name of wear) { const fit = name === 'eyes' && c.eyes ? { at: [ex - o[0], ey - low + 0.04 - o[1]], size: h * 0.44, turn: 0 } : kit.fitting(b.d, name), op = { sticker: name, at: fit.at, size: fit.size, turn: fit.turn }; perform(b.d, op).op = op; b.ops.push(op); }
     b.up = 0; b.life.at[1] = 0; b.d.pose(); makeRoom(b, extent(b)); history.push({ b, made: true }); x += h * 1.1;
   }
   fit(); store(); plop(); refresh(); say('Drawn');

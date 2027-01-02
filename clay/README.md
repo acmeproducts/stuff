@@ -29,3 +29,7 @@ Built from https://github.com/fournarin/claymation v1.5.0, commit b53a567, MIT l
 - Change: AI and key removed. Hand-designed characters and poses (draw/toys.js), picked from the words; thin clay lines for whiskers. Covers cats, dogs, bunnies, bears, birds, frogs, balls.
 - Graveyard: AI freehand drawing (draw/describe.js), do not bring back.
 - Before/after: checked by screenshot in Chromium (software graphics, not a real device). Replaces the Venice notes in record 4.
+
+## Plan record 6
+- Owner asked: add koala, polar bear, panda and teddy bears.
+- Change: four characters, plus grey, brown and white clay for them (not in the colour row). Also fixed: films now keep whiskers thin.

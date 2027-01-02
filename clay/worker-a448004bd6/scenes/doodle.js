@@ -7,7 +7,7 @@
 // what was done to a creature, in order: stroke (a drawn line), limb (clay pulled out of the body), mark (a finger
 // dent or groove) or sticker (a ready-made piece of clay, see lib/claystickers.js). Points are in world units, y up, with the table at y = 0.
 
-export const COLORS = { tomato: 0xdb3f28, mustard: 0xf0ae27, leaf: 0x4b9a4a, sky: 0x3b84cc, plum: 0x7a4690, pink: 0xf08fa9, bone: 0xe2cda4, liquorice: 0x2e2b30 };
+export const COLORS = { tomato: 0xdb3f28, mustard: 0xf0ae27, leaf: 0x4b9a4a, sky: 0x3b84cc, plum: 0x7a4690, pink: 0xf08fa9, bone: 0xe2cda4, liquorice: 0x2e2b30, grey: 0x9a9ca3, brown: 0x9b6236, snow: 0xf4f1ea };
 // The ready-made pieces (lib/claystickers.js has their shapes). Links hold their place in this list: add to its end.
 export const STICKER_NAMES = ['eyes', 'glasses', 'nose', 'moustache', 'smile', 'ears', 'tophat', 'bow', 'star', 'heart', 'shades', 'bunny', 'crown', 'tie', 'flower', 'shoes', 'party', 'eye'];
 export const PAPER = 0xf3ecdf;
@@ -53,7 +53,7 @@ const length = (p) => p.reduce((s, [x, y], i) => s + (i ? Math.hypot(x - p[i - 1
 
 // Do one thing to a creature. Strokes after the first, limbs and marks are in the creature's own space.
 export function perform(d, op) {
-  if (op.stroke) return d.add({ points: op.stroke, color: colorOf(op.color), local: d.pieces.length > 0 });
+  if (op.stroke) return d.add({ points: op.stroke, color: colorOf(op.color), local: d.pieces.length > 0, thin: op.thin });
   if (op.limb) return d.pull(op.limb, true);
   if (op.sticker) return d.stick({ ...op, color: colorOf(op.color) });
   return d.mark(op.mark);
